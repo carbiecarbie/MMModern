@@ -212,9 +212,9 @@ tokens per call); reasoning effort and output are a small share.
   stop a task because of context (maintainer, 2026-10-28).
 - Delegate mechanical, read-heavy work to one lightweight subagent without
   conversation context that returns a short summary (Codex `gpt-6-luna` low,
-  Claude Haiku, or Sonnet when judgment is needed): the complete suite in
-  Codex (Claude Code runs it as a background command, `tools/AGENTS.md`),
-  disassembly sweeps, inventories, mutation runs, digest field explanations.
+  Claude Haiku, or Sonnet when judgment is needed) for disassembly sweeps,
+  inventories, mutation runs and digest field explanations. The complete
+  suites use the executor and evidence requirements in `tools/AGENTS.md`.
   The main agent keeps design decisions and code edits.
 - Request sandbox escalation once per validation phase, not per command.
 - Do not rescan ScummVM or original resources the docs already settle;

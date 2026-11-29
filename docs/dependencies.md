@@ -720,21 +720,45 @@ On the maintainer's machine the Linux build runs in WSL 2 with Ubuntu 26.04:
   translation are copied to ext4. Reading them over WSL's 9P mount of the
   Windows drives was too slow, and a save target under `/mnt` is refused as
   remote, so play-test saves and working copies also stay on ext4.
-- The clone is a disposable copy of the Windows working tree. Before each
-  Linux suite, run from the clone:
+- Run the Windows and Linux validations against one fixed checkout. In
+  PowerShell, start in the Windows checkout under test. Capture its identity
+  before starting the Windows suite (stop on any command failure):
 
-  ```sh
-  bash tools/run-full-ctest.sh --build-dir build-linux-rel \
-    --sync-from /mnt/d/Projetos/MModern/mmodern
+  ```powershell
+  $windowsRoot = git rev-parse --show-toplevel
+  if ($LASTEXITCODE) { throw "Cannot resolve the Windows checkout" }
+  $sourceRoot = wsl.exe --exec wslpath -u $windowsRoot
+  if ($LASTEXITCODE) { throw "Cannot resolve the WSL source path" }
+  $suiteScript = "$sourceRoot/tools/run-full-ctest.sh"
+  $identity = @(wsl.exe --exec bash $suiteScript --fingerprint)
+  if ($LASTEXITCODE -or $identity.Count -ne 2) { throw "Cannot fingerprint the source" }
+  $sourceRoot
+  $identity
   ```
 
-  It fetches the Windows checkout's `HEAD`, checks it out detached in the
-  clone, discards the clone's own changes and untracked files (the ignored
-  build directories stay), applies the Windows tree's complete diff against
-  `HEAD`, untracked files included, rebuilds the default targets and runs the
-  complete suite. `summary.txt` records the synced `HEAD` and the SHA-256 of
-  that diff. `--sync-only` stops after the sync, to build other targets
-  first; a later run without `--sync-from` records the same values.
+  Run the Windows suite from that root against its own build, keeping both
+  fixed. After it exits, use the **source checkout's script** from the same
+  PowerShell session. The configured Linux build identifies its source clone:
+
+  ```powershell
+  $clone = wsl.exe --exec sh -c 'cd ~/mmodern-linux && pwd -P'
+  if ($LASTEXITCODE) { throw "Validation clone unavailable" }
+  wsl.exe --exec bash $suiteScript --build-dir "$clone/build-linux-rel" --sync-from $sourceRoot
+  if ($LASTEXITCODE) { throw "Linux validation failed" }
+  ```
+
+  The sync replaces local changes and untracked, non-ignored files in the
+  disposable clone. Confirm that this is the designated validation clone
+  with no independent work. Other installations can designate an existing
+  disposable clone via the Linux environment variable
+  `MMODERN_WSL_VALIDATION_CLONE`. Keep the source and destination distinct.
+
+  In the published Linux `summary.txt`, match `Source checkout` to the
+  resolved source path and `Synced HEAD` and `Synced diff SHA-256` to the
+  two fingerprint lines. The diff includes untracked source files. A moved
+  source, failed comparison or incomplete suite leaves validation pending.
+  `--sync-only` still prepares the clone for separate builds. Retain its
+  source identity separately if running the suite later without a sync.
 - WSLg shows the game window and plays its audio through PulseAudio. It
   settles that the Linux build plays, not input feel or native audio.
 
@@ -967,7 +991,7 @@ unstripped binary), copies exactly the non-system DLLs that `ldd` resolves, and
 only from `C:\msys64\ucrt64\bin`, and adds `LICENSE.txt`, `README.md`,
 `THIRD-PARTY.txt` (bundled libraries, the GCC runtime exception, the `v<version>`
 tag and the pinned ScummVM revision), static Vorbis/Ogg notices and package
-versions, license texts under `licenses\` (Vorbis COPYING is retained from
+versions, license texts under `licenses` (Vorbis COPYING is retained from
 the upstream v1.3.7 release because the MSYS2 package omits it), and the
 launcher: `tools/release/MMModern-launcher.ps1` with the CRLF batch file that
 starts it, `MMModern.bat`. The launcher

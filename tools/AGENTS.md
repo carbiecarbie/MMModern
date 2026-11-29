@@ -45,20 +45,18 @@ rerunning its failed tests, and when acting as its test runner. The root
 
 ## How it runs
 
-- The main model never spends reasoning or usage allowance waiting for the
-  suite. In Codex, delegate it to one lightweight test-runner subagent
-  (`gpt-6-luna`, low reasoning effort, `fork_turns: none`). In Claude Code, the
-  main agent starts the script itself as a background shell command
-  (`run_in_background`) and is notified when it exits; no subagent is needed.
-- The Linux suite runs, from the WSL clone, as
-  `bash tools/run-full-ctest.sh --build-dir build-linux-rel --sync-from /mnt/d/Projetos/MModern/mmodern`:
-  it first makes the clone a copy of the Windows working tree, rebuilds and
-  then runs ctest, writing the same `summary.txt` plus the synced `HEAD` and
-  diff SHA-256. In Claude Code it is a background `wsl.exe` command after the
-  Windows suite's notification. Its jobs are explicit `-j 1..256`, otherwise
-  half of `nproc` (at least 1, at most 8); the sandbox check and job
-  preference file below are Windows-only. Its results are under
-  `build-linux-rel/ctest-results/<run>/`.
+- Use a durable background command with completion notification, or a
+  lightweight runner that remains alive until exit. A supported equivalent is
+  suitable when it preserves the validated environment, isolation and exit
+  evidence. A specific provider or model is optional.
+- Before the Windows run, resolve the actual Windows checkout and capture its
+  HEAD and full diff SHA-256 as shown in [dependencies](../docs/dependencies.md#linux-build-under-wsl-build-linux-rel).
+  Freeze the checkout through both runs. After Windows finishes, sync that
+  checkout into the designated disposable WSL clone, rebuild and run Linux.
+  Accept the Linux result only if its source path, HEAD and diff SHA-256 match
+  the recorded source. A mismatch invalidates cross-platform validation.
+  Linux jobs are explicit `-j 1..256` or half of `nproc` (at least 1, at most
+  8). Results are under `build-linux-rel/ctest-results/<run>/`.
 - The Windows suite runs `tools/run-full-ctest.ps1 -BuildDir <build>` using the local
   machine preference. Job-count precedence is explicit `-Jobs 1..256`, then
   `%LOCALAPPDATA%\MMModern\ctest-jobs.json` when its `computerName` matches
@@ -87,25 +85,19 @@ rerunning its failed tests, and when acting as its test runner. The root
   changes. This is an exception to the separate-worktree rule. While tests
   run, the main agent does not modify either, and launches no other subagents,
   unrelated reviews or parallel work unless the maintainer authorizes it.
-- The Codex runner waits on the process using the longest wait per call its
-  tools allow (for example 300 s), not short polls. It returns only exit code,
-  duration, summary, failed test names and result paths. It never diagnoses,
-  edits or fixes anything and never starts a rerun on its own initiative.
-- The main agent waits through the native completion notification (the
-  runner's completion in Codex, the background command's exit in Claude Code)
-  without reading logs, polling status or sending progress messages, then
-  reads `summary.txt` once.
+- Wait for completion without short polls. A delegated runner returns the
+  command, exit code, duration, counts, failures or skips and evidence paths.
+  It leaves diagnosis, edits and reruns to the coordinating agent. Read the
+  final `summary.txt` and inspect the full log when required.
 
 ## Failures and reruns
 
 - If the complete suite fails only because of stale test expectations, the
   main agent investigates and fixes the tests (test code only). It then
   reruns just the failed tests
-  (`ctest --test-dir <build> --rerun-failed --output-on-failure`; in Codex by
-  explicitly instructing the same runner, in Claude Code as a background
-  command) and runs `ctest -L fast` itself, instead of another complete run.
-  Such an explicitly requested rerun is the only rerun the Codex runner
-  performs.
+  (`ctest --test-dir <build> --rerun-failed --output-on-failure`) using the
+  same execution safeguards, and runs `ctest -L fast` instead of another
+  complete run.
 - Any production-code change requires another complete run.
 - A passing process test deletes its working directory; a failing one keeps
   it for diagnosis, under the build directory or `%TEMP%` and named after the
@@ -113,17 +105,16 @@ rerunning its failed tests, and when acting as its test runner. The root
 
 ## When the runner is unavailable
 
-If the Codex runner model, delegation, background commands or the script are
-unavailable, report it and leave full-suite validation pending; never make the
-main model wait on the complete suite in the foreground instead. A passing
-complete suite is still required before declaring production changes
-complete.
+When the preferred executor is unavailable, use an equivalent that can run
+the prescribed script to completion. If the environment, isolation or
+completion evidence cannot be secured, report full-suite validation pending.
+A passing complete suite remains required for production changes.
 
 ## Handoff
 
-State how the complete suite was run: runner model and effort or background
-command, the command, and how the main agent waited (including any
-intermediate checks).
+Record the checkout and build, actual command and executor, how completion
+was observed, result counts, failure or skip names, and evidence paths. For
+a synchronized Linux run, include the source path, HEAD and diff SHA-256.
 
 ## M44 digest audits
 

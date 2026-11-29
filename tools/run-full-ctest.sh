@@ -24,9 +24,9 @@
 # --sync-from, this checkout's own HEAD and diff, which after a sync are the
 # same values. Every local change in this clone is discarded by --sync-from.
 #
-# Example:
-#   bash tools/run-full-ctest.sh --build-dir build-linux-rel \
-#     --sync-from /mnt/d/Projetos/MModern/mmodern
+# See docs/dependencies.md for the Windows-to-WSL invocation. The source
+# script can run against the disposable clone's configured build directory.
+# --fingerprint prints this checkout's HEAD and complete diff SHA-256.
 set -u -o pipefail
 
 # The whole script is one function, so bash has read all of it before
@@ -37,11 +37,17 @@ usage() {
 	exit 2
 }
 
+script_root=$(cd "$(dirname "$0")/.." && pwd -P) || exit 1
 build_dir=''
 jobs=0
 ctest_cmd=ctest
 sync_from=''
 sync_only=0
+fingerprint=0
+if [ "$#" = 1 ] && [ "$1" = --fingerprint ]; then
+    fingerprint=1
+    shift
+fi
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--build-dir) [ $# -ge 2 ] || usage; build_dir=$2; shift 2 ;;
@@ -52,7 +58,7 @@ while [ $# -gt 0 ]; do
 		*) usage ;;
 	esac
 done
-[ -n "$build_dir" ] || usage
+[ "$fingerprint" -eq 1 ] || [ -n "$build_dir" ] || usage
 [ "$sync_only" -eq 0 ] || [ -n "$sync_from" ] || usage
 case "$jobs" in
 	''|*[!0-9]*) echo "Jobs must be an integer from 1 to 256." >&2; exit 2 ;;
@@ -62,22 +68,33 @@ if [ "$jobs" -gt 256 ]; then
 	exit 2
 fi
 
-repo=$(cd "$(dirname "$0")/.." && pwd -P)
-case "$build_dir" in
-	/*) ;;
-	*) build_dir="$PWD/$build_dir" ;;
-esac
-if [ ! -f "$build_dir/CTestTestfile.cmake" ]; then
-	echo "No CTest configuration in $build_dir" >&2
-	exit 1
+# Linked worktrees created by Windows Git can contain a drive-letter
+# gitdir in their .git file. Translate the metadata path for Linux Git.
+source_dir=$script_root
+if [ -n "$sync_from" ]; then
+    source_dir=$(cd "$sync_from" && pwd -P) || exit 1
 fi
-build_dir=$(cd "$build_dir" && pwd -P)
+if [ -f "$source_dir/.git" ]; then
+    metadata=$(sed -n 's/^gitdir: //p' "$source_dir/.git")
+    metadata=${metadata%$'\r'}
+    case "$metadata" in
+        [A-Za-z]:*) metadata=$(wslpath -u "$metadata") || exit 1 ;;
+        /*) ;;
+        *) metadata="$source_dir/$metadata" ;;
+    esac
+    source_git_dir=$(cd "$metadata" && pwd -P) || exit 1
+else
+    source_git_dir=$(cd "$source_dir/.git" && pwd -P) || exit 1
+fi
 
 # Writes the complete diff of a working tree against its HEAD, untracked
 # files included, without touching that tree's index or object store. Full
 # blob names keep it independent of each repository's abbreviation length.
-tree_diff() {
-	local dir=$1 scratch objects
+tree_diff() (
+    local dir=$1 scratch objects
+    if [ "$dir" = "$source_dir" ]; then
+        export GIT_DIR="$source_git_dir" GIT_WORK_TREE="$source_dir"
+    fi
 	scratch=$(mktemp -d) || return 1
 	objects=$(git -C "$dir" rev-parse --path-format=absolute --git-path objects) || { rm -rf "$scratch"; return 1; }
 	mkdir "$scratch/objects"
@@ -92,25 +109,49 @@ tree_diff() {
 	local code=$?
 	rm -rf "$scratch"
 	return $code
-}
+)
 
 if ! command -v sha256sum >/dev/null; then
 	echo "sha256sum is required." >&2
 	exit 1
 fi
 
+if [ "$fingerprint" -eq 1 ]; then
+    git --git-dir="$source_git_dir" rev-parse HEAD &&
+        tree_diff "$source_dir" | sha256sum | cut -d' ' -f1
+    exit $?
+fi
+
+build_dir=$(cd "$build_dir" && pwd -P) || exit 1
+if [ ! -f "$build_dir/CTestTestfile.cmake" ]; then
+    echo "No CTest configuration in $build_dir" >&2
+    exit 1
+fi
+configured_source=$(sed -n 's/^CMAKE_HOME_DIRECTORY:INTERNAL=//p' "$build_dir/CMakeCache.txt")
+[ -n "$configured_source" ] || { echo "Missing CMake source directory." >&2; exit 1; }
+repo=$(cd "$configured_source" && pwd -P) || exit 1
+if [ -z "$sync_from" ] && [ "$repo" != "$script_root" ]; then
+    echo "The build belongs to $repo, but the script belongs to $script_root." >&2
+    exit 1
+fi
+
 synced_head=''
 synced_sha=''
 if [ -n "$sync_from" ]; then
-	source_dir=$(cd "$sync_from" && pwd -P) || exit 1
+    disposable=${MMODERN_WSL_VALIDATION_CLONE:-"$HOME/mmodern-linux"}
+    disposable=$(cd "$disposable" && pwd -P) || exit 1
+    if [ "$repo" != "$disposable" ] || [ ! -d "$repo/.git" ]; then
+        echo "Refusing to replace $repo: expected the designated validation clone $disposable." >&2
+        exit 1
+    fi
 	if [ "$source_dir" = "$repo" ]; then
 		echo "--sync-from names this checkout itself." >&2
 		exit 1
 	fi
 	patch=$(mktemp)
-	synced_head=$(git -C "$source_dir" rev-parse HEAD) &&
+	synced_head=$(git --git-dir="$source_git_dir" rev-parse HEAD) &&
 		tree_diff "$source_dir" > "$patch" &&
-		git -C "$repo" fetch --quiet --no-tags "$source_dir" HEAD &&
+		git -C "$repo" fetch --quiet --no-tags "$source_git_dir" HEAD &&
 		[ "$(git -C "$repo" rev-parse FETCH_HEAD)" = "$synced_head" ] &&
 		git -C "$repo" checkout --quiet --force --detach FETCH_HEAD &&
 		git -C "$repo" clean -fdq &&
@@ -175,6 +216,7 @@ duration=$(awk -v s="$start_ns" -v e="$(date +%s%N)" 'BEGIN { printf "%.1f", (e 
 	echo "Parallel jobs: $jobs"
 	echo "Duration seconds: $duration"
 	echo "Runner error: $runner_error"
+	echo "Source checkout: $source_dir"
 	echo "Synced HEAD: $synced_head"
 	echo "Synced diff SHA-256: $synced_sha"
 	echo "Full output and failure details: $log"
