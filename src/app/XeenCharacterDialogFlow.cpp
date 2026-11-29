@@ -79,7 +79,10 @@ std::shared_ptr<const DialogInput> XeenEventFlow::characterDialogInput() const {
         for(unsigned i=0;i<_party.party.size();++i) {input.hits.push_back({x[i],150,x[i]+32,182,InputKey::F1+i});input.keys.push_back(InputKey::F1+i);}
         input.keys.push_back(InputKey::Escape);
     } else if(_sheet && !_itemsVisible) input=xeenSheetInput();
-    else input=xeenItemsInput(_inventory.category==XeenInventoryCategory::Miscellaneous,_itemOption.has_value());
+    else {
+        input=xeenItemsInput(_inventory.category==XeenInventoryCategory::Miscellaneous,_itemOption.has_value());
+        input.queuePresses=_sheet && !_itemOption && !_combatItems && !xeenDosMapZero(_party,_camera);
+    }
     return std::make_shared<const DialogInput>(std::move(input));
 }
 IndexedFrame XeenEventFlow::drawCharacterDialog(const IndexedFrame &base) const {

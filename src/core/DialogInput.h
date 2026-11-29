@@ -43,6 +43,8 @@ struct DialogInput {
     // Original Events::isKeyMousePressed waits accept either mouse button
     // and ignore modifier-only keys. Opt in for dialogs using that wait.
     bool keyMouseWait=false;
+    // Preserve the order of fresh clicks and key presses across redraws of this list.
+    bool queuePresses=false;
     // A click outside every hit delivers this key, for DOS dialogs whose key
     // switch also receives the button lookup's zero (control panel).
     std::optional<unsigned> missKey;

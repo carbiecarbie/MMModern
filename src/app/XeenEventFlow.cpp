@@ -151,7 +151,6 @@ InputContext XeenEventFlow::inputContext(const IndexedFrame::Presentation &origi
     }
     const bool worldQueueable = panel == 0 && (!_encounter || journey() || combat);
     const bool npcQueueable = panel==6 && pendingNpc() && bool(_npcSequence);
-    const bool queueable=worldQueueable || npcQueueable;
     bool ready = !_dispatching && !_fatal && !_saving && !_handoffPending && !_arrivalPending &&
         acceptsInputFrame(origin) && (!journey() || journeyInputCurrent(displayedInput()));
     if(worldQueueable && _explorationPass && !combat)ready=false;
@@ -279,6 +278,7 @@ InputContext XeenEventFlow::inputContext(const IndexedFrame::Presentation &origi
         auto retained=*dialog;retained.retainKey=true;
         dialog=std::make_shared<const DialogInput>(std::move(retained));
     }
+    const bool queueable=worldQueueable || npcQueueable || (dialog && dialog->queuePresses);
     return {_queueContextId, queueable, ready, journey() && worldQueueable ?
         (combat ? MainScreen::Combat : MainScreen::Exploration) : MainScreen::None,std::move(dialog),hideCursor,restReady,
         navigationReady,navigationDrawPending,_keyboardClear,!combat && (panel==0 || panel==6),visibleMembers,_mouseClear,actionDrawPending};

@@ -12,7 +12,10 @@ struct Scope {
 	~Scope() { busy = false; }
 };
 }
-void XeenEventFlow::advanceInventoryEpoch() noexcept {
+void XeenEventFlow::advanceInventoryEpoch(bool selectionOnly) noexcept {
+	// Only a row highlight preserves the meaning of queued list input. A
+	// different owner, category or item layout needs fresh presses.
+	if (!selectionOnly && _sheet && _itemsVisible) _queueContext.reset();
 	if (_certificateLease && journey() && !_encounter->combat()) {
 		try { _encounter->releaseJourneyWork(XeenCombatBoundary::Work::Certificate,_certificateLease); }
 		catch (...) { closeGameplay(); }
@@ -286,7 +289,7 @@ IndexedFrame XeenEventFlow::handleInventory(const PlayerAction &action) {
    if(occupied) {
     const auto option=_itemOption;_itemOption.reset();
     const bool selected=_inventory.slot==slot;
-    advanceInventoryEpoch();
+    advanceInventoryEpoch(/*selectionOnly=*/true);
     if(selected && !option) {_inventory.slot.reset();_inventory.record={};}
     else {_inventory.slot=slot;_inventory.record=item;armEquipmentSelection();if(option) performItemOption(*option);}
    }

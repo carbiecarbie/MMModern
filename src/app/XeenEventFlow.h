@@ -615,7 +615,7 @@ private:
     IndexedFrame drawCasting(const IndexedFrame &) const;
     IndexedFrame handleCombatCasting(const PlayerAction &,std::uint64_t);
     IndexedFrame handleCasting(const PlayerAction &,std::uint64_t);
-	void advanceInventoryEpoch() noexcept;
+	void advanceInventoryEpoch(bool selectionOnly = false) noexcept;
 	void armEquipmentSelection();
 	bool validEquipmentSelection(const EquipmentSelection &) const;
 	void handleEquipment(XeenEquipmentOperation);

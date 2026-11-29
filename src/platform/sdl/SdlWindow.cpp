@@ -860,7 +860,8 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
                 button=event.key.keysym.sym==SDLK_LEFT ? xeenMainScreenButtonAt(235,169,context.mainScreen) :
                     event.key.keysym.sym==SDLK_RIGHT ? xeenMainScreenButtonAt(286,169,context.mainScreen) : std::nullopt;
             }
-            if (!mouse && !context.retainEventKeys && event.key.keysym.sym == SDLK_ESCAPE && !event.key.repeat) pendingActions.clear();
+            const bool dialogPresses=context.dialog && context.dialog->queuePresses;
+            if (!mouse && !context.retainEventKeys && !dialogPresses && event.key.keysym.sym == SDLK_ESCAPE && !event.key.repeat) pendingActions.clear();
             const bool movement = action && std::holds_alternative<NavigationAction>(*action);
             const auto *slot = action ? std::get_if<SelectInventorySlotAction>(&*action) : nullptr;
             const bool queueKey = action && (movement || std::holds_alternative<AttackAction>(*action) || std::holds_alternative<InteractionAction>(*action) ||
@@ -881,7 +882,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             if(!mouse && event.key.repeat==clearedKeyMake) {
                 if(scan>SDL_SCANCODE_UNKNOWN && scan<SDL_NUM_SCANCODES && !journeyKeys[scan]) {
                     journeyKeys[scan]=true;heldModifiers=event.key.keysym.mod;
-                    if(action) {
+                    if(action && !dialogPresses) {
                         if(pressIdentity==std::numeric_limits<std::uint64_t>::max())throw std::overflow_error("Key press identity exhausted");
                         heldKeys[scan]={action,button,context.contextId,++pressIdentity,event.key.keysym.sym,true,
                             PresentationClock::checkedAdd(navigationNow(),navigationRepeatDelay)};
@@ -892,6 +893,8 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             if (queueable) {
                 // A context transition within this event batch cannot relabel old keys.
                 if (context.contextId != batchContext.contextId && !context.retainEventKeys) return;
+                if (dialogPresses && (!context.readyForAction || !inputCurrent(batchFrame) ||
+                    static_cast<std::int32_t>(event.common.timestamp-readyAt)<0 || (!mouse && mouseButtons))) return;
                 if (mouse) {
                     if (pendingActions.size() < 5) {
                         if(button)feedback(*button,batchFrame,false);
@@ -912,6 +915,11 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
                 }
                 if(held)return;
                 journeyKeys[scan]=true;heldModifiers=event.key.keysym.mod;
+                if(dialogPresses) {
+                    // A held dialog key is one press. The click ahead of it must finish first.
+                    if(pendingActions.size()<5)pendingActions.push_back({*action,context.contextId,false,button});
+                    return;
+                }
                 if(action) {
                     if(pressIdentity==std::numeric_limits<std::uint64_t>::max())throw std::overflow_error("Navigation press identity exhausted");
                     const auto press=++pressIdentity;
@@ -1220,8 +1228,12 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
 		presentedFrame = uploadedFrame;
 		uploadedInput = handler.displayedInput ? handler.displayedInput() : std::nullopt;
 		const auto nextInput = handler.displayedInput ? handler.displayedInput() : std::nullopt;
-		if (!cosmetic && (concreteChanged || nextInput != displayedInput)) { readyAt = SDL_GetTicks(); retireQueuedKeys(); }
         const auto nextContext = contextFor(presentedFrame);
+        // A row redraw keeps the list's input boundary. A press can arrive
+        // during presentation as well as in the batch that selected the row.
+        const bool sameList=nextContext.dialog && nextContext.dialog->queuePresses &&
+            acquiredContext.contextId==nextContext.contextId && acquiredContext.dialog && acquiredContext.dialog->queuePresses;
+		if (!cosmetic && !sameList && (concreteChanged || nextInput != displayedInput)) { readyAt = SDL_GetTicks(); retireQueuedKeys(); }
         publishContext(nextContext);
         synchronizeQueue(nextContext);
         if (handler.inputContext && acquiredContext.contextId != nextContext.contextId && !nextContext.retainEventKeys) {

@@ -2,6 +2,7 @@
 #include "XeenRegionalSaveGameplayTestSupport.h"
 #include "XeenChildProcessTestSupport.h"
 #include "XeenCheckpointTestSupport.h"
+#include "SdlMouseTestSupport.h"
 #include "games/xeen/CloudsUiComposer.h"
 #include "games/xeen/XeenCharacterRules.h"
 #include <iostream>
@@ -115,6 +116,63 @@ void sdl(){
   },status);
  };Quiet quiet;check(Application(services.program).playGameplay(services,start,{},false)==0 && index==keys.size(),"SDL sheet/item strict lifecycle");
 }
+void sdlClickThenTransfer() {
+ Fixture f;
+ seed(f);
+ f.ordinary=true;
+ auto &source=f.initial.roster.at(0);
+ source.name="Source";
+ source.weapons[1].id=2;
+ const auto selected=source.weapons[1];
+ auto services=f.services();
+ const XeenPartyState *party=nullptr;
+ services.observeGameplay=[&](auto &,auto &,const auto &p,auto &,const auto &){party=&p;};
+ services.show=[&](const auto &first,const auto &handle,const auto &escape,const auto &idle,const auto &status){
+  auto native=handle;
+  unsigned step=0;
+  const auto push=[](SDL_Event &event){check(SDL_PushEvent(&event)==1,"Cannot enqueue inventory input");};
+  const auto tap=[&](SDL_Keycode key){
+   SDL_Event event{};
+   event.type=SDL_KEYDOWN;event.key.keysym.sym=key;push(event);
+   event.type=SDL_KEYUP;push(event);
+  };
+  const auto clickRow=[&](int y){
+   SDL_Event mouse{};
+   mouse.type=SDL_MOUSEBUTTONDOWN;mouse.button.button=SDL_BUTTON_LEFT;
+   sdl_mouse_test::position(mouse.button,40,y);push(mouse);
+   mouse.type=SDL_MOUSEBUTTONUP;push(mouse);
+  };
+  native.beginCycle=[&](auto cycle){
+   handle.beginCycle(cycle);
+   const auto input=handle.inputContext(f.flow->frame().presentation());
+   check(cycle<100,"SDL inventory transfer stalled");
+   if(!input.readyForAction)return;
+   if(step==0){tap(SDLK_F1);++step;}
+   else if(step==1 && input.dialog && input.dialog->key('i')){tap(SDLK_i);++step;}
+   else if(step==2 && input.dialog && input.dialog->key('w')){
+    // Queue the release and F2 before SDL polls again. No intervening draw.
+    clickRow(32);
+    tap(SDLK_F2);++step;
+   } else if(step==3 && (f.flow->inventorySelection().source==1 || party->roster.at(1).weapons[0].id)){
+    check(xeenSameItem(party->roster.at(1).weapons[0],selected),"F2 overtook the row click");
+    // Switching owners invalidates a click made on the outgoing list.
+    tap(SDLK_F2);clickRow(24);++step;
+   } else if(step==4 && f.flow->inventorySelection().source==1){
+    tap(SDLK_F1);++step;
+   } else if(step==5 && (f.flow->inventorySelection().source==0 || !party->roster.at(1).weapons[0].id)){
+    SDL_Event quit{};quit.type=SDL_QUIT;push(quit);
+   }
+  };
+  const bool ok=SdlWindow().showInteractive(first,"SDL inventory transfer",native,escape,idle,status);
+  const auto &from=party->roster.at(0).weapons;
+  const auto &to=party->roster.at(1).weapons;
+  check(from[0].id==37 && !from[1].id && xeenSameItem(to[0],selected) && !to[1].id,
+      "Clicking row 2 then pressing F2 did not transfer the selected item once");
+  return ok;
+ };
+ Quiet quiet;
+ check(Application(services.program).playGameplay(services,start,{},false)==0,"SDL click/F2 transfer");
+}
 int child(const fs::path &path,bool resume) {
  regional_save_test::Fixture f;
  for(auto *items:{&f.saved.characters[0].weapons,&f.saved.characters[0].armor,&f.saved.characters[0].accessories,&f.saved.characters[0].miscellaneous})
@@ -159,6 +217,6 @@ void restart(const fs::path &exe) {
 }
 int main(int argc,char **argv){try{
  if(argc==3)return child(fs::absolute(argv[2]),std::string(argv[1])=="consumer");
- if(argc==2){sdl();return 0;}
+ if(argc==2){sdl();sdlClickThenTransfer();return 0;}
  gameplay();windowTitle();invalidation();failure();automaticGuard();restart(fs::absolute(argv[0]));return 0;
 }catch(const std::exception &e){std::cerr<<e.what()<<'\n';return 1;}}
