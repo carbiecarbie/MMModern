@@ -21,6 +21,7 @@ recorded as an approved deviation.
 
 This file holds the rules for every task. Not every agent loads the files
 below automatically, so read each one whose trigger applies before acting.
+The root `CLAUDE.md` imports this file for Claude Code.
 
 | File | Read it before |
 | --- | --- |
@@ -38,6 +39,9 @@ below automatically, so read each one whose trigger applies before acting.
   `docs/archive/` unless the maintainer explicitly asks for it.
 - Agents without local access must use a verified commit SHA as their baseline
   and report when it cannot be retrieved; do not invent local state.
+- At session start or resumption, read `docs/handoff.md` if present and check
+  it against the working tree. This file is private to the checkout. Keep it
+  out of Git and update it as described in `docs/AGENTS.md`.
 
 ## Development principles
 
@@ -152,16 +156,16 @@ milestone instead.
 - **Completion requirement.** A production-code change is never complete
   without a passing complete CTest suite, run through the test-runner protocol
   in `tools/AGENTS.md` (which also says when and on which builds).
-- Tests, the maintainer's play-tests and release packages use `build-rel`
-  (RelWithDebInfo, `-O2 -g` without `-DNDEBUG`); only `mmodern.exe` keeps its
-  debug information (`-DMMODERN_TEST_DEBUG_INFO=ON` keeps it for test and tool
-  executables). `build-m44` (Debug, `-O0`) stays for debugging only. Setup is
-  in `docs/dependencies.md`.
-- While iterating, build only the affected targets
-  (`cmake --build build-rel --target <name>`), run the affected tests, and
-  run `ctest --test-dir build-rel -L fast -j 8` (the declared `RUN_SERIAL`
-  and `RESOURCE_LOCK` properties keep it safe). Keep a helper used by one
-  test file inside that file rather than in a shared test header.
+- Develop, test and play on native Fedora KDE with Bash, GCC, Ninja and
+  `build-linux-rel`. Use RelWithDebInfo with `-O2 -g` and assertions. The
+  game retains debug information; `MMODERN_TEST_DEBUG_INFO=ON` also keeps it
+  for tools and tests. Windows uses MSYS2 UCRT64 and `build-rel`; Steam Deck
+  distribution uses the pinned Ubuntu AppImage build. See
+  [dependencies](docs/dependencies.md#native-fedora-development).
+- Build affected targets with `cmake --build build-linux-rel --target <name>`,
+  run affected tests, then `ctest --test-dir build-linux-rel -L fast -j 8`.
+  Preserve `RUN_SERIAL`, `RESOURCE_LOCK` and timeouts. Keep helpers used by
+  one test file in that file. Use a Debug build only for debugging.
 - The GitHub Actions run never replaces the complete local suite; a red run
   on `main` is a defect, fixed as a maintenance task.
 - Register a test that needs original data, DOSBox captures, MT-32 ROMs or CD
@@ -174,7 +178,7 @@ milestone instead.
 
 Do not create additional workflow or work-in-progress documents (progress
 reports, temporary workflow notes, redundant plans or duplicated
-instructions) beyond the specialized instruction files listed above.
+instructions) beyond the specialized instruction files and the local handoff.
 
 **Original quirks.** When a task deliberately keeps an oddity of the original
 or of the pinned reference (an original bug kept on purpose, a case following
@@ -200,28 +204,24 @@ tag and an item in `docs/scummvm-differences.md`.
 
 ## Efficiency
 
-Priorities: correctness, then credit use, then speed. Nearly all cost is the
-conversation re-read on every model call (measured 2026-10-17: 150-450k
-tokens per call); reasoning effort and output are a small share.
-- Fewer, larger tool calls: batch related reads and commands; never poll.
-- Keep large output out of the conversation: send anything over ~100 lines
-  (build, tests, disassembly, dumps, diffs) to a file under the build
-  directory and read targeted ranges. Do not re-read unchanged files.
-- Keep context small: start each milestone part in a fresh session from the
-  plan and the last report. Past ~200k tokens, compact and continue; never
-  stop a task because of context (maintainer, 2026-10-28).
-- Delegate mechanical, read-heavy work to one lightweight subagent without
-  conversation context that returns a short summary (Codex `gpt-6-luna` low,
-  Claude Haiku, or Sonnet when judgment is needed) for disassembly sweeps,
-  inventories, mutation runs and digest field explanations. The complete
-  suites use the executor and evidence requirements in `tools/AGENTS.md`.
+Prioritize correctness, then credit use, then speed.
+- Batch related reads and commands. Prefer completion notifications for long
+  commands. Where unavailable, space status checks by expected runtime.
+  Complete-suite execution follows `tools/AGENTS.md`.
+- Inspect large outputs selectively. Retain required evidence in the project's
+  designated locations and report the result with enough detail to verify it.
+- Compact or hand off at a meaningful scope boundary when context pressure
+  warrants it. Carry forward the plan, evidence and open work so the task
+  continues to completion.
+- When delegation saves work on disassembly sweeps, inventories, mutation runs
+  or digest field explanations, give one lightweight subagent the context it
+  needs and ask for a short summary. Choose a model suited to the task.
   The main agent keeps design decisions and code edits.
-- Request sandbox escalation once per validation phase, not per command.
-- Do not rescan ScummVM or original resources the docs already settle;
-  reference the plan instead of restating it; keep reports to what the
-  maintainer needs to decide or verify, with detail in side files. Other
-  parallel work only when it materially improves correctness, never while the
-  complete suite runs.
+- When sandbox escalation is required, request it once per validation phase.
+- Revisit settled ScummVM or original-data findings when new evidence warrants
+  it. Cite the plan and report what the maintainer needs to decide or verify.
+- Use other parallel work only when it materially improves correctness.
+  Suspend it during complete suites as required by `tools/AGENTS.md`.
 
 ## Dependencies
 

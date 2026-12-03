@@ -31,6 +31,30 @@ size and checksum and never written. Normal play reads `language` and
 `--diagnostics` reports `language.error`. Developer modes take
 `--russian <folder>` instead and stop on a refused folder.
 
+### Moving player saves between Windows and Linux
+
+Close the game on both hosts. Copy only the Windows
+`%LOCALAPPDATA%\MMModern\Saves\` tree, including every data-ID subdirectory,
+to a **new private staging directory**. On Linux the destination is
+`$XDG_DATA_HOME/MMModern/Saves/` for an absolute XDG path, otherwise
+`~/.local/share/MMModern/Saves/`. Use a local filesystem.
+
+```sh
+umask 077
+stage=$(mktemp -d)
+cp -R -- "$WINDOWS_SAVES" "$stage/Saves"
+diff -qr -- "$WINDOWS_SAVES" "$stage/Saves"
+```
+
+Inspect both slot lists before importing. Copy an entire data-ID directory
+only to a new name at the destination. In an existing directory copy missing
+slots individually with `cp --no-clobber`, retaining the same relative
+name. Check each copied file with `cmp`. Keep colliding slots separately
+for a manual decision and retain the originals. Preserve bytes exactly.
+Recreate game, ROM and translation paths in the Linux setup screen. Windows
+configuration, window placement and stored paths are separate from saves.
+Both hosts use the current 0.x format and its normal version and CRC checks.
+
 ## Entry modes
 
 The per-user folder holds `Saves/`, `settings.ini`, the owned `XEEN.CFG`,
@@ -143,7 +167,7 @@ mmodern --inspect-map|--inspect-party|--inspect-events <game-directory> ...
   full HP/SP, cleared conditions and temporary bonuses, on day 8 of year 610
   at 08:00 in Adventurer mode. Original food, purse, flags, quest counters,
   inventories and skills are loaded normally; merchant stock uses that seed.
-  For example, `mmodern --event-fixture "F:/Games/gog/Might and Magic 4-5" 27 10 10 north`.
+  For example, `mmodern --event-fixture "$GAME" 27 10 10 north`.
   The position must resolve to original geometry without immediate monster
   contact. Resource identity, actor binding, ownership and mutation checks still
   run. Unsupported operations refuse through the normal Event flow. Travel to
@@ -167,27 +191,15 @@ installation, unless `-DMMODERN_ORIGINAL_DATA_TESTS=OFF` registers only the
 tests that need no original data, captures, ROMs or CD audio; the GitHub
 Actions run uses that switch and never replaces the complete local suite
 ([continuous integration](dependencies.md#continuous-integration)).
-Tests are independent, so run them in parallel; the few that assert real-clock
-behavior or open a native window are marked to run alone.
-
-```text
-ctest -L fast -j 8    # iteration: everything except process tests
-tools/run-full-ctest.ps1 -BuildDir build-rel  # full suite with local job preference
-bash tools/run-full-ctest.sh --build-dir build-linux-rel  # full Linux suite
-```
-
-On Linux the same tests register, except the Windows-only launcher test.
-`tools/run-full-ctest.sh` is the POSIX twin of the PowerShell runner and, with
-`--sync-from <checkout>`, first copies another working tree into the clone, as
-the [WSL build](dependencies.md#linux-build-under-wsl-build-linux-rel) does;
-`tools/AGENTS.md` says when each complete suite runs.
-
-The complete suite is normally run through `tools/run-full-ctest.ps1`, which
-picks the job count and keeps a log and summary per run. An explicit `-Jobs`
-overrides the local machine preference; otherwise machines without a preference
-use half their logical processors, at most 8 jobs. Tests run on the
-optimized `build-rel` build (assertions kept); its setup is in
-[dependencies](dependencies.md#optimized-test-build-build-rel).
+On Fedora run `ctest --test-dir build-linux-rel -L fast -j 8` while iterating.
+Run the full suite with `bash tools/run-full-ctest.sh --build-dir build-linux-rel`.
+It rebuilds and checks the checkout identity. Keep serial and locked tests
+under CTest. Windows uses the UCRT64 build and its PowerShell runner. Run
+the two platforms sequentially against the same snapshot. See
+[native build](dependencies.md#native-fedora-development),
+[Windows verification](dependencies.md#validating-the-same-snapshot-on-windows)
+and [test protocol](../tools/AGENTS.md). Ubuntu/WSL can also use the
+[disposable clone workflow](dependencies.md#linux-build-under-wsl-build-linux-rel).
 Configure `MMODERN_XEEN_DATA_DIR` explicitly for required CD validation,
 `MMODERN_XEEN_AUDIO_DIR` when the CD audio tracks are elsewhere,
 `MMODERN_PROMUS_CAPTURES_DIR` for the six DOSBox music captures `xeen_promus`
@@ -197,17 +209,15 @@ MIDI capture, `MMODERN_MT32_ROM_DIR` for the MT-32 test ROMs,
 when unset), and, when needed,
 `MMODERN_XEEN_UI_DATA` for its installed UI module. See the [MT-32 and capture
 requirements](dependencies.md#mt-32-core-and-player-roms) for details.
-The development machine's M94 capture directory is
-`D:/Projetos/MModern/MModern-re/m94/captures-0c`; captures are not distributed.
 
 The ending presentation test also provides a direct visual check of the two
 score pages, using the production segments and installed EXE text:
-`build-rel/mmodern_ending_presentation_tests <game-directory> <output-directory> --score-pages`.
+`build-linux-rel/mmodern_ending_presentation_tests <game-directory> <output-directory> --score-pages`.
 A key (including Escape) advances a page; clicks are ignored. It writes PPM
 snapshots to the output directory and changes no saves or settings.
 `--score-pictures` writes the same snapshots without opening a window.
 With the Russian translation,
-`build-rel/mmodern_russian_program_text_tests <game-directory> <russian-folder> <output-directory>`
+`build-linux-rel/mmodern_russian_program_text_tests <game-directory> <russian-folder> <output-directory>`
 also writes the last frame of every segment of the two intros, the three
 endings and their score pages in Russian, as PPM.
 
@@ -236,8 +246,8 @@ and `m103-dwarf-mine` use the level-30 `m78-playtest` party on the cells of
 Clouds map 23 `EVT @1207`, map 17 `@39` and map 34 `@0`, Events whose
 question stays open when answered N; the starting map's monsters are defeated.
 
-```powershell
-.\build-rel\mmodern_test_save.exe m102-playtest "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m102/m102-playtest.mmsave"
+```sh
+build-linux-rel/mmodern_test_save m102-playtest "$GAME" "$SESSION/m102/m102-playtest.mmsave"
 ```
 
 ## DOS save export
@@ -279,7 +289,10 @@ immediate DOS Load and Save As can be checked without a separate script.
 
 ## Developer test saves
 
-Build the opt-in tool with `cmake --build build-rel --target mmodern_test_save`.
+Build the opt-in tool with `cmake --build build-linux-rel --target mmodern_test_save`.
+In the Bash examples, set `GAME` to the game directory and `SESSION` to a
+new private play-test folder. Generate a preset once. The
+[play-test launcher](playtests.md#fedora-kde-sessions) copies it for each run.
 Generated saves use the current save format, including the full roster.
 Regenerate older preset files with the rebuilt tool; the game refuses them.
 It starts from the normal fresh Regional Journey and writes a validated current
@@ -293,8 +306,8 @@ caster knows the M73 spells available in their book (Sleep, Beast Master,
 Hypnotize, Dragon Sleep, Insect Spray, Turn Undead, Sparks and Toxic Cloud),
 with 1,000 SP each and 1,000 party gems. Generate it with:
 
-```powershell
-.\build-rel\mmodern_test_save.exe monster-control "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/monster-control.mmsave"
+```sh
+build-linux-rel/mmodern_test_save monster-control "$GAME" "$SESSION/monster-control.mmsave"
 ```
 
 The `monster-damage` preset uses the same Vertigo position, 1,000 SP per
@@ -302,8 +315,8 @@ caster and 1,000 party gems. Together the casters know all 23 M74 damage
 spells, including Finger of Death, Holy Word, Mass Distortion, Golem Stopper
 and Poison Volley. Generate it with:
 
-```powershell
-.\build-rel\mmodern_test_save.exe monster-damage "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/monster-damage.mmsave"
+```sh
+build-linux-rel/mmodern_test_save monster-damage "$GAME" "$SESSION/monster-damage.mmsave"
 ```
 
 The `m76-spells` preset starts at Vertigo `(18,4)` facing West. A level-7
@@ -347,8 +360,8 @@ Vertigo always reloads, including from Vertigo. Darkside beacons refuse
 without spending resources. Escape keeps the
 spell or item cost; an unset beacon defaults to Vertigo even on cancel.
 
-```powershell
-.\build-rel\mmodern_test_save.exe m76-spells "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m76-spells.mmsave"
+```sh
+build-linux-rel/mmodern_test_save m76-spells "$GAME" "$SESSION/m76-spells.mmsave"
 ```
 
 The `m95-witch-skull` preset starts at Witch Tower Level 4, Clouds map 54
@@ -358,9 +371,9 @@ Wizard Eye before turning: press C, select a caster whose current spell is
 Wizard Eye with F1-F6, then press C again. Press Right to face the skull and
 Space to talk to it. Answer Yes and enter `Rosebud` to open the passage.
 
-```powershell
-.\build-rel\mmodern_test_save.exe m95-witch-skull "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m95-witch-skull.mmsave"
-.\build-rel\mmodern.exe --load-game "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m95-witch-skull.mmsave"
+```sh
+build-linux-rel/mmodern_test_save m95-witch-skull "$GAME" "$SESSION/m95-witch-skull.mmsave"
+bash tools/run-playtest.sh "$SESSION" build-linux-rel "$GAME" "$SESSION/m95-witch-skull.mmsave"
 ```
 
 The `m96-chest` preset starts outdoors on Clouds map 9 `(15,11)` facing
@@ -376,9 +389,9 @@ Save and Load.
 The `m97-open-chest` preset uses the same level-30 party and location, with
 the chest already open. It is intended for the DOS export comparison.
 
-```powershell
-.\build-rel\mmodern_test_save.exe m96-chest "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m96-chest.mmsave"
-.\build-rel\mmodern.exe --load-game "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m96-chest.mmsave"
+```sh
+build-linux-rel/mmodern_test_save m96-chest "$GAME" "$SESSION/m96-chest.mmsave"
+bash tools/run-playtest.sh "$SESSION" build-linux-rel "$GAME" "$SESSION/m96-chest.mmsave"
 ```
 
 The M84 input/Event presets use the current save format and a healthy travel
@@ -399,12 +412,12 @@ pass. The presets are:
 
 Generate outside the repository and game installation, then start one:
 
-```powershell
-New-Item -ItemType Directory -Force D:/Projetos/MModern/MModern-playtest
-.\build-rel\mmodern_test_save.exe m84-playtest-trap "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m84-playtest-trap.mmsave"
-.\build-rel\mmodern_test_save.exe m84-playtest-label "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m84-playtest-label.mmsave"
-.\build-rel\mmodern_test_save.exe m84-playtest-save "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m84-playtest-save.mmsave"
-.\build-rel\mmodern.exe --load-game "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m84-playtest-trap.mmsave"
+```sh
+mkdir -p "$SESSION"
+build-linux-rel/mmodern_test_save m84-playtest-trap "$GAME" "$SESSION/m84-playtest-trap.mmsave"
+build-linux-rel/mmodern_test_save m84-playtest-label "$GAME" "$SESSION/m84-playtest-label.mmsave"
+build-linux-rel/mmodern_test_save m84-playtest-save "$GAME" "$SESSION/m84-playtest-save.mmsave"
+bash tools/run-playtest.sh "$SESSION" build-linux-rel "$GAME" "$SESSION/m84-playtest-trap.mmsave"
 ```
 
 The M86 presentation presets use the current save format:
@@ -432,10 +445,10 @@ its 3D movement click: FX47 precedes one full open-door view, held for at least
 two BIOS ticks, then the step. The original-data test also checks Vertigo
 `(4,3)` East. Backward/strafe/blocked moves do not show that image.
 
-```powershell
-.\build-rel\mmodern_test_save.exe m86-playtest-fall "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m86-playtest-fall.mmsave"
-.\build-rel\mmodern_test_save.exe m86-playtest-moon-ray "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m86-playtest-moon-ray.mmsave"
-.\build-rel\mmodern_test_save.exe m86-playtest-border "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m86-playtest-border.mmsave"
+```sh
+build-linux-rel/mmodern_test_save m86-playtest-fall "$GAME" "$SESSION/m86-playtest-fall.mmsave"
+build-linux-rel/mmodern_test_save m86-playtest-moon-ray "$GAME" "$SESSION/m86-playtest-moon-ray.mmsave"
+build-linux-rel/mmodern_test_save m86-playtest-border "$GAME" "$SESSION/m86-playtest-border.mmsave"
 ```
 
 The M85 post-combat Event presets use the current save format, 1,000 HP per
@@ -456,11 +469,11 @@ check that the terrain does not make the party fall.
   The skipped trap call runs once after combat. Earlier Waits can also hurt
   the party; map 55 keeps it on solid terrain.
 
-```powershell
-.\build-rel\mmodern_test_save.exe m85-playtest-label "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m85-playtest-label.mmsave"
-.\build-rel\mmodern_test_save.exe m85-playtest-run "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m85-playtest-run.mmsave"
-.\build-rel\mmodern_test_save.exe m85-playtest-trap "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m85-playtest-trap.mmsave"
-.\build-rel\mmodern.exe --load-game "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m85-playtest-label.mmsave"
+```sh
+build-linux-rel/mmodern_test_save m85-playtest-label "$GAME" "$SESSION/m85-playtest-label.mmsave"
+build-linux-rel/mmodern_test_save m85-playtest-run "$GAME" "$SESSION/m85-playtest-run.mmsave"
+build-linux-rel/mmodern_test_save m85-playtest-trap "$GAME" "$SESSION/m85-playtest-trap.mmsave"
+bash tools/run-playtest.sh "$SESSION" build-linux-rel "$GAME" "$SESSION/m85-playtest-label.mmsave"
 ```
 
 The `m80-playtest` preset starts at the Reaper entrance on Clouds map 24
@@ -476,9 +489,9 @@ use `--event-fixture` with the desired map, position and facing (for example
 maps 7/13, Golem 19 and Sphinx 2 always play the keyless refusal: their
 Darkside keys are outside the Clouds quest counters.
 
-```powershell
-.\build-rel\mmodern_test_save.exe m80-playtest "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m80-playtest.mmsave"
-.\build-rel\mmodern.exe --load-game "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m80-playtest.mmsave"
+```sh
+build-linux-rel/mmodern_test_save m80-playtest "$GAME" "$SESSION/m80-playtest.mmsave"
+bash tools/run-playtest.sh "$SESSION" build-linux-rel "$GAME" "$SESSION/m80-playtest.mmsave"
 ```
 
 The `m80-arena` and `m80-arena-maxed` presets start beside the Warzone
@@ -498,10 +511,10 @@ Escape at either number prompt, and talking before a fight is finished.
 Leaving the Warzone discards the fight. Saving there is forbidden; both
 presets use the unchanged current save format and start outside it.
 
-```powershell
-.\build-rel\mmodern_test_save.exe m80-arena "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m80-arena.mmsave"
-.\build-rel\mmodern_test_save.exe m80-arena-maxed "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m80-arena-maxed.mmsave"
-.\build-rel\mmodern.exe --load-game "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m80-arena.mmsave"
+```sh
+build-linux-rel/mmodern_test_save m80-arena "$GAME" "$SESSION/m80-arena.mmsave"
+build-linux-rel/mmodern_test_save m80-arena-maxed "$GAME" "$SESSION/m80-arena-maxed.mmsave"
+bash tools/run-playtest.sh "$SESSION" build-linux-rel "$GAME" "$SESSION/m80-arena.mmsave"
 ```
 
 The `m81-drops` and `m81-fullpacks` presets start on Clouds map 3 at
@@ -523,10 +536,10 @@ no member has room replaces the first member's last item of that category, as
 the original does. Once no slot is left, the full-pack warning appears and the
 remaining items are lost, but gold and gems are still credited.
 
-```powershell
-.\build-rel\mmodern_test_save.exe m81-drops "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m81-drops.mmsave"
-.\build-rel\mmodern_test_save.exe m81-fullpacks "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m81-fullpacks.mmsave"
-.\build-rel\mmodern.exe --load-game "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m81-drops.mmsave"
+```sh
+build-linux-rel/mmodern_test_save m81-drops "$GAME" "$SESSION/m81-drops.mmsave"
+build-linux-rel/mmodern_test_save m81-fullpacks "$GAME" "$SESSION/m81-fullpacks.mmsave"
+bash tools/run-playtest.sh "$SESSION" build-linux-rel "$GAME" "$SESSION/m81-drops.mmsave"
 ```
 
 The `m81-event` preset starts on mainland map 23 at `(8,2)` facing North,
@@ -544,9 +557,9 @@ attacks, Run with the whole party (Run can fail; repeat it), walk back to
 `(8,2)` facing North and press Space: the item arrives once with the Event's
 own and the gold never.
 
-```powershell
-.\build-rel\mmodern_test_save.exe m81-event "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m81-event.mmsave"
-.\build-rel\mmodern.exe --load-game "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m81-event.mmsave"
+```sh
+build-linux-rel/mmodern_test_save m81-event "$GAME" "$SESSION/m81-event.mmsave"
+bash tools/run-playtest.sh "$SESSION" build-linux-rel "$GAME" "$SESSION/m81-event.mmsave"
 ```
 
 The `m79-playtest` preset starts at Rivercity Training, map 30 `(12,12)`
@@ -563,9 +576,9 @@ Temple visited in the running program, including across New Game and Load;
 in a fresh program it has zero surcharges and no Donation charge. Interact
 with Space at a service, and use its original buttons or keys.
 
-```powershell
-.\build-rel\mmodern_test_save.exe m79-playtest "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m79-playtest.mmsave"
-.\build-rel\mmodern.exe --load-game "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m79-playtest.mmsave"
+```sh
+build-linux-rel/mmodern_test_save m79-playtest "$GAME" "$SESSION/m79-playtest.mmsave"
+bash tools/run-playtest.sh "$SESSION" build-linux-rel "$GAME" "$SESSION/m79-playtest.mmsave"
 ```
 
 The `m78-playtest` preset is a travel party at map 23 `(9,11)` facing West:
@@ -577,8 +590,8 @@ is the same party with Mountaineer and Pathfinder on Arturius only, so the
 mountains and outdoor wall types 3 and 6 stay closed until a teacher adds a
 second holder.
 
-```powershell
-.\build-rel\mmodern_test_save.exe m78-playtest "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m78-playtest.mmsave"
+```sh
+build-linux-rel/mmodern_test_save m78-playtest "$GAME" "$SESSION/m78-playtest.mmsave"
 ```
 
 The `party-healing` preset also starts at Vertigo (18,4). A Cleric and a
@@ -587,17 +600,17 @@ and 1,000 party gems.
 Four patients carry Poison, Disease, Paralysis, Stone, Dead and Eradicated;
 the casters carry five-charge items for all ten M75 powers.
 
-```powershell
-.\build-rel\mmodern_test_save.exe party-healing "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/party-healing.mmsave"
+```sh
+build-linux-rel/mmodern_test_save party-healing "$GAME" "$SESSION/party-healing.mmsave"
 ```
 
 For example, to create the play-test folder, generate the `train-ready` save
 and load it:
 
-```powershell
-New-Item -ItemType Directory -Force D:/Projetos/MModern/MModern-playtest
-.\build-rel\mmodern_test_save.exe train-ready "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/train-ready.mmsave"
-.\build-rel\mmodern.exe --load-game "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/train-ready.mmsave"
+```sh
+mkdir -p "$SESSION"
+build-linux-rel/mmodern_test_save train-ready "$GAME" "$SESSION/train-ready.mmsave"
+bash tools/run-playtest.sh "$SESSION" build-linux-rel "$GAME" "$SESSION/train-ready.mmsave"
 ```
 
 The `combat-items` preset starts on the mainland at (9,11), facing West,
@@ -615,12 +628,12 @@ border gem lights after the first step or turn while a monster is within
 three cells. Spot Secret Doors lights only indoors, facing a plain wall with
 open space behind it; Vertigo has none, so try it in an Event developer
 session, whose original party also has the skill:
-`.\build-rel\mmodern.exe --event-fixture "F:/Games/gog/Might and Magic 4-5" 30 6 7 north`
+`build-linux-rel/mmodern --event-fixture "$GAME" 30 6 7 north`
 (Rivercity).
 
-```powershell
-.\build-rel\mmodern_test_save.exe combat-items "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/combat-items.mmsave"
-.\build-rel\mmodern.exe --load-game "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/combat-items.mmsave"
+```sh
+build-linux-rel/mmodern_test_save combat-items "$GAME" "$SESSION/combat-items.mmsave"
+bash tools/run-playtest.sh "$SESSION" build-linux-rel "$GAME" "$SESSION/combat-items.mmsave"
 ```
 
 Choose your own output path in an existing directory outside both this repository
@@ -647,15 +660,15 @@ refusal. Up and Down choose those free slots; Left and Right move the class
 arrow, Enter commits, R or Space rerolls, and the attribute keys exchange
 values. Returning to the Inn resets its page and keeps its song playing.
 
-```powershell
-.\build-rel\mmodern_test_save.exe m87-inn "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m87-inn.mmsave"
-.\build-rel\mmodern.exe --load-game "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m87-inn.mmsave"
-.\build-rel\mmodern_test_save.exe m87-three "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m87-three.mmsave"
-.\build-rel\mmodern.exe --load-game "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m87-three.mmsave"
-.\build-rel\mmodern_test_save.exe m87-shangrila "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m87-shangrila.mmsave"
-.\build-rel\mmodern.exe --load-game "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m87-shangrila.mmsave"
-.\build-rel\mmodern_test_save.exe m88-roster "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m88-roster.mmsave"
-.\build-rel\mmodern.exe --load-game "F:/Games/gog/Might and Magic 4-5" "D:/Projetos/MModern/MModern-playtest/m88-roster.mmsave"
+```sh
+build-linux-rel/mmodern_test_save m87-inn "$GAME" "$SESSION/m87-inn.mmsave"
+bash tools/run-playtest.sh "$SESSION" build-linux-rel "$GAME" "$SESSION/m87-inn.mmsave"
+build-linux-rel/mmodern_test_save m87-three "$GAME" "$SESSION/m87-three.mmsave"
+bash tools/run-playtest.sh "$SESSION" build-linux-rel "$GAME" "$SESSION/m87-three.mmsave"
+build-linux-rel/mmodern_test_save m87-shangrila "$GAME" "$SESSION/m87-shangrila.mmsave"
+bash tools/run-playtest.sh "$SESSION" build-linux-rel "$GAME" "$SESSION/m87-shangrila.mmsave"
+build-linux-rel/mmodern_test_save m88-roster "$GAME" "$SESSION/m88-roster.mmsave"
+bash tools/run-playtest.sh "$SESSION" build-linux-rel "$GAME" "$SESSION/m88-roster.mmsave"
 ```
 
 Sign In, confirmed Delete, every return from Create and Exit save automatically.
@@ -750,8 +763,8 @@ Exit returns to map 28, `(18,4)`, West. Both use the level-30 M78 party and
 quiet original maps. The first Load frame marks the former cell; Inn entry
 keeps the latter blank until the edited party exits and the scene is checked.
 
-Generate them with `build-rel/mmodern_test_save.exe <preset> <game-dir> <output>`.
-The M98 session folder is `D:/Projetos/MModern/MModern-playtest/m98/`.
+Generate them with `build-linux-rel/mmodern_test_save <preset> <game-dir> <output>`.
+The M98 session folder is `$SESSION/m98/`.
 Its New Game item uses the New Game entry and checks Vertigo `(18,4)`, West.
 
 ### Darkside start
@@ -762,7 +775,7 @@ speech plays from disc 1 track 31.
 
 `m101-castleview` starts at Darkside map 29 `(14,4)`, North, with the
 prepared level-30 party and a saved indoor song. Generate it with
-`build-rel/mmodern_test_save.exe m101-castleview <game-dir> <output>`.
+`build-linux-rel/mmodern_test_save m101-castleview <game-dir> <output>`.
 Ordinary maps, movement, dialogue, combat, travel spells, defeat and town
 services use Darkside resources. Mixed World maps load their separate resource
 families and save in the current save format. The four Darkside-key Clouds
@@ -773,7 +786,7 @@ entrances and their FlipWorld returns work. Darkside/World endings still say
 original cell of that Darkside map, with its actors and selected music intact
 and Light 200 for inspecting the scenery.
 The first member has Town Portal selected (`C`, `F1`, `C`, town 1-5, Enter).
-Generate one with `build-rel/mmodern_test_save.exe m104-map-125 <game-dir> <output>`.
+Generate one with `build-linux-rel/mmodern_test_save m104-map-125 <game-dir> <output>`.
 `m105-book` starts the same way on Darkside 121 at `(21,2)` facing South, one
 step before the Dungeon of Death book at `(21,1)`; `m105-head` on Darkside 116
 at `(9,6)` facing East, one step before the fourth head at `(10,6)`.

@@ -168,9 +168,9 @@ original game files or MT-32 ROMs.
 
 ## Building
 
-Development uses Windows x86-64 with MSYS2 UCRT64, or Linux x86-64 with GCC,
-plus CMake, SDL2, zlib, libvorbis/libogg and a separate ScummVM source and
-build tree. MMModern links selected ScummVM Xeen and support code, but it
+Development uses Fedora KDE x86-64 with Bash, GCC, CMake and Ninja. Windows
+uses MSYS2 UCRT64. Both builds use SDL2, zlib, libvorbis/libogg and separate
+ScummVM source and build trees. MMModern links selected ScummVM Xeen and support code, but it
 does not run ScummVM's engine or its SDL backend.
 
 - [Dependencies][dependencies]: the toolchain, the pinned ScummVM revision

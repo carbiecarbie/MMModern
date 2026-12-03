@@ -4,7 +4,7 @@
 #include "XeenTestInstallation.h"
 #include "formats/xeen/XeenVoc.h"
 #define SDL_MAIN_HANDLED
-#include <SDL2/SDL.h>
+#include <SDL.h>
 #include <map>
 #include <algorithm>
 #include <chrono>

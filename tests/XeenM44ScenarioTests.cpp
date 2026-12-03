@@ -14,6 +14,15 @@
 #include <vector>
 namespace fs=std::filesystem;
 namespace {
+class WorkingDirectory {
+    const fs::path previous = fs::current_path();
+public:
+    explicit WorkingDirectory(const fs::path &dir) { fs::current_path(dir); }
+    ~WorkingDirectory() {
+        std::error_code ignored;
+        fs::current_path(previous,ignored);
+    }
+};
 struct Scenario {
     const char *key;             // CTest argument
     const char *name;            // m44_baseline::scenarios name
@@ -47,6 +56,7 @@ int main(int argc,char **argv) {
         child_test::require(!expected || expected->seed==scenario->seed,"Scenario seed differs from the recorded baseline");
         const auto generator=fs::absolute(argv[2]),witness=fs::absolute(argv[3]),restart=fs::absolute(argv[4]),game=fs::absolute(argv[5]);
         dir=child_test::freshDirectory(fs::temp_directory_path()/(std::string("mmodern-m44-scenario-")+scenario->key));
+        const WorkingDirectory workingDirectory(dir);
         portable_test::setEnvironment("SDL_VIDEODRIVER","dummy");
         portable_test::setEnvironment("SDL_RENDER_DRIVER","software");
         portable_test::setEnvironment("MMODERN_M44_SCENARIO",scenario->environment);
@@ -76,6 +86,9 @@ int main(int argc,char **argv) {
             dir/"restart-driver.log",false,false,900000);
         child_test::require(again.exit==0 && again.output.find("Baseline restart and final bytes exact")!=std::string::npos,
             "Scenario reload and re-save changed the save bytes");
+        // Enumerate the directory so Windows does not resolve NUL as a device.
+        for(const auto &entry:fs::directory_iterator(dir))
+            child_test::require(entry.path().filename()!="NUL","Witness created a file named NUL");
         std::cout<<"Scenario "<<scenario->name<<": digest and reload round trip exact\n";
     }catch(const std::exception &e){
         std::cerr<<e.what()<<'\n';

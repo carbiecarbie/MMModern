@@ -6,30 +6,17 @@ rerunning its failed tests, and when acting as its test runner. The root
 
 ## When
 
-- There are two complete suites: the Windows one on `build-rel`
-  (`tools/run-full-ctest.ps1`) and the Linux one on
-  `build-linux-rel` in the WSL clone (`tools/run-full-ctest.sh`; setup in
-  [dependencies](../docs/dependencies.md#linux-build-under-wsl-build-linux-rel)).
-  A task that changes production code, tests, CMake or the test tools runs
-  both after its final production build: first the Windows suite, then,
-  after it has finished, the Linux suite. They never run at the same time,
-  since their real-clock serial tests cannot protect each other across the
-  two systems. Where no Linux build is set up, the task says that the Linux
-  suite was not run. "The complete suite" below means each of them.
-- The complete suite runs on `build-rel` once after the final production
-  build of each task, not once for the whole milestone. It takes a few minutes;
-  a run over 15 minutes means something hangs or the machine is otherwise
-  loaded, so check that before anything else.
-- `build-rel` is also the build that releases package and the maintainer
-  play-tests, so no separate Debug (`build-m44`) run is required at milestone
-  closure or before a release (maintainer, 2026-10-16). Use `build-m44` only to
-  debug, for example when a test behaves differently between the two builds.
-- Where the Russian World of Xeen translation is installed, `build-rel` is
-  configured with `MMODERN_RU_DATA_DIR` (the maintainer's machine:
-  `D:/Projetos/MModern/ru-translation/world-ru`; see
-  [tests](../docs/development.md)). The one complete suite then covers both
-  languages, and no separate run without the translation is needed; the
-  GitHub Actions run has no translation (maintainer, 2026-11-03).
+- Changes to production code, tests, CMake or test tools require two complete
+  original-data suites after the final build. Run native Fedora KDE
+  (`build-linux-rel`) and native Windows UCRT64 (`build-rel`) **sequentially**.
+  Run the available platform first. Record an unavailable platform as pending.
+  Real-clock tests require machine isolation even across boots, VMs and WSL.
+- Use the [native setup](../docs/dependencies.md#native-fedora-development)
+  and the [Windows procedure](../docs/dependencies.md#validating-the-same-snapshot-on-windows).
+  Ubuntu/WSL remains an alternative [Linux setup](../docs/dependencies.md#linux-build-under-wsl-build-linux-rel).
+  Use original data, CD audio, captures, ROMs and the Russian translation
+  where installed. One full run covers both languages. Debug builds are for
+  diagnosis. A long run merits checking for a hang or competing work.
 - Do not run redundant complete suites. Run it again only when a later
   production-code change invalidates the previous result, or failures require
   it (see Failures and reruns).
@@ -49,14 +36,19 @@ rerunning its failed tests, and when acting as its test runner. The root
   lightweight runner that remains alive until exit. A supported equivalent is
   suitable when it preserves the validated environment, isolation and exit
   evidence. A specific provider or model is optional.
-- Before the Windows run, resolve the actual Windows checkout and capture its
-  HEAD and full diff SHA-256 as shown in [dependencies](../docs/dependencies.md#linux-build-under-wsl-build-linux-rel).
-  Freeze the checkout through both runs. After Windows finishes, sync that
-  checkout into the designated disposable WSL clone, rebuild and run Linux.
-  Accept the Linux result only if its source path, HEAD and diff SHA-256 match
-  the recorded source. A mismatch invalidates cross-platform validation.
-  Linux jobs are explicit `-j 1..256` or half of `nproc` (at least 1, at most
-  8). Results are under `build-linux-rel/ctest-results/<run>/`.
+- Run as a normal user. On Fedora use
+  `bash tools/run-full-ctest.sh --build-dir build-linux-rel`. The runner
+  checks the CMake source, rebuilds, and checks identity before the build,
+  after it and after CTest. Keep its `build.log`, `full.log` and `summary.txt`.
+  The default is half of `nproc`, bounded to 1..8. Use `-j 1..256` for an
+  explicit setting. Retain the conservative default until benchmarked.
+- On independent machines freeze matching snapshots. Compare HEAD, full
+  binary diff SHA-256 (including relevant untracked files) and working-byte
+  SHA-256. Compare each build with its own source, cache and executable.
+  After importing a snapshot, use a fresh build directory: preserved source
+  mtimes can otherwise hide changes from Ninja. Use
+  `tools/validate-windows-suite.ps1 -BuildDir build-rel` for Windows evidence.
+  Only the legacy disposable WSL clone uses `--sync-from` or `--sync-only`.
 - The Windows suite runs `tools/run-full-ctest.ps1 -BuildDir <build>` using the local
   machine preference. Job-count precedence is explicit `-Jobs 1..256`, then
   `%LOCALAPPDATA%\MMModern\ctest-jobs.json` when its `computerName` matches
@@ -72,8 +64,8 @@ rerunning its failed tests, and when acting as its test runner. The root
   alone (`RUN_SERIAL`), locks the tests that share a fixed path, and gives every
   test a generous hang-guard timeout (1800 s process, 300 s fast) that no
   machine load can break; a timeout is therefore a hang, never load.
-- The complete suite runs outside any agent sandbox: in Codex, request
-  escalation once for the validation phase and give it to the runner. The
+- Run the suite with normal native-user access. Where a sandbox restricts it,
+  request escalation once for the validation phase. The
   script refuses to start when `TEMP` points into an app sandbox and puts the
   configured compiler's directory on `PATH` itself. A sandboxed run is
   invalid, not a test result: process tests fail with Windows
@@ -114,7 +106,7 @@ A passing complete suite remains required for production changes.
 
 Record the checkout and build, actual command and executor, how completion
 was observed, result counts, failure or skip names, and evidence paths. For
-a synchronized Linux run, include the source path, HEAD and diff SHA-256.
+each host record its local build provenance, HEAD and both portable hashes.
 
 ## M44 digest audits
 
@@ -124,8 +116,8 @@ and `-Objdump`). First build the helpers with the **old source still present**:
 
 ```powershell
 cmake --build build-rel --target mmodern_save_dump mmodern_m44_baseline_witness mmodern_m43_cli_witness mmodern_m44_baseline_restart
-$game = 'F:/Games/gog/Might and Magic 4-5'
-$preserved = 'D:/Projetos/MModern/M44-audits/baseline' # new directory outside the repository
+$game = $env:MMODERN_XEEN_DATA_DIR
+$preserved = Join-Path $env:MMODERN_AUDIT_ROOT 'baseline' # new directory outside the repository
 ./tools/m44-digest-audit.ps1 -Step Preserve -BuildDir build-rel -PreservedDir $preserved -GameDir $game
 # After changing/rebuilding the same four targets:
 ./tools/m44-digest-audit.ps1 -Step Compare -BuildDir build-rel -PreservedDir $preserved -GameDir $game -OutputDir build-rel/digest-comparison
@@ -160,3 +152,12 @@ replacement remains the maintainer's decision. Evidence contains original-data
 save bytes: keep it local and never commit it. Test the comparison helpers with
 `python -B -m unittest discover -s tools -p test_m44_digest_audit.py`; the C++ dump
 self-test is also part of `ctest -L fast`.
+
+The preservation backend currently resolves PE imports and launches the
+preserved readers with an isolated Windows DLL search path. An ELF backend
+requires capturing the interpreter, recursive DT_NEEDED resolution with
+RPATH/RUNPATH and SONAME links, and verifying which libraries each preserved
+reader actually loads after relocation. Test it with two builds and changed
+libraries, all traces, checkpoints and native re-saves before accepting a
+Linux preservation result. The [M113 exchange](../docs/dependencies.md#offline-m113-save-audit)
+checks current save equivalence independently.

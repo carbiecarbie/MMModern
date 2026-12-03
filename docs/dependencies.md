@@ -38,6 +38,187 @@ cd <scummvm-build>
 
 The final status command must produce no output before validation begins.
 
+## Native Fedora development
+
+Fedora KDE x86-64 is the primary development and play-test host. Use Bash,
+GCC, Ninja and a local Btrfs or ext4 checkout. Keep the build, temporary
+save targets and evidence on a filesystem with POSIX modes and locking.
+Start a new build directory on each host. A copied Windows cache still names
+its Windows source tree and toolchain.
+
+On Fedora 45 the native toolchain is GCC/G++ 16.2.1, binutils 2.47,
+CMake 4.3.0, Ninja 1.13.2, Make 4.4.1, Git 2.56.1, Python 3.15.2 and
+pkgconf 2.5.1. The system provides zlib through zlib-ng-compat 2.3.3
+(`pkg-config zlib` reports `1.3.1.zlib-ng`), libvorbis 1.3.7 and
+libogg 1.3.6. The DOS export test wraps rename through static libstdc++;
+Fedora ships that archive separately. Check the providers on each host:
+
+```sh
+rpm -q gcc gcc-c++ binutils cmake ninja-build make git python3 pkgconf-pkg-config
+rpm -q --whatprovides 'libSDL2-2.0.so.0()(64bit)' 'pkgconfig(zlib)'
+dnf repoquery --whatprovides 'pkgconfig(vorbisfile)'
+dnf repoquery --whatprovides 'pkgconfig(wayland-client)'
+dnf repoquery --whatprovides 'pkgconfig(libpipewire-0.3)'
+```
+
+Install missing packages with the maintainer's authorization. These are
+the direct Fedora packages for this build and the checked SDL backends:
+
+```sh
+sudo dnf install --setopt=install_weak_deps=False gcc gcc-c++ binutils cmake ninja-build \
+  make git python3 pkgconf-pkg-config curl libstdc++-static zlib-ng-compat-devel \
+  libvorbis-devel libogg-devel wayland-devel libxkbcommon-devel libX11-devel \
+  libXext-devel libglvnd-devel alsa-lib-devel pulseaudio-libs-devel pipewire-devel
+```
+
+Choose an absolute, private `DEPS` directory and two absolute paths
+`SCUMMVM_SOURCE_DIR` and `SCUMMVM_BUILD_DIR` outside the MMModern checkout.
+Use the clean detached pin described [above](#pinned-scummvm-revision).
+From the MMModern checkout, build original SDL2 2.32.10 in a **new** work
+directory. Fedora's system SDL2 is sdl2-compat 2.32.74 on SDL3. The private
+prefix supplies both builds and the runtime.
+
+```sh
+set -euo pipefail
+export CC=gcc CXX=g++ CMAKE_BUILD_PARALLEL_LEVEL=8
+export SDL_PREFIX="$DEPS/sdl2"
+bash tools/linux-bundle/build-sdl2.sh "$DEPS/sdl-work" "$SDL_PREFIX"
+export PATH="$SDL_PREFIX/bin:$PATH" SDL_CONFIG=sdl2-config
+export CMAKE_PREFIX_PATH="$SDL_PREFIX" SDL2_DIR="$SDL_PREFIX/lib/cmake/SDL2"
+export PKG_CONFIG_PATH="$SDL_PREFIX/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+sdl2-config --version
+pkg-config --modversion sdl2 zlib vorbisfile ogg
+test "$(pkg-config --variable=prefix sdl2)" = "$SDL_PREFIX"
+```
+
+The Linux ScummVM reference probes sndio. Fedora 45's enabled Fedora
+repositories have no sndio development provider. Build only the client
+library at the same upstream version as the Ubuntu reference, in a private
+prefix. The upstream release publishes the digest for this tarball.
+[Upstream SHA-256](https://sndio.org/sndio-1.10.0.tar.gz.sha256).
+
+```sh
+(
+  cd "$DEPS"
+  curl -fL --retry 3 -o sndio-1.10.0.tar.gz https://sndio.org/sndio-1.10.0.tar.gz
+  echo 'bebd3bfd01c50c9376cf3e7814b9379bed9e17d0393b5113b7eb7a3d0d038c54  sndio-1.10.0.tar.gz' | sha256sum -c -
+  tar xzf sndio-1.10.0.tar.gz
+  cd sndio-1.10.0
+  ./configure --prefix="$DEPS/sndio" --disable-alsa
+  make -j4 -C libsndio
+  make -C libsndio install
+)
+SNDIO_CFLAGS="-I$DEPS/sndio/include" SNDIO_LIBS="-L$DEPS/sndio/lib" \
+  bash .github/ci/scummvm.sh configure-fedora "$SCUMMVM_SOURCE_DIR" "$SCUMMVM_BUILD_DIR"
+bash .github/ci/scummvm.sh build "$SCUMMVM_SOURCE_DIR" "$SCUMMVM_BUILD_DIR"
+grep -E '^(SDLCONFIG=|INCLUDES \+=|LIBS \+=|DEFINES \+=)' "$SCUMMVM_BUILD_DIR/config.mk"
+```
+
+The Fedora entry suppresses optional libraries and compares **every** recorded
+`USE_` line against the Ubuntu Linux reference before building the four
+artifacts. Diagnose an unexpected probe in `config.log` and use a clean build
+directory to retry. The CMake bridge independently checks every `-D` in
+`config.mk`. Keep the SDL configuration script and include path in that
+file, CMake's SDL2 package directory and the runtime library in the same
+private prefix. MMModern uses the system zlib ABI and shared Vorbis/Ogg.
+
+Set `GAME`, `AUDIO`, `PROMUS`, `M94` and `ROMS` to verified private inputs.
+Set `RU` to the identified translation when available and `UI` to the
+uncompressed English XEEN.DAT when discovery needs it. The full suite reads
+these sources. Save tests write under the build and the local temporary
+directory. Keep captures, ROMs, game files, saves and machine paths out of Git.
+
+```sh
+common=(-G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O2 -g"
+        "-DSDL2_DIR=$SDL2_DIR" "-DCMAKE_PREFIX_PATH=$CMAKE_PREFIX_PATH"
+        "-DSCUMMVM_SOURCE_DIR=$SCUMMVM_SOURCE_DIR" "-DSCUMMVM_BUILD_DIR=$SCUMMVM_BUILD_DIR")
+cmake -S . -B build-linux-rel "${common[@]}" -DMMODERN_ORIGINAL_DATA_TESTS=ON \
+  "-DMMODERN_XEEN_DATA_DIR=$GAME" "-DMMODERN_XEEN_AUDIO_DIR=$AUDIO" \
+  "-DMMODERN_PROMUS_CAPTURES_DIR=$PROMUS" "-DMMODERN_M94_CAPTURES_DIR=$M94" \
+  "-DMMODERN_MT32_ROM_DIR=$ROMS" "-DMMODERN_RU_DATA_DIR=${RU:-}" "-DMMODERN_XEEN_UI_DATA=${UI:-}"
+cmake --build build-linux-rel
+if grep -n -- '-DNDEBUG' build-linux-rel/build.ninja; then exit 1; fi
+ldd build-linux-rel/mmodern
+readelf -d build-linux-rel/mmodern
+nm -uC build-linux-rel/mmodern
+ctest --test-dir build-linux-rel -L fast -j 8 --output-on-failure
+bash tools/run-full-ctest.sh --build-dir build-linux-rel
+cmake -S . -B build-linux-data-free "${common[@]}" -DMMODERN_ORIGINAL_DATA_TESTS=OFF
+cmake --build build-linux-data-free
+ctest --test-dir build-linux-data-free --no-tests=error -j 8 --output-on-failure
+python3 -B -m unittest discover -s tools
+```
+
+Inspect `ldd` with `LD_LIBRARY_PATH` unset. SDL2 must resolve inside the
+prefix, libz to Fedora's compatibility provider, and Vorbis/Ogg to their
+system runtime. Check `--gc-sections` on the final link, that the stream
+sprite decoder and OPL core remain and that no engine file loader, OPL
+adapter, ScummVM mixer or backend symbols survive. The native executable
+keeps its debug information. Optimized tests and tools retain the existing
+strip policy and `MMODERN_TEST_DEBUG_INFO` override. Use the Ubuntu 22.04
+workflow for the distributed AppImage and its glibc 2.35 baseline.
+
+### Validating the same snapshot on Windows
+
+Use Windows natively in dual boot, in a KVM/QEMU or equivalent Windows VM,
+or on a separate Windows machine. Each has its own checkout, MSYS2 UCRT64
+toolchain, original inputs and fresh `build-rel`. Run the two complete suites
+sequentially. Use a clean immutable Git commit for transfer when possible.
+Start a fresh build after importing each snapshot, especially a copy that
+preserves old file modification times. For pending changes, transfer the full
+binary patch including relevant new
+files (or privately copy that snapshot) and verify both working trees.
+On a **fresh** clone, `git clone -c core.autocrlf=false -c core.eol=lf ...`
+avoids host newline conversion. Inspect `git ls-files --eol`, attributes,
+clean/smudge filters, `core.filemode` and executable bits on discrepancies.
+
+```powershell
+python -B tools/checkout_identity.py --build-dir build-rel
+if ($LASTEXITCODE) { throw "Cannot identify Windows build" }
+./tools/validate-windows-suite.ps1 -BuildDir build-rel
+if ($LASTEXITCODE) { throw "Windows validation failed" }
+```
+
+This wraps the existing PowerShell runner and keeps its Windows-only tests
+and job preference. Retain its `identity.json`, `summary.txt` and `full.log`.
+On Fedora the Bash runner rebuilds and records its pre-build, post-build and
+post-test identities in the summary. `--fingerprint` still prints exactly
+two lines, HEAD and SHA-256 of the full Git diff. Both readers use a
+temporary index and object store, include untracked, non-ignored files and
+exclude `.claude/`. Also compare `worktree_sha256`, over the effective bytes,
+relative names and Git modes. Each run separately verifies local file
+metadata, the owning CMake cache and executable. Absolute paths, metadata
+and executable hashes are host-specific. Keep the checkout and its build
+frozen throughout validation. A missing platform or any identity mismatch
+leaves cross-platform validation pending.
+
+### Offline M113 save audit
+
+Use native Python on each host after configuring its complete build. Run
+the phases sequentially. Below, `BUILD` is the local build and `OUT` a new
+directory inside it. In PowerShell use the same arguments with local paths
+and `python` instead of `python3`. The tool rebuilds the five audit targets.
+
+```sh
+python3 -B tools/cross_platform_save_check.py generate --build "$BUILD" --game "$GAME" --out "$OUT"
+# Transfer the entire generated directory privately and retain its printed digest independently.
+python3 -B tools/cross_platform_save_check.py validate --build "$BUILD" --game "$GAME" \
+  --foreign "$PEER_GENERATION" --foreign-sha256 "$PEER_RECEIPT" --out "$NEW_READ_DIR"
+# With both generated directories, both read directories and both original validation receipts:
+python3 -B tools/cross_platform_save_check.py compare --windows "$WIN_GEN" --linux "$LIN_GEN" \
+  --windows-read "$WIN_READ" --windows-receipt "$WIN_READ_SHA" \
+  --linux-read "$LIN_READ" --linux-receipt "$LIN_READ_SHA" --report "$NEW_REPORT"
+```
+
+The manifests bind the two independent generations of each of the four M44
+scenarios and eight presets, seeds, executable hashes, checkout identity,
+save format and archive fingerprints from the native reader. Each receiving
+build dumps and restarts its own copy. Consolidation rechecks receipts, file
+inventories, raw saves, dumps, actual F9 re-saves and both witness refusals.
+Only CRLF in dump text is normalized. A generation or one passing direction
+alone is partial evidence. Keep all four directories and the report private.
+
+
 ## Toolchain and library versions
 
 The pinned revision was validated on Windows with the toolchain below, and on
@@ -204,7 +385,7 @@ zlib1g-dev:amd64 1:1.3.dfsg+really1.3.1-1ubuntu3.2
 
 ## ScummVM configuration and required artifacts
 
-From an MSYS2 UCRT64 shell in the separate ScummVM build directory, configure
+For the secondary Windows platform, from MSYS2 UCRT64 in the separate build directory, configure
 with:
 
 ```sh
@@ -372,8 +553,6 @@ register streams are never bundled.
 The M94 tests also require `-DMMODERN_M94_CAPTURES_DIR=<directory>`, containing
 `admus`, `blastmus` and `specmus` subdirectories, each with `rawopl0001.dro`,
 and `rolmus/midi0001.mid`. These captures remain external to the repository.
-On the development machine the directory is
-`D:/Projetos/MModern/MModern-re/m94/captures-0c`.
 The comparison removes DOSBox's initial register snapshot and unchanged writes,
 aligns the sustained song/effect suffix and PIT phase, and compares both banks
 through capture end. The startup's EXE intro is outside M82.
@@ -613,8 +792,8 @@ remain distinct. Actor admission/context/persistence contracts belong in
 
 ## MMModern configuration and validation
 
-Configure MMModern in its own new build directory with explicit dependency
-paths:
+Use the [native Fedora build](#native-fedora-development) for development.
+For a Windows debugging build, use a new directory and explicit dependency paths:
 
 ```sh
 cmake -S <mmodern-source> -B <mmodern-build> \
@@ -632,8 +811,7 @@ ctest --test-dir <mmodern-build> --output-on-failure
 
 ### Optimized test build (`build-rel`)
 
-`AGENTS.md` runs iteration (`ctest -L fast`) and the complete suite on
-`build-rel`, an optimized build with debug information and assertions kept.
+On Windows, iteration and the complete suite use `build-rel`, an optimized build with debug information and assertions kept.
 CMake's default RelWithDebInfo flags add `-DNDEBUG`, so override them. From the
 MMModern source directory, with `C:\msys64\ucrt64\bin` on `PATH` (it provides
 the compiler, Ninja, `objcopy` and `SDL2.dll`):
@@ -708,10 +886,10 @@ cmake --build build-linux-rel
 Test and tool executables are stripped as on Windows. The Windows-only tests
 (`xeen_launcher` and its witness, which run PowerShell) are not registered.
 
-On the maintainer's machine the Linux build runs in WSL 2 with Ubuntu 26.04:
+For the legacy Windows-coordinated workflow, use Ubuntu 26.04 under WSL 2:
 
 - The source is a clone on ext4, `~/mmodern-linux`, whose `origin` is the
-  Windows checkout (`/mnt/d/Projetos/MModern/mmodern`); ScummVM is checked out
+  Windows checkout (as resolved by `wslpath`); ScummVM is checked out
   and built at the pin in `~/mmodern-linux-scummvm` and
   `~/mmodern-linux-scummvm-build` with the Linux configure command above.
   The machine has more packages than the pinned set; none of them may change
@@ -747,6 +925,7 @@ On the maintainer's machine the Linux build runs in WSL 2 with Ubuntu 26.04:
   if ($LASTEXITCODE) { throw "Linux validation failed" }
   ```
 
+  Use local Python 3 for the identity helper in both Linux workflows.
   The sync replaces local changes and untracked, non-ignored files in the
   disposable clone. Confirm that this is the designated validation clone
   with no independent work. Other installations can designate an existing
@@ -755,7 +934,8 @@ On the maintainer's machine the Linux build runs in WSL 2 with Ubuntu 26.04:
 
   In the published Linux `summary.txt`, match `Source checkout` to the
   resolved source path and `Synced HEAD` and `Synced diff SHA-256` to the
-  two fingerprint lines. The diff includes untracked source files. A moved
+  two fingerprint lines. For acceptance compare the raw working bytes as well,
+  as in [native validation](#validating-the-same-snapshot-on-windows). A moved
   source, failed comparison or incomplete suite leaves validation pending.
   `--sync-only` still prepares the clone for separate builds. Retain its
   source identity separately if running the suite later without a sync.
@@ -776,9 +956,9 @@ Build `mmodern_save_dump`, `mmodern_m44_baseline_witness`,
 
 ```powershell
 python -B tools/cross_platform_save_check.py --windows-build build-rel `
-  --game "F:/Games/gog/Might and Magic 4-5" `
-  --linux-repo /home/carbo/mmodern-linux --linux-build build-linux-rel `
-  --linux-game <ext4-game-directory>
+  --game $WindowsGame `
+  --linux-repo $WslRepo --linux-build build-linux-rel `
+  --linux-game $WslGame
 ```
 
 Its evidence holds original-data saves and stays in new directories under
@@ -983,7 +1163,7 @@ A release zip is built from the tested `build-rel` executable after the complete
 suites pass:
 
 ```powershell
-./tools/package-release.ps1 -BuildDir build-rel -OutputDir D:/Projetos/MModern/releases
+./tools/package-release.ps1 -BuildDir build-rel -OutputDir $ReleaseDirectory
 ```
 
 The script strips debug information into a staging copy (`build-rel` keeps its

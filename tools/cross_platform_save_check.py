@@ -1,317 +1,347 @@
-"""Cross-platform save check of M113: saves written by the Windows build load
-on the Linux build and the other way round.
-
-Run on Windows with the Linux build in a WSL clone on ext4 (see
-docs/dependencies.md, "Linux build under WSL"). Each build writes the same
-saves: the four M44 gameplay scenarios (the witness inputs and seeds of
-tools/m44_digest_audit.py) and a few developer presets. Then every save is
-dumped with both builds' mmodern_save_dump, which must print the same
-fields, and reloaded by the other build through mmodern_m44_baseline_restart,
-whose F9 re-save must be byte-identical. The witness restarts quiet Clouds
-Journey saves only; each other preset must be refused by both builds with the
-same expected reason, taken from the witness's own log. The bytes each build
-writes for the same save are compared too. Every restart runs in its own
-folder, reloaded/<origin>-<save>[-own]/, which keeps its logs.
-Exit 0: every check passed; 1: a check failed.
-
-The saves come from the original data, so the evidence stays local: the
-output directories must be new directories inside the two build trees.
-
-Build first, on both: mmodern_save_dump mmodern_m44_baseline_witness
-mmodern_m43_cli_witness mmodern_m44_baseline_restart mmodern_test_save.
-
-Example:
-  python -B tools/cross_platform_save_check.py --windows-build build-rel \\
-    --game "F:/Games/gog/Might and Magic 4-5" --linux-repo /home/carbo/mmodern-linux \\
-    --linux-build build-linux-rel --linux-game /home/carbo/m113-measure/data
-"""
+"""M113 save equivalence on native Windows and Linux. Keep all evidence private."""
 import argparse
-import datetime
 import hashlib
 import json
 import os
+from pathlib import Path
 import re
-import shlex
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
-from pathlib import Path
+import uuid
 
-from m44_digest_audit import SCENARIOS, clean_environment
+from checkout_identity import REPO, build_cache, digest, portable, snapshot
+from m44_digest_audit import SCENARIOS, clean_environment, expected_digests, read_dump, write_json
 
-# A preset the M44 witness can reload and re-save: a quiet Clouds Journey.
 PRESETS = ('m78-playtest',)
-# Presets on Darkside or on an Event cell: the M44 witness cannot finish its
-# scripted restart there, so they get the dump and byte checks, and both
-# builds must refuse their restart with EXPECTED_REFUSAL.
 DUMP_ONLY_PRESETS = ('m103-enter-vertigo', 'm103-dragon-cave', 'm103-dwarf-mine',
                      'ellinger-speech', 'm101-castleview', 'm102-playtest', 'm103-fall')
 EXPECTED_REFUSAL = ('witness exit 3: Presentation update failed: M44 exact restart before input | '
                     'Gameplay startup failed: M43 witnessed actions did not complete')
-# The M44 witness's scenarios, passed to the restart of their own saves (the
-# roundtrip scenario overrides the presentation deadline). The temple save
-# (M43 witness) and the presets have none there: they use its default.
-WITNESS_SCENARIOS = ('mainland', 'services', 'roundtrip')
-DEFAULT_SCENARIO = 'mainland'
+SCENARIO = {name: (seed, file) for name, _, seed, file in SCENARIOS}
+LABELS = (*SCENARIO, *PRESETS, *DUMP_ONLY_PRESETS)
+TARGETS = ('mmodern_save_dump', 'mmodern_m44_baseline_witness', 'mmodern_m43_cli_witness',
+           'mmodern_m44_baseline_restart', 'mmodern_test_save')
+PLATFORMS = {'linux', 'windows'}
 TIMEOUT = 300
 
 
-def sha(data):
-    return hashlib.sha256(data).hexdigest()
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
 
 
-def windows_to_wsl(path):
-    """D:/x/y -> /mnt/d/x/y for a path on a Windows drive."""
-    path = Path(path).resolve()
-    drive = path.drive.rstrip(':').lower()
-    return '/mnt/' + drive + '/' + '/'.join(path.parts[1:])
-
-
-class Windows:
-    name = 'windows'
-
-    def __init__(self, build, game, out, toolchain):
-        self.build, self.game, self.out = Path(build).resolve(), game, Path(out)
-        self.toolchain = toolchain
-
-    def exe(self, target):
-        return self.build / (target + '.exe')
-
-    def run(self, args, log, extra=None, cwd=None):
-        env = clean_environment(self.build)
-        # build-rel uses the UCRT64 runtime DLLs where they are installed.
-        env['PATH'] = os.pathsep.join((str(self.build), self.toolchain, env['PATH']))
-        env.update({k: str(v) for k, v in (extra or {}).items()})
-        with open(log, 'wb') as stream:
-            return subprocess.run([str(a) for a in args], cwd=cwd or self.out, env=env, stdout=stream,
-                                  stderr=subprocess.STDOUT, timeout=TIMEOUT).returncode
-
-    def path(self, *parts):
-        return str(self.out.joinpath(*parts))
-
-    def mkdir(self, directory):
-        Path(directory).mkdir(parents=True, exist_ok=True)
-
-    def read(self, path):
-        return Path(path).read_bytes()
-
-    def remove(self, directory):
-        shutil.rmtree(directory)
-
-    def glob(self, directory, pattern):
-        return sorted(str(p) for p in Path(directory).glob(pattern))
-
-    def temporary(self):
-        return Path(tempfile.mkdtemp(prefix='mmodern-xplat-')).as_posix()
-
-    def copy_in(self, source_side, source, target):
-        data = source_side.read(source)
-        Path(target).parent.mkdir(parents=True, exist_ok=True)
-        Path(target).write_bytes(data)
-
-
-class Linux:
-    name = 'linux'
-
-    def __init__(self, repo, build, game, out):
-        self.build = f'{repo}/{build}' if not build.startswith('/') else build
-        self.game, self.out = game, out
-
-    def exe(self, target):
-        return f'{self.build}/{target}'
-
-    def shell(self, command, timeout=TIMEOUT):
-        return subprocess.run(['wsl.exe', '-e', 'bash', '-c', command], stdout=subprocess.PIPE,
-                              stderr=subprocess.STDOUT, timeout=timeout)
-
-    def run(self, args, log, extra=None, cwd=None):
-        env = {'PATH': '/usr/bin:/bin', 'HOME': self.out, 'XDG_DATA_HOME': f'{self.out}/xdg',
-               'SDL_VIDEODRIVER': 'dummy', 'SDL_RENDER_DRIVER': 'software', 'SDL_AUDIODRIVER': 'dummy'}
-        env.update(extra or {})
-        command = ('cd ' + shlex.quote(cwd or self.out) + ' && exec env -i ' +
-                   ' '.join(shlex.quote(f'{k}={v}') for k, v in env.items()) + ' ' +
-                   ' '.join(shlex.quote(str(a)) for a in args) + ' > ' + shlex.quote(str(log)) + ' 2>&1')
-        return self.shell(command).returncode
-
-    def path(self, *parts):
-        return '/'.join((self.out,) + parts)
-
-    def mkdir(self, directory):
-        result = self.shell('mkdir -p ' + shlex.quote(directory))
-        if result.returncode:
-            raise RuntimeError(f'mkdir {directory}: {result.stdout.decode(errors="replace")}')
-
-    def read(self, path):
-        result = subprocess.run(['wsl.exe', '-e', 'cat', path], stdout=subprocess.PIPE, timeout=TIMEOUT)
-        if result.returncode:
-            raise RuntimeError(f'Cannot read {path}')
-        return result.stdout
-
-    def remove(self, directory):
-        self.shell('rm -rf ' + shlex.quote(directory))
-
-    def glob(self, directory, pattern):
-        result = self.shell('cd ' + shlex.quote(directory) + ' && for f in ' + pattern +
-                            '; do [ -e "$f" ] && echo "$PWD/$f"; done; true')
-        return sorted(line for line in result.stdout.decode(errors='replace').splitlines() if line)
-
-    def temporary(self):
-        result = self.shell('mktemp -d /tmp/mmodern-xplat-XXXXXX')
-        if result.returncode:
-            raise RuntimeError('mktemp failed')
-        return result.stdout.decode().strip()
-
-    def copy_in(self, source_side, source, target):
-        source_path = windows_to_wsl(source) if isinstance(source_side, Windows) else source
-        result = self.shell('mkdir -p ' + shlex.quote(target.rsplit('/', 1)[0]) + ' && cp ' +
-                            shlex.quote(source_path) + ' ' + shlex.quote(target))
-        if result.returncode:
-            raise RuntimeError(f'copy {source} -> {target}: {result.stdout.decode(errors="replace")}')
-
-
-def generate(side):
-    """Writes the scenario finals and presets; returns {label: path}."""
-    saves = {}
-    for name, _, seed, filename in SCENARIOS:
-        directory = side.path('written', name)
-        side.mkdir(directory)
-        extra = {'MMODERN_M49_TRACE': side.path('written', name, 'trace.txt')}
-        if name != 'temple':
-            extra['MMODERN_M44_SCENARIO'] = name
-        target = 'mmodern_m43_cli_witness' if name == 'temple' else 'mmodern_m44_baseline_witness'
-        save = side.path('written', name, filename)
-        code = side.run([side.exe(target), '--journey-region', '--combat-seed', seed, side.game, '--save-file', save],
-                        side.path('written', name, 'generate.log'), extra, directory)
-        if code:
-            raise RuntimeError(f'{side.name}: scenario {name} failed ({code})')
-        saves[name] = save if name == 'temple' else save + '-final.mmsave'
-    side.mkdir(side.path('written', 'presets'))
-    # mmodern_test_save writes only outside the repository, so each preset is
-    # written to a temporary folder first and then kept with the evidence.
-    scratch = side.temporary()
-    for preset in PRESETS + DUMP_ONLY_PRESETS:
-        save = side.path('written', 'presets', preset + '.mmsave')
-        written = scratch + '/' + preset + '.mmsave'
-        code = side.run([side.exe('mmodern_test_save'), preset, side.game, written],
-                        side.path('written', 'presets', preset + '.log'))
-        if code:
-            raise RuntimeError(f'{side.name}: preset {preset} failed ({code})')
-        side.copy_in(side, written, save)
-        saves[preset] = save
-    side.remove(scratch)
-    return saves
-
-
-def dump(side, save, log):
-    code = side.run([side.exe('mmodern_save_dump'), save], log)
-    if code:
-        raise RuntimeError(f'{side.name}: mmodern_save_dump {save} failed ({code})')
-    # The Windows dump writes text-mode CRLF line ends; the fields are compared.
-    return side.read(log).replace(b'\r\n', b'\n')
+def normalized_dump(path):
+    return path.read_bytes().replace(b'\r\n', b'\n')
 
 
 def refusal(text):
-    """The failure lines of a witness log, without bracketed paths."""
     lines = [re.sub(r'\s*\[[^\]]*\]', '', line).strip() for line in text.splitlines()
              if re.search(r'fail|error|exception|abort|assert|terminate', line, re.I)]
     return ' | '.join(lines) or '(no failure line)'
 
 
-def restart(side, folder, save, scenario):
-    """Loads a save on this build through the M44 witness in its own folder,
-    presses F9 and requires identical bytes. Returns (exact, outcome): the
-    outcome is 'exact', or the witness's exit code and failure lines."""
-    log = side.path('reloaded', folder, 'restart-wrapper.log')
-    code = side.run([side.exe('mmodern_m44_baseline_restart'), side.exe('mmodern_m44_baseline_witness'),
-                     side.game, scenario, save], log, cwd=side.path('reloaded', folder))
-    wrapper = side.read(log).decode(errors='replace')
-    if code == 0 and 'Baseline restart and final bytes exact' in wrapper:
-        return True, 'exact'
-    children = side.glob(side.path('reloaded', folder), 'm44-restart-*/restart.log')
-    last = (wrapper.strip().splitlines() or [''])[-1]
-    if len(children) != 1:
-        return False, f'restart exit {code}, {len(children)} witness logs: {last}'
-    exit_code = re.search(r'^PID \d+ exit (-?\d+)', wrapper, re.M)
-    return False, (f'witness exit {exit_code.group(1) if exit_code else "?"}: '
-                   + refusal(side.read(children[0]).decode(errors='replace')))
+class Native:
+    def __init__(self, build, game, out, toolchain=None):
+        require(sys.platform in ('win32', 'linux'), 'Use native Windows or Linux')
+        self.name = 'windows' if os.name == 'nt' else 'linux'
+        self.build = build.resolve(strict=True)
+        self.cache = build_cache(self.build)
+        self.game = game.resolve(strict=True)
+        self.out = out.resolve()
+        require(self.build in self.out.parents, 'Evidence must be a new directory inside this build')
+        self.out.mkdir(parents=True, exist_ok=False)
+        self.toolchain = toolchain or str(Path(self.cache['CMAKE_CXX_COMPILER']).parent)
+
+    def exe(self, name):
+        return self.build / (name + ('.exe' if self.name == 'windows' else ''))
+
+    def hashes(self):
+        return {name: digest(self.exe(name)) for name in TARGETS}
+
+    def run(self, args, log, extra=None):
+        # Each invocation has its own player state and working directory. The
+        # temporary preset destination is outside the source and installation.
+        state = log.parent / (log.stem + '-home')
+        state.mkdir()
+        if self.name == 'windows':
+            env = clean_environment(self.build)
+            env['PATH'] = self.toolchain + os.pathsep + env['PATH']
+            env['LOCALAPPDATA'] = str(state)
+        else:
+            env = dict(PATH=os.defpath, HOME=str(state), XDG_DATA_HOME=str(state),
+                       SDL_VIDEODRIVER='dummy', SDL_RENDER_DRIVER='software', SDL_AUDIODRIVER='dummy')
+        env.update(MMODERN_PLAYER_DIR=str(state), MMODERN_SETTINGS_FILE=str(state / 'settings.ini'))
+        env.update(extra or {})
+        with log.open('xb') as stream:
+            return subprocess.run(list(map(str, args)), env=env, cwd=log.parent, stdout=stream,
+                                  stderr=subprocess.STDOUT, timeout=TIMEOUT).returncode
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('--windows-build', required=True)
-    parser.add_argument('--game', required=True, help='Windows path of the game data')
-    parser.add_argument('--linux-repo', required=True, help='WSL path of the Linux clone')
-    parser.add_argument('--linux-build', default='build-linux-rel')
-    parser.add_argument('--linux-game', required=True, help='WSL path of the game data on ext4')
-    parser.add_argument('--windows-toolchain-bin', default='C:/msys64/ucrt64/bin')
-    args = parser.parse_args()
-    # Git Bash rewrites /home/... arguments into Windows paths; refuse them.
-    for name in ('linux_repo', 'linux_game'):
-        value = getattr(args, name)
-        if not value.startswith('/') or ':' in value:
-            parser.error(f'--{name.replace("_", "-")} must be an absolute WSL path, not {value!r} '
-                         '(from Git Bash, set MSYS_NO_PATHCONV=1)')
+def generate_save(side, label, folder):
+    folder.mkdir()
+    if label in SCENARIO:
+        seed, name = SCENARIO[label]
+        target = TARGETS[2] if label == 'temple' else TARGETS[1]
+        extra = {'MMODERN_M49_TRACE': str(folder / 'trace.txt')}
+        if label != 'temple':
+            extra['MMODERN_M44_SCENARIO'] = label
+        code = side.run([side.exe(target), '--wall-clock', '0', '--journey-region', '--combat-seed', seed,
+                         side.game, '--save-file', folder / name], folder / 'generate.log', extra)
+        require(code == 0, f'{label}: generation failed ({code})')
+        return folder / (name if label == 'temple' else name + '-final.mmsave')
+    with tempfile.TemporaryDirectory(prefix='mmodern-xplat-') as tmp:
+        save = Path(tmp) / 'preset.mmsave'
+        code = side.run([side.exe(TARGETS[4]), label, side.game, save], folder / 'generate.log')
+        require(code == 0, f'{label}: preset failed ({code})')
+        return Path(shutil.copyfile(save, folder / 'preset.mmsave'))
 
-    stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
-    win_out = Path(args.windows_build).resolve() / 'xplat-save-check' / stamp
-    win_out.mkdir(parents=True)
-    linux = Linux(args.linux_repo, args.linux_build, args.linux_game, '')
-    linux.out = f'{linux.build}/xplat-save-check/{stamp}'
-    linux.mkdir(linux.out)
-    linux.mkdir(linux.path('xdg'))
-    windows = Windows(args.windows_build, args.game, win_out, args.windows_toolchain_bin)
-    sides = {'windows': windows, 'linux': linux}
 
-    report = dict(windows_output=str(win_out), linux_output=linux.out, saves=[])
-    written = {name: generate(side) for name, side in sides.items()}
-    failures = 0
-    for side in sides.values():
-        side.mkdir(side.path('reloaded'))
-        side.mkdir(side.path('dumps'))
-    for origin, other in (('windows', 'linux'), ('linux', 'windows')):
-        src, dst = sides[origin], sides[other]
-        for label, save in written[origin].items():
-            tag = f'{origin}-{label}'
-            scenario = label if label in WITNESS_SCENARIOS else DEFAULT_SCENARIO
-            data = src.read(save)
-            dst.mkdir(dst.path('reloaded', tag))
-            copy = dst.path('reloaded', tag, 'save.mmsave')
-            dst.copy_in(src, save, copy)
-            own = dump(src, save, src.path('dumps', tag + f'.{origin}.tsv'))
-            foreign = dump(dst, copy, dst.path('dumps', tag + f'.{other}.tsv'))
-            resaved, outcome = restart(dst, tag, copy, scenario)
-            entry = dict(save=tag, sha256=sha(data), size=len(data), dump_equal=own == foreign,
-                         dump_lines=own.count(b'\n'), scenario=scenario, resave_on=other,
-                         resave_exact=resaved, restart=outcome)
-            if label in DUMP_ONLY_PRESETS:
-                src.mkdir(src.path('reloaded', tag + '-own'))
-                own_copy = src.path('reloaded', tag + '-own', 'save.mmsave')
-                src.copy_in(src, save, own_copy)
-                _, own_outcome = restart(src, tag + '-own', own_copy, scenario)
-                entry.update(dump_only=True, own_restart=own_outcome)
-                resave_failed = not (outcome == own_outcome == EXPECTED_REFUSAL)
-                resave_text = ('refused with the expected reason on both' if not resave_failed else
-                               f'refused DIFFERENTLY ({origin}: {own_outcome!r}; {other}: {outcome!r})')
+def observe(side, label, folder):
+    save = folder / 'save.mmsave'
+    require(side.run([side.exe(TARGETS[0]), save], folder / 'dump.tsv') == 0, f'{label}: dump failed')
+    scenario = label if label in ('mainland', 'services', 'roundtrip') else 'mainland'
+    code = side.run([side.exe(TARGETS[3]), side.exe(TARGETS[1]), side.game, scenario, save],
+                    folder / 'restart.log')
+    (folder / 'restart.exit').write_text(str(code), encoding='ascii')
+
+
+def case_result(folder, label, phase):
+    save = folder / 'save.mmsave'
+    data = save.read_bytes()
+    fields = read_dump(folder / 'dump.tsv')
+    require(int(fields['envelope.total_bytes']) == len(data) > 0, f'{label}: dump size differs')
+    version = [int(fields[k]) for k in ('envelope.version', 'snapshot.journey.value.schema',
+                                        'snapshot.journey.value.content')]
+    resources = {p: int(fields['snapshot.resources.' + p]) for p in
+                 ('clouds.size', 'clouds.crc32', 'darkside.value.size', 'darkside.value.crc32')}
+    wrapper = (folder / 'restart.log').read_text(encoding='utf-8', errors='replace')
+    code = int((folder / 'restart.exit').read_text(encoding='ascii'))
+    children = list(folder.glob('m44-restart-*/restart.log'))
+    require(len(children) == 1, f'{label}: missing or ambiguous witness log')
+    child = children[0].read_text(encoding='utf-8', errors='replace')
+    exits = re.findall(r'^PID \d+ exit (-?\d+)\b', wrapper, re.M)
+    if label in DUMP_ONLY_PRESETS:
+        outcome = 'witness exit 3: ' + refusal(child)
+        require(code == 1 and exits == ['3'] and outcome == EXPECTED_REFUSAL, f'{label}: unexpected refusal')
+    else:
+        outcome = 'exact'
+        require(code == 0 and exits == ['0'] and 'Baseline restart and final bytes exact' in wrapper and
+                'M44 RESTORE EXACT BEFORE INPUT' in child and
+                children[0].with_name('restart.mmsave').read_bytes() == data, f'{label}: F9 re-save differs')
+    if phase == 'generate':
+        for attempt in ('first', 'repeat'):
+            if label in SCENARIO:
+                name = SCENARIO[label][1] + ('' if label == 'temple' else '-final.mmsave')
+                require((folder / attempt / 'trace.txt').stat().st_size > 0, f'{label}: missing trace')
             else:
-                resave_failed = not resaved
-                resave_text = f"re-save on {other} {'exact' if resaved else 'FAILED: ' + outcome}"
-            if origin == 'windows':
-                twin = sides['linux'].read(written['linux'][label])
-                entry['same_bytes_as_linux_write'] = twin == data
-            failures += (not entry['dump_equal']) + resave_failed + \
-                (entry.get('same_bytes_as_linux_write') is False)
-            report['saves'].append(entry)
-            print(f"{tag}: {len(data)} bytes, dump {'equal' if entry['dump_equal'] else 'DIFFERS'} "
-                  f"({entry['dump_lines']} lines), {resave_text}"
-                  + ('' if origin != 'windows' else
-                     f", Linux wrote {'the same bytes' if entry['same_bytes_as_linux_write'] else 'DIFFERENT bytes'}"),
-                  flush=True)
-    report['failures'] = failures
-    (win_out / 'report.json').write_text(json.dumps(report, indent=2))
-    print(f'{len(report["saves"])} saves checked, {failures} failed checks. Report: {win_out / "report.json"}')
-    return 1 if failures else 0
+                name = 'preset.mmsave'
+            require((folder / attempt / 'generate.log').stat().st_size > 0 and
+                    (folder / attempt / name).read_bytes() == data, f'{label}: generation differs')
+    return dict(seed=SCENARIO[label][0] if label in SCENARIO else None,
+                preset=label if label not in SCENARIO else None, size=len(data),
+                sha256=hashlib.sha256(data).hexdigest(), format=version, resources=resources,
+                dump_sha256=hashlib.sha256(normalized_dump(folder / 'dump.tsv')).hexdigest(), restart=outcome)
+
+
+def ordinary_entry(path):
+    info = path.lstat()
+    return not stat.S_ISLNK(info.st_mode) and not (
+        getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+
+def inventory(folder):
+    result = {}
+    require(ordinary_entry(folder), 'Linked evidence directory')
+    pending = [folder]
+    while pending:
+        for path in pending.pop().iterdir():
+            require(ordinary_entry(path), f'Linked entry in evidence: {path}')
+            if path.is_dir():
+                pending.append(path)
+            elif path != folder / 'manifest.json':
+                require(path.is_file(), f'Unexpected evidence entry: {path}')
+                result[path.relative_to(folder).as_posix()] = digest(path)
+    return result
+
+
+def cases(folder, phase):
+    require({p.name for p in (folder / 'cases').iterdir()} == set(LABELS), 'Incomplete or extra scenarios')
+    result = {name: case_result(folder / 'cases' / name, name, phase) for name in LABELS}
+    for case in result.values():
+        require(case['resources'] == result['temple']['resources'] and case['format'] == [26, 9, 14],
+                'Inconsistent source data or save format')
+    for name, expected in expected_digests().items():
+        if expected:
+            require(result[name]['sha256'] == expected, f'{name}: differs from recorded baseline')
+    return result
+
+
+def valid_hash(value, length=64):
+    return isinstance(value, str) and bool(re.fullmatch('[a-f0-9]{' + str(length) + '}', value))
+
+
+def read_manifest(folder, receipt, phase):
+    path = folder / 'manifest.json'
+    require(ordinary_entry(folder) and ordinary_entry(path) and valid_hash(receipt) and digest(path) == receipt, 'Manifest receipt differs')
+    manifest = json.loads(path.read_text(encoding='utf-8'))
+    require(manifest['schema'] == 1 and manifest['phase'] == phase and manifest['platform'] in PLATFORMS,
+            'Wrong manifest phase, schema or platform')
+    identity = manifest['snapshot']
+    require(set(identity) == {'head', 'diff_sha256', 'worktree_sha256'} and valid_hash(identity['head'], 40)
+            and valid_hash(identity['diff_sha256']) and valid_hash(identity['worktree_sha256']),
+            'Invalid code identity')
+    require(set(manifest['executables']) == set(TARGETS) and all(map(valid_hash, manifest['executables'].values()))
+            and valid_hash(manifest['cache_sha256']), 'Incomplete build identity')
+    if phase == 'validate':
+        require(valid_hash(manifest['foreign_manifest']), 'Missing foreign generation receipt')
+    require(manifest['files'] == inventory(folder), 'Transferred files differ from inventory')
+    require(manifest['cases'] == cases(folder, phase), 'Manifest observations differ from evidence')
+    return manifest
+
+
+def native_phase(args):
+    side = Native(args.build, args.game, args.out, args.windows_toolchain_bin)
+    start = snapshot()
+    subprocess.run(['cmake', '--build', str(side.build), '--parallel', '4', '--target', *TARGETS], check=True)
+    binaries = side.hashes()
+    cache_sha = digest(side.build / 'CMakeCache.txt')
+    require(build_cache(side.build) and snapshot() == start, 'Checkout changed during build')
+    foreign = None
+    if args.phase == 'validate':
+        foreign = read_manifest(args.foreign, args.foreign_sha256, 'generate')
+        require(foreign['platform'] != side.name and foreign['snapshot'] == portable(start),
+                'Foreign generation must use the peer platform and identical code')
+    for label in LABELS:
+        folder = side.out / 'cases' / label
+        folder.mkdir(parents=True)
+        if foreign:
+            origin = args.foreign / 'cases' / label
+            shutil.copyfile(origin / 'save.mmsave', folder / 'save.mmsave')
+            require(digest(folder / 'save.mmsave') == foreign['cases'][label]['sha256'], 'Transferred save changed')
+        else:
+            first = generate_save(side, label, folder / 'first')
+            repeat = generate_save(side, label, folder / 'repeat')
+            require(first.read_bytes() == repeat.read_bytes(), f'{label}: independent generations differ')
+            shutil.copyfile(first, folder / 'save.mmsave')
+        observe(side, label, folder)
+        print(f'{args.phase} {label}', flush=True)
+    observations = cases(side.out, args.phase)
+    if foreign:
+        require(observations == foreign['cases'], 'Foreign dumps, F9 re-saves or refusals differ')
+    files = inventory(side.out)
+    require(snapshot() == start and side.hashes() == binaries and digest(side.build / 'CMakeCache.txt') == cache_sha,
+            'Checkout or build changed during audit')
+    manifest = dict(schema=1, phase=args.phase, platform=side.name, snapshot=portable(start),
+                    executables=binaries, cache_sha256=cache_sha, cases=observations, files=files)
+    if foreign:
+        manifest['foreign_manifest'] = args.foreign_sha256
+    path = side.out / 'manifest.json'
+    write_json(path, manifest)
+    print(f'{args.phase} {side.name} manifest SHA-256 {digest(path)}  {path}', flush=True)
+    return digest(path)
+
+
+def compare(generations, validations, output):
+    # Validation receipts come independently from the two native hosts. Each
+    # pins the entire generation received from its peer.
+    checked = {osname: read_manifest(path, receipt, 'validate') for osname, (path, receipt) in validations.items()}
+    made = {}
+    for name, peer in (('windows', 'linux'), ('linux', 'windows')):
+        receipt = checked[peer]['foreign_manifest']
+        made[name] = read_manifest(generations[name], receipt, 'generate')
+        own, incoming = made[name], checked[name]
+        require(own['platform'] == incoming['platform'] == name and
+                all(own[key] == incoming[key] for key in ('executables', 'cache_sha256', 'snapshot')),
+                f'{name}: validation used a different build')
+    require(made['linux']['snapshot'] == made['windows']['snapshot'], 'Incompatible snapshots')
+    for name, peer in (('windows', 'linux'), ('linux', 'windows')):
+        require(made[name]['cases'] == checked[peer]['cases'] == made[peer]['cases'], 'Observations differ')
+        for label in LABELS:
+            p = Path('cases', label)
+            own = generations[name] / p
+            for other in (generations[peer] / p, validations[peer][0] / p):
+                require((own / 'save.mmsave').read_bytes() == (other / 'save.mmsave').read_bytes() and
+                        normalized_dump(own / 'dump.tsv') == normalized_dump(other / 'dump.tsv'),
+                        f'{name}/{label}: save bytes or decoded fields differ')
+    report = dict(schema=1, snapshot=made['linux']['snapshot'], cases=made['linux']['cases'], failures=0,
+                  manifests={name: {'generate': digest(generations[name] / 'manifest.json'),
+                                    'validate': validations[name][1]} for name in sorted(PLATFORMS)})
+    with output.open('x', encoding='utf-8') as stream:
+        json.dump(report, stream, indent=2)
+    print(f'{2 * len(LABELS)} foreign saves verified. Report: {output}')
+
+
+def legacy(argv):
+    """Use the same phases with a Windows coordinator and native WSL executables."""
+    parser = argparse.ArgumentParser(description=legacy.__doc__)
+    parser.add_argument('--windows-build', type=Path, required=True)
+    parser.add_argument('--game', type=Path, required=True)
+    parser.add_argument('--linux-repo', required=True)
+    parser.add_argument('--linux-build', default='build-linux-rel')
+    parser.add_argument('--linux-game', required=True)
+    parser.add_argument('--windows-toolchain-bin')
+    a = parser.parse_args(argv)
+    require(os.name == 'nt' and all(v.startswith('/') and ':' not in v for v in (a.linux_repo, a.linux_game)),
+            'The WSL coordinator requires Windows and absolute WSL paths')
+    base = a.windows_build.resolve() / 'xplat-save-check' / uuid.uuid4().hex
+    base.mkdir(parents=True)
+    wsl = ['wsl.exe', '--exec']
+    shared = subprocess.check_output([*wsl, 'wslpath', '-u', str(base)], text=True).strip()
+    build = a.linux_build if a.linux_build.startswith('/') else a.linux_repo + '/' + a.linux_build
+    linux_out = build + '/xplat-save-check/' + base.name
+    linux = [*wsl, 'python3', '-B', a.linux_repo + '/tools/cross_platform_save_check.py']
+    win_args = ['--build', str(a.windows_build), '--game', str(a.game)]
+    if a.windows_toolchain_bin:
+        win_args.extend(['--windows-toolchain-bin', a.windows_toolchain_bin])
+    lin_args = ['--build', build, '--game', a.linux_game]
+    win = base / 'windows'
+    wr = main(['generate', *win_args, '--out', str(win)])
+    subprocess.run([*linux, 'generate', *lin_args, '--out', linux_out + '/linux'], check=True)
+    subprocess.run([*wsl, 'cp', '-R', linux_out + '/linux', shared + '/linux'], check=True)
+    lr = subprocess.check_output([*wsl, 'sha256sum', linux_out + '/linux/manifest.json'], text=True).split()[0]
+    wv = main(['validate', *win_args, '--out', str(base / 'windows-read'), '--foreign', str(base / 'linux'),
+               '--foreign-sha256', lr])
+    subprocess.run([*linux, 'validate', *lin_args, '--out', linux_out + '/linux-read', '--foreign',
+                    shared + '/windows', '--foreign-sha256', wr], check=True)
+    subprocess.run([*wsl, 'cp', '-R', linux_out + '/linux-read', shared + '/linux-read'], check=True)
+    lv = subprocess.check_output([*wsl, 'sha256sum', linux_out + '/linux-read/manifest.json'], text=True).split()[0]
+    compare({'windows': win, 'linux': base / 'linux'},
+            {'windows': (base / 'windows-read', wv), 'linux': (base / 'linux-read', lv)}, base / 'report.json')
+
+
+def main(argv):
+    if '--windows-build' in argv:
+        return legacy(argv)
+    parser = argparse.ArgumentParser(description=__doc__)
+    phases = parser.add_subparsers(dest='phase', required=True)
+    for phase in ('generate', 'validate'):
+        p = phases.add_parser(phase)
+        p.add_argument('--build', type=Path, required=True)
+        p.add_argument('--game', type=Path, required=True)
+        p.add_argument('--out', type=Path, required=True)
+        p.add_argument('--windows-toolchain-bin')
+        if phase == 'validate':
+            p.add_argument('--foreign', type=Path, required=True)
+            p.add_argument('--foreign-sha256', required=True)
+    p = phases.add_parser('compare')
+    for name in sorted(PLATFORMS):
+        p.add_argument('--' + name, type=Path, required=True)
+        p.add_argument('--' + name + '-read', type=Path, required=True)
+        p.add_argument('--' + name + '-receipt', required=True)
+    p.add_argument('--report', type=Path, required=True)
+    args = parser.parse_args(argv)
+    if args.phase == 'compare':
+        return compare({'windows': args.windows, 'linux': args.linux},
+                       {'windows': (args.windows_read, args.windows_receipt),
+                        'linux': (args.linux_read, args.linux_receipt)}, args.report)
+    return native_phase(args)
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    try:
+        main(sys.argv[1:])
+    except (KeyError, ValueError, OSError, subprocess.SubprocessError) as exc:
+        sys.exit(f'M113 check failed: {exc}')

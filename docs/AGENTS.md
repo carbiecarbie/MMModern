@@ -23,7 +23,8 @@ workflow documents.
 | `docs/dependencies.md` | Toolchain, pinned ScummVM revision and configuration, build setup (authoritative) | - |
 | `docs/coverage.md` | Generated original-data mechanic census and per-map readiness; regenerate with `mmodern_census` whenever support changes; checked by `xeen_coverage_original_guard` and the Vertigo/mainland calibration gate `xeen_coverage_calibration` | Generated |
 | `docs/archive/` | Plans of milestones 6 and 15-72, kept as a historical record | Exempt |
-| `AGENTS.md`, `docs/AGENTS.md`, `tools/AGENTS.md` | Agent instructions: every task; documentation; complete test suite | Root under 240 lines |
+| `AGENTS.md`, `docs/AGENTS.md`, `tools/AGENTS.md` | Agent instructions for every task, documentation and the complete test suite, respectively | Root under 240 lines |
+| `CLAUDE.md` | Imports the root instructions for Claude Code | One line |
 | `docs/playtests.md` | Agent instructions for preparing a maintainer play-test: folder, saves, launchers and guide | Short |
 
 ## Milestone plans
@@ -32,6 +33,8 @@ workflow documents.
 | --- | --- | --- |
 | Plan | Short plan (~100-150 lines): goal, design decisions, risks, acceptance | Checklist: goal, tasks, acceptance criteria (~30-60 lines) |
 
+Plan lengths are editorial targets. Keep the offsets, evidence, ownership
+decisions and acceptance criteria needed to implement or verify the work.
 Tier scope, reviews and acceptance are defined in the root `AGENTS.md`.
 
 - Record the maintainer's formal acceptance in the plan's status line
@@ -42,6 +45,15 @@ Tier scope, reviews and acceptance are defined in the root `AGENTS.md`.
 
 ## Writing rules
 
+- Use parameterized Bash examples for native Fedora development. Label
+  Windows, WSL and distribution procedures explicitly. Machine paths and
+  private test evidence belong in the local handoff.
+
+- In sessions authorized to write, create or refresh the local `docs/handoff.md`
+  when another agent needs a decision, result or next step to continue. Update
+  it before switching agents or ending the session. Keep a current snapshot of
+  the checkout, branch, base revision, relevant local edits, validation and
+  pending work. Read-only findings belong in the conversation.
 - Describe capabilities in player terms ("the Temple heals and resurrects"),
   not as lists of contract numbers or acceptance matrices.
 - Update `project-status.md` only when a milestone closes, except for narrow

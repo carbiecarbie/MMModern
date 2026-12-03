@@ -316,8 +316,8 @@ before the input loop sees them.
 CTest covers rules and synthetic fixtures, and original-data integration and
 process tests that need a legally obtained installation. Tests are labelled
 `fast` or `process`: use `ctest -L fast` while iterating and the complete
-suite before closing a milestone. The complete suite runs on Windows and on
-Linux (in WSL), and both reach the same approved digests and save bytes. The
+suite before closing a milestone. Complete local validation requires Windows and native Linux. M113 verified
+the approved digests and save bytes on Windows and Ubuntu under WSL. The
 generated [coverage report](coverage.md) counts every mechanic the original
 data uses. Every push also builds on GitHub Actions and runs the tests that
 need no original data

@@ -4,62 +4,67 @@ Read this before preparing a maintainer play-test. The root `AGENTS.md` says
 when a play-test is worth holding and what to settle first. This file says how
 to package a play-test and how to write its guide.
 
-## The folder
+## Fedora KDE sessions
 
-- Use one folder per session, outside the repository and outside the game
-  installation: `D:/Projetos/MModern/MModern-playtest/<milestone>/`, for
-  example `m95`.
-- Generate each item's save in that folder with the developer presets:
-  `build-rel/mmodern_test_save.exe <preset> <game-dir> <output>`. The presets
-  and their starting points are listed in [development](development.md). Add
-  a preset when none of them starts close enough to the item.
-- Whenever possible, give the preset an overleveled party, such as the
-  level-30 `m78-playtest` party, so that fights and hazards do not slow the
-  session. Use a weaker party only when its strength matters to what the
-  item tests.
-- Give each item a numbered launcher, `<n>-<short-name>.cmd`, that the
-  maintainer double-clicks. The launcher copies the preset to a working file,
-  so that every run starts fresh and the preset stays untouched, and then
-  starts the game:
+Keep one private, local directory per session and a subdirectory per item
+outside the checkout, build, game installation and normal player folder.
+Use the actual `build-linux-rel` executable under test. From Bash, set
+`REPO`, `GAME` and `SESSION` to absolute paths:
 
-  ```bat
-  @echo off
-  set "PATH=C:\msys64\ucrt64\bin;%PATH%"
-  copy /Y "<folder>\<preset>.mmsave" "<folder>\teste-<short-name>.mmsave" >nul
-  "D:\Projetos\MModern\mmodern\build-rel\mmodern.exe" --load-game "F:\Games\gog\Might and Magic 4-5" "<folder>\teste-<short-name>.mmsave"
-  ```
+```sh
+umask 077
+item="$SESSION/01-travel"
+mkdir -p "$item"
+cmake --build "$REPO/build-linux-rel" --target mmodern_test_save
+"$REPO/build-linux-rel/mmodern_test_save" m78-playtest "$GAME" "$item/start.mmsave"
+# Write a self-contained launcher with the verified local paths, including spaces.
+{
+  echo '#!/usr/bin/env bash'
+  printf 'exec bash %q %q %q %q %q\n' "$REPO/tools/run-playtest.sh" "$item" \
+    "$REPO/build-linux-rel" "$GAME" "$item/start.mmsave"
+} > "$item/01-travel.sh"
+chmod u+x "$item/01-travel.sh"
+```
 
-  Write `.cmd` files with CRLF line endings and literal backslashes.
-- Point the launchers at the `build-rel` executable that contains the change
-  under test.
+Open the launcher in Dolphin and choose **Execute** if prompted. Each run
+gets a new `run-*/working.mmsave`, `console.log` and `xdg/MMModern/`.
+An optional `xdg-seed/MMModern/` under the item supplies initial settings,
+watched-intro state and private ROMs. Use ordinary copies. Retain the
+numbered launcher, seed and every run's logs. Relaunch to restore the start.
+Use the helper with `--setup` in place of the preset to start the setup
+screen. Omit the final argument for normal player entry with the game path.
+The [preset list](development.md#developer-test-saves) gives maps and starting
+positions. Prefer a strong party unless its strength is what the item tests.
+
+For a workstation smoke test, record the session type
+(`echo "$XDG_SESSION_TYPE"`), SDL video driver and renderer, output device
+and sound server. Start setup with an empty isolated user folder, browse
+or discover the installation and check diagnostics. Play in a window and
+full screen (Alt+Enter), walk, release the key and check frame pacing.
+With the controller option enabled, try the D-pad, right stick and RT on a
+connected controller. Check CD speech with `ellinger-speech`; select OPL and
+then MT-32 with the player's identified ROMs in the private user folder.
+The preset launcher passes the seeded CFG via `--xeen-cfg` to developer entry.
+Record visible and audible results independently of automated dummy-driver
+tests. Mark missing devices and unobserved items pending.
+
+## Native Windows sessions
+
+Keep one numbered CRLF `.cmd` per item. Set the UCRT64 runtime directory on
+PATH and launch `build-rel\mmodern.exe` against a private working copy of
+the preset from `build-rel\mmodern_test_save.exe`. Keep absolute paths and
+the per-item user directory in the private launcher. For DOSBox comparisons
+retain the Windows `mmodern_dos_export --dosbox` launcher and overlay tools.
 
 ## WSL sessions (Linux build)
 
-A play-test of the Linux build runs it under WSLg from the
-[WSL clone](dependencies.md#linux-build-under-wsl-build-linux-rel):
+Existing WSLg sessions can invoke the same Bash play-test helper with
+`wsl.exe --exec bash <script> <item-dir> <build-dir> <game-dir> <preset>`.
+Use absolute Linux paths and keep the working saves on the clone's local
+ext4 filesystem. The Windows folder holds the numbered launchers and guide.
+WSLg relays graphics and audio. Check native input feel and audio in KDE.
+For a DOS comparison transfer a copy of the preset privately to Windows.
 
-- Presets and working copies live on ext4 in WSL, in
-  `~/mmodern-playtest/<milestone>/`, because `/mnt/d` is 9P and is refused as
-  a save target. The Windows folder above keeps the launchers and the guide.
-- Generate the presets with the Linux build's own
-  `build-linux-rel/mmodern_test_save` and the ext4 copy of the game data.
-- Each item gets its own `XDG_DATA_HOME` under the WSL folder, refreshed from
-  a seed on every run, so the session never touches the maintainer's WSL
-  user folder and settings such as the watched intro start the same each
-  time.
-- The `.cmd` launchers call `wsl.exe` with the Linux build:
-
-  ```bat
-  @echo off
-  wsl.exe -e bash -lc "d=~/mmodern-playtest/<milestone>; rm -rf $d/xdg-<short-name> && cp -a $d/xdg-seed $d/xdg-<short-name> && cp -f $d/<preset>.mmsave $d/teste-<short-name>.mmsave && XDG_DATA_HOME=$d/xdg-<short-name> ~/mmodern-linux/build-linux-rel/mmodern --load-game <ext4-game-dir> $d/teste-<short-name>.mmsave"
-  ```
-
-- WSLg relays the window over RDP and the audio through PulseAudio, so it
-  cannot settle input feel or native audio; mark such items for a native
-  Linux check.
-- For DOSBox comparisons, `--dosbox` is Windows-only: copy the Linux preset
-  to the Windows folder and export it there with `build-rel`'s
-  `mmodern_dos_export --dosbox`, as below.
 
 ## The guide
 

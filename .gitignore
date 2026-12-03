@@ -2,3 +2,4 @@
 /build-manual/
 /build-*/
 __pycache__/
+/docs/handoff.md

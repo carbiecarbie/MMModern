@@ -3,6 +3,7 @@
 // arise from the production application after concrete presented-frame input.
 #include "XeenDecisionNine.h"
 #include "XeenProbeFired.h"
+#include "XeenQuietCliOutput.h"
 #include "XeenM49Trace.h"
 #include "XeenM49CombatSupport.h"
 #include "app/Application.h"
@@ -18,7 +19,6 @@
 #include <SDL.h>
 #include <deque>
 #include <cstdlib>
-#include <fstream>
 #include <iostream>
 #include <stdexcept>
 using namespace mmodern;
@@ -66,11 +66,6 @@ std::uint32_t crc32(const std::vector<std::uint8_t> &bytes){
     for(auto byte:bytes){crc^=byte;for(unsigned bit=0;bit<8;++bit)crc=(crc>>1)^((crc&1)?0xedb88320u:0u);}
     return crc^0xffffffffu;
 }
-struct QuietCliOutput {
-    std::ofstream sink{"NUL"};
-    std::streambuf *original=std::cout.rdbuf(sink.rdbuf());
-    ~QuietCliOutput(){std::cout.rdbuf(original);}
-};
 }
 struct RealRandom {
     std::optional<std::uint32_t> draw(std::uint32_t,std::uint32_t) asm("__real_" XEEN_WRAP_RANDOM_DRAW);
