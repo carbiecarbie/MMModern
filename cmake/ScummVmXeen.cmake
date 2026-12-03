@@ -27,6 +27,12 @@ function(add_mmodern_scummvm_xeen_bridge target_name)
 	set(sprite_full_object "${sprite_object_dir}/sprites.full.o")
 	set(sprite_stream_object "${sprite_object_dir}/sprites.stream.o")
 
+	# The custom compiler command bypasses CMake's configuration flags.
+	# Inherit optimization and debug info while keeping ScummVM's assertions.
+	string(TOUPPER "${CMAKE_BUILD_TYPE}" sprite_config)
+	separate_arguments(sprite_flags NATIVE_COMMAND "${CMAKE_CXX_FLAGS_${sprite_config}}")
+	list(FILTER sprite_flags INCLUDE REGEX "^-[Og]")
+
 	# SpriteResource's stream decoder shares a translation unit with engine-only
 	# path loading. MinGW resolves those unused references before gc-sections, so
 	# build a private filtered object exactly as the proven xeen_probe does.
@@ -35,7 +41,7 @@ function(add_mmodern_scummvm_xeen_bridge target_name)
 		OUTPUT "${sprite_stream_object}"
 		COMMAND "${CMAKE_COMMAND}" -E make_directory "${sprite_object_dir}"
 		COMMAND "${CMAKE_CXX_COMPILER}"
-			-std=gnu++11 ${MMODERN_SCUMMVM_DEFINE_FLAGS}
+			-std=gnu++11 ${MMODERN_SCUMMVM_DEFINE_FLAGS} ${sprite_flags}
 			-ffunction-sections -fdata-sections
 			-I "${SCUMMVM_BUILD_DIR}" -I "${SCUMMVM_SOURCE_DIR}"
 			-I "${SCUMMVM_SOURCE_DIR}/engines"
@@ -63,7 +69,7 @@ function(add_mmodern_scummvm_xeen_bridge target_name)
  else()
  add_custom_command(OUTPUT "${sprite_stream_object}"
   COMMAND "${CMAKE_COMMAND}" -E make_directory "${sprite_object_dir}"
-  COMMAND "${CMAKE_CXX_COMPILER}" -std=gnu++11 ${MMODERN_SCUMMVM_DEFINE_FLAGS}
+  COMMAND "${CMAKE_CXX_COMPILER}" -std=gnu++11 ${MMODERN_SCUMMVM_DEFINE_FLAGS} ${sprite_flags}
    -ffunction-sections -fdata-sections -I "${SCUMMVM_BUILD_DIR}" -I "${SCUMMVM_SOURCE_DIR}"
    -I "${SCUMMVM_SOURCE_DIR}/engines" -c "${sprite_source}" -o "${sprite_stream_object}"
   DEPENDS "${sprite_source}" VERBATIM)
