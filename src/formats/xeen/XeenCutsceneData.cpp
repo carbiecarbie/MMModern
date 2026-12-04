@@ -1,4 +1,5 @@
 #include "formats/xeen/XeenCutsceneData.h"
+#include "formats/xeen/XeenAudioConfig.h"
 #include "formats/xeen/XeenDosText.h"
 #include "formats/xeen/XeenRussianTranslation.h"
 #include <algorithm>
@@ -72,7 +73,7 @@ XeenCutsceneData XeenCutsceneData::parse(const std::vector<std::uint8_t> &b,cons
  // differing image, including changes outside the consumed tables.
  if(b.size()!=137737 || word(b,0)!=0x5a4d || word(b,8)*16!=0x2e30 ||
     crc32(0,b.data(),static_cast<uInt>(b.size()))!=0xaf60a284UL)bad();
- if(cfg.size()!=29 && cfg.size()!=30)throw std::runtime_error("Clouds intro unavailable: malformed WORLD/XEEN.CFG");
+ if(!XeenAudioConfig::hasSupportedFileSize(cfg.size()))throw std::runtime_error("Clouds intro unavailable: malformed WORLD/XEEN.CFG");
  XeenCutsceneData d;d.digitalDevice=word(cfg,0);d.musicDevice=word(cfg,4);
  constexpr std::size_t offsets[]{0x1f645,0x1f656,0x1f677,0x1f682,0x1f68e,0x1f697,
   0x1f6a1,0x1f6aa,0x1f6b7,0x1f6bf,0x1f6c7,0x1f6d1,0x1f6dc,0x1f6e5,0x1f6ee,
