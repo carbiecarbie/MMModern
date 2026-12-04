@@ -103,6 +103,20 @@ int main(int argc,char **argv){try{
  const auto plainRoot=root/"plain";std::filesystem::create_directories(plainRoot/"GAME");for(unsigned i=0;i<3;++i)write(plainRoot/"GAME"/names[i],fixture.archives[i]);
  const auto plainInstallation=XeenInstallationDetector(root/"ui.dat").detect(plainRoot);check(plainInstallation&&plainInstallation->cloudsData->transport==ReadOnlyDataFile::Transport::Plain,"plain GAME detection");
  check(XeenInstallationDetector(root/"ui.dat").detect(plainRoot/"GAME").has_value(),"direct GAME detection");
+ {
+  const auto world=plainRoot/"WORLD";
+  std::filesystem::create_directory(world);
+  text(world/"XEEN.DAT","MZsynthetic detector module");
+  write(plainRoot/"XEEN.CFG",Bytes(28,0));
+  refuses([&]{XeenInstallationDetector{}.detect(plainRoot);},"Root CFG substituted for missing WORLD CFG");
+  const auto worldCfg=world/"XEEN.CFG";
+  Bytes installedBytes(28,0);
+  installedBytes[0]=10;
+  write(worldCfg,installedBytes);
+  const auto installed=XeenInstallationDetector{}.detect(plainRoot);
+  check(installed && installed->configuration && installed->configuration->physicalPath==worldCfg &&
+        bytes(*installed->configuration)==installedBytes,"28-byte WORLD CFG was not selected");
+ }
  const auto loose=root/"loose";std::filesystem::create_directories(loose);
  for(unsigned i=0;i<3;++i)write(loose/names[i],fixture.archives[i]);
  refuses([&]{XeenInstallationDetector(root/"ui.dat").detect(loose);},"loose root archives cannot become floppy fallback");

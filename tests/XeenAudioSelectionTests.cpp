@@ -34,8 +34,8 @@ int main(int argc,char **argv) {try {
  const auto folder=std::filesystem::u8path(argv[2])/std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
  std::filesystem::create_directories(folder);Cleanup cleanup{folder};
  const auto cfgPath=folder/"alternate.cfg";
- const auto verify=[&](unsigned music,unsigned digital) {
-  Bytes bytes(29);const auto put=[&](unsigned offset,unsigned value){bytes[offset]=value;bytes[offset+1]=value>>8;};
+ const auto verify=[&](unsigned music,unsigned digital,std::size_t size=29) {
+  Bytes bytes(size);const auto put=[&](unsigned offset,unsigned value){bytes[offset]=value;bytes[offset+1]=value>>8;};
   put(0,digital);put(2,0x220);put(4,music);put(6,0x220);put(8,7);put(0x14,1);put(0x18,3);write(cfgPath,bytes);
   const auto selected=XeenInstallationDetector(original->uiModule->physicalPath,cfgPath).detect(root);
   check(selected && selected->configuration && selected->configuration->physicalPath==cfgPath,"Selected CFG was not retained by detector");
@@ -57,6 +57,7 @@ int main(int argc,char **argv) {try {
  for(unsigned music=0;music<=10;++music)verify(music,10);
  for(unsigned digital=0;digital<=11;++digital)verify(0,digital);
  verify(65535,65535);
+ for(const auto size:{28u,30u})verify(3,10,size);
  {
   XeenAssetSource assets(*original);auto altered=assets.readArchiveResource("specmus",XeenSceneArchive::IntroOnly);altered.back()^=1;
   std::ifstream moduleInput(original->uiModule->physicalPath,std::ios::binary);Bytes module((std::istreambuf_iterator<char>(moduleInput)),{});

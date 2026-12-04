@@ -1,5 +1,6 @@
 #ifndef MMODERN_FORMATS_XEEN_AUDIO_CONFIG_H
 #define MMODERN_FORMATS_XEEN_AUDIO_CONFIG_H
+#include <cstddef>
 #include <cstdint>
 #include <stdexcept>
 #include <string_view>
@@ -13,6 +14,11 @@ enum class XeenAudioProgram { Dat, Exe };
 // selected driver's capabilities.
 struct XeenAudioConfig {
  std::uint16_t digital=10,digitalPort=0x220,music=0,musicPort=0x220,irq=0,mixer=1,dma=1;
+
+ // Sound setup and cutscenes require a complete on-disk CFG.
+ static constexpr bool hasSupportedFileSize(std::size_t size) {
+  return size>=28 && size<=30;
+ }
 
  static XeenAudioConfig parse(const std::vector<std::uint8_t> &bytes) {
   if(bytes.size()<6)throw std::runtime_error("Truncated WORLD/XEEN.CFG");
