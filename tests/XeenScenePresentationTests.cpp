@@ -19,14 +19,37 @@ void archiveResolution() {
 	std::filesystem::create_directories(root);
 	struct Cleanup {std::filesystem::path path;~Cleanup() {removeTestTree(path);}} cleanup{root};
 	const auto image=[](unsigned color) {return sprite(cell(0,1,0,1,{3,0,0,std::uint8_t(color)}));};
+	const auto stencil=sprite(cell(0,3,0,1,{6,0,0,0,0xa0,0,255}));
 	GameInstallation installation;installation.root=root;installation.xeenArchive=root/"XEEN.CC";installation.darkArchive=root/"DARK.CC";installation.edition=GameEdition::WorldOfXeen;
-	archive(installation.xeenArchive,{{"shared.srf",image(3)},{"broken.srf",{0}},{"cloudsonly.srf",image(12)}});
+	archive(installation.xeenArchive,{{"shared.srf",image(3)},{"broken.srf",{0}},{"cloudsonly.srf",image(12)},
+		{"stencil.srf",stencil}});
 	archive(root/"INTRO.CC",{{"shared.srf",image(4)},{"fallback.srf",image(5)},{"intro.srf",image(6)}});
  installation.introData=ReadOnlyDataFile::plain(root/"INTRO.CC");
 	std::map<std::string,Bytes> dark{{"shared.srf",image(7)},{"fallback.srf",image(8)},{"companion.srf",image(9)},{"broken.srf",image(10)}};
 	archive(installation.darkArchive,dark);
 	{
 		XeenAssetSource assets(installation,320,200);
+		for (int x : {100,319}) for (const std::uint8_t background : {0,255,42}) {
+			IndexedFrame frame(320,200,Bytes(64000,background));
+			auto expected=frame.pixels;
+			expected[100*320+x]=0;
+			if(x==100)expected[100*320+x+2]=255;
+			assets.drawDialogSprite(frame,"stencil.srf",0,x,100);
+			check(frame.pixels==expected,"Repeated dialog draw changed opacity or clipped pixels");
+		}
+		for(unsigned repeat=0;repeat<2;++repeat) {
+			for(const auto selection : {XeenSceneArchive::Clouds,XeenSceneArchive::Darkside}) {
+				const std::uint8_t color=selection==XeenSceneArchive::Clouds?3:7;
+				for(unsigned draw=0;draw<3;++draw) {
+					IndexedFrame frame(320,200,Bytes(64000,42));
+					auto expected=frame.pixels;
+					expected[32100]=color;
+					assets.drawDialogSprite(frame,"shared.srf",0,100,100,selection);
+					check(frame.pixels==expected,"Dialog raster used a different archive or survived eviction");
+				}
+			}
+			assets.discardSpriteCache();
+		}
 		CloudsMapComposer composer;
 		const auto draw=[&](const char *name,unsigned color,XeenSceneArchive selection=XeenSceneArchive::Current) {
 			check(assets.hasSceneResource(name,selection),"Installed scene resource was reported absent");

@@ -1,4 +1,5 @@
 #include "SdlMouseTestSupport.h"
+#include "SdlScriptedTestWait.h"
 #include "XeenProbeFired.h"
 #include "core/PresentationClock.h"
 #include "platform/sdl/SdlWindow.h"
@@ -172,6 +173,7 @@ struct QueueHarness {
    ++epoch;return frame;
   };
   fixedTicks=true;
+  const sdl_test::ScriptedWait wait;
   const bool ok=SdlWindow().showInteractive(frame,name,handler,[]{return true;},[&]()->std::optional<IndexedFrame>{
    check(stage<60,"queue test timeout");redraw=false;script(*this);++stage;return redraw?std::optional<IndexedFrame>{frame}:std::nullopt;
   });

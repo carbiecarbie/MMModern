@@ -1,4 +1,5 @@
 #include "XeenWrapSymbols.h"
+#include "SdlScriptedTestWait.h"
 // M75 DOS Awaken order and witness policy: 1398 -> 1305.
 // M75 DOS Awaken order and witness policy: 1297 -> 1305.
 // M75 DOS Awaken order and witness policy: 2232520509 -> 1372052976.
@@ -571,6 +572,7 @@ extern "C" int wrappedPlay(const Application *app,const XeenGameplayServices &or
    if(acted)return next;
    auto updated=idle();if(updated)shown=false;return updated;
   };
+    const sdl_test::ScriptedWait wait;
     const bool ok=original.show(first,native,escape,drive,status);
   if(control.rfind("upload-",0)==0 || control.rfind("copy-",0)==0) {
    check(faultFired && nativeFailed && !ok && !flow->canSave(),"M38 native failure exposed Quiet");

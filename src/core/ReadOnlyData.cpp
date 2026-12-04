@@ -6,6 +6,11 @@
 #include <stdexcept>
 namespace mmodern {
 namespace {
+constexpr std::size_t kPayloadSize=2048;
+constexpr std::size_t kSectorSize=2352;
+constexpr std::size_t kHeaderSize=16;
+constexpr std::size_t kBatchSectors=16;
+
 std::uint64_t add(std::uint64_t a,std::uint64_t b) {
  if(b>std::numeric_limits<std::uint64_t>::max()-a) throw std::runtime_error("Read-only source offset overflow");
  return a+b;
@@ -31,8 +36,8 @@ ReadOnlyDataStream::ReadOnlyDataStream(const ReadOnlyDataFile &file):
  std::uint64_t physicalEnd=logicalEnd;
  if(_raw && logicalEnd) {
   const auto last=logicalEnd-1;
-  if(last/2048>(std::numeric_limits<std::uint64_t>::max()-_trackBase)/2352) throw std::runtime_error("Raw source extent overflow");
-  physicalEnd=add(add(_trackBase,(last/2048)*2352),2352);
+  if(last/kPayloadSize>(std::numeric_limits<std::uint64_t>::max()-_trackBase)/kSectorSize) throw std::runtime_error("Raw source extent overflow");
+  physicalEnd=add(add(_trackBase,(last/kPayloadSize)*kSectorSize),kSectorSize);
  }
  if(physicalEnd>static_cast<std::uint64_t>(physicalSize)) throw std::runtime_error("Truncated read-only source extent: "+_origin);
 }
@@ -42,25 +47,47 @@ bool ReadOnlyDataStream::seek(std::uint64_t offset) noexcept {
 }
 std::size_t ReadOnlyDataStream::read(void *destination,std::size_t count) {
  count=static_cast<std::size_t>(std::min<std::uint64_t>(count,_size-_position));
- auto *out=static_cast<char *>(destination); std::size_t done=0;
+ if(!count)return 0;
+ auto *out=static_cast<char *>(destination);
+ const auto readAt=[this](std::uint64_t physical,char *target,std::size_t length) {
+  if(physical>static_cast<std::uint64_t>(std::numeric_limits<std::streamoff>::max()))
+   throw std::runtime_error("Source seek offset overflow");
+  _input.clear();
+  _input.seekg(static_cast<std::streamoff>(physical));
+  _input.read(target,static_cast<std::streamsize>(length));
+  return static_cast<std::size_t>(_input.gcount());
+ };
+ if(!_raw) {
+  if(readAt(add(_logicalOffset,_position),out,count)!=count)throw std::runtime_error("Short read-only source read: "+_origin);
+  _position+=count;
+  return count;
+ }
+
+ // Read adjacent physical sectors together. Every read checks each sector's
+ // header and publishes only the requested part of its payload.
+ std::array<unsigned char,kBatchSectors*kSectorSize> raw;
+ std::size_t done=0;
  while(done<count) {
-  const auto logical=add(_logicalOffset,_position); std::uint64_t physical=logical;
-  std::size_t chunk=count-done;
-  if(_raw) {
-   const auto sector=add(_trackBase,(logical/2048)*2352);
-   if(sector>static_cast<std::uint64_t>(std::numeric_limits<std::streamoff>::max())) throw std::runtime_error("Raw-sector seek offset overflow");
-   std::array<unsigned char,16> header{};
-   _input.clear(); _input.seekg(static_cast<std::streamoff>(sector));
-   if(!_input.read(reinterpret_cast<char *>(header.data()),header.size())) throw std::runtime_error("Short raw-sector header: "+_origin);
+  const auto logical=add(_logicalOffset,_position);
+  const auto sector=add(_trackBase,(logical/kPayloadSize)*kSectorSize);
+  const auto first=static_cast<std::size_t>(logical%kPayloadSize);
+  auto remaining=std::min(count-done,kBatchSectors*kPayloadSize-first);
+  const auto last=first+remaining-1;
+  const auto length=(last/kPayloadSize)*kSectorSize+kHeaderSize+last%kPayloadSize+1;
+  const auto available=readAt(sector,reinterpret_cast<char *>(raw.data()),length);
+  for(std::size_t offset=0,skip=first;remaining;offset+=kSectorSize,skip=0) {
+   if(available<offset+kHeaderSize)throw std::runtime_error("Short raw-sector header: "+_origin);
+   const auto *header=raw.data()+offset;
    if(header[0]!=0 || header[11]!=0 || header[15]!=1 ||
-     !std::all_of(header.begin()+1,header.begin()+11,[](unsigned char value){return value==255;}))
+     !std::all_of(header+1,header+11,[](unsigned char value){return value==255;}))
     throw std::runtime_error("Invalid MODE1/2352 sync or mode: "+_origin);
-   physical=add(sector,16+logical%2048); chunk=std::min<std::size_t>(chunk,2048-logical%2048);
+   const auto chunk=std::min(remaining,kPayloadSize-skip);
+   if(available<offset+kHeaderSize+skip+chunk)throw std::runtime_error("Short read-only source read: "+_origin);
+   std::memcpy(out+done,header+kHeaderSize+skip,chunk);
+   done+=chunk;
+   _position+=chunk;
+   remaining-=chunk;
   }
-  if(physical>static_cast<std::uint64_t>(std::numeric_limits<std::streamoff>::max())) throw std::runtime_error("Source seek offset overflow");
-  _input.clear(); _input.seekg(static_cast<std::streamoff>(physical));
-  if(!_input.read(out+done,static_cast<std::streamsize>(chunk))) throw std::runtime_error("Short read-only source read: "+_origin);
-  done+=chunk; _position+=chunk;
  }
  return done;
 }

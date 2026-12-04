@@ -18,8 +18,10 @@
 
 #include <array>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <stdexcept>
+#include <tuple>
 #include <unordered_map>
 #include <utility>
 #include <random>
@@ -88,6 +90,7 @@ public:
 		SpriteResource::load(stream);
 		return !empty() && !stream.err();
 	}
+	bool hasImageOverride(std::size_t frame) const { return !_index[frame]._override.empty(); }
 	// EXE mode 8 top clipping (0x17e42..0x17e70, 0x18062..0x18091).
 	// Its skip loop decrements height and increments Y BEFORE consuming a
 	// row, leaving the last clipped row in the source stream. Keep the pinned
@@ -217,14 +220,15 @@ public:
   for(std::size_t i=7;i<count*8;i+=8){const unsigned b=_indexBytes[2+i];
    if((((b<<2)|(b>>6))+0xac+i*0x67)%256!=0)throw std::runtime_error("Invalid CC reserved index byte: "+_file.identity());}
   Common::MemoryReadStream stream(_indexBytes.data(),static_cast<uint32>(_indexBytes.size()));loadIndex(stream);
+  _entries.reserve(_index.size());
   for(std::size_t i=0;i<_index.size();++i) {
    const auto &entry=_index[i];
    // Requested extents are checked below, so an unrelated truncated optional
    // member cannot prevent reading another structurally valid resource.
-   for(std::size_t j=0;j<i;++j)if(_index[j]._id==entry._id)throw std::runtime_error("Ambiguous CC member ID: "+_file.identity());
+   if(!_entries.emplace(entry._id,i).second)throw std::runtime_error("Ambiguous CC member ID: "+_file.identity());
   }
  }
- std::string identity() const{return _file.identity();}
+ XeenArchiveRole role() const noexcept { return _role; }
  Common::SeekableReadStream *createReadStreamForMember(const Common::Path &path) const override {
   MM::Shared::Xeen::CCEntry entry;if(!getHeaderEntry(path,entry))return nullptr;
   auto source=_file.open();std::vector<std::uint8_t> index(_indexBytes.size());
@@ -252,7 +256,15 @@ public:
   return readBytes(*stream,name);
  }
 private:
+ using BaseCCArchive::getHeaderEntry;
+ bool getHeaderEntry(uint16 id,MM::Shared::Xeen::CCEntry &entry) const override {
+  const auto found=_entries.find(id);
+  if(found==_entries.end())return false;
+  entry=_index[found->second];
+  return true;
+ }
  ReadOnlyDataFile _file;std::vector<std::uint8_t> _indexBytes;
+ std::unordered_map<uint16,std::size_t> _entries;
  XeenArchiveRole _role;std::shared_ptr<const XeenRussianTranslation> _translation;
  // The language is fixed for the archive's lifetime, so merged entries are kept.
  mutable std::unordered_map<std::uint16_t,std::optional<std::vector<std::uint8_t>>> _substituted;
@@ -290,12 +302,99 @@ struct ScummVmXeenBridge::Impl {
 	XSurface surface;
 	std::array<std::uint8_t, IndexedFrame::kPaletteSize> palette{};
 	struct CachedSprite {
+		enum : std::uint8_t { Normal = 1, Program = 2, IneligibleForRaster = 4 };
 		std::vector<std::uint8_t> bytes;
 		std::unique_ptr<StreamSpriteResource> decoded;
+		std::vector<std::uint8_t> validatedFrames;
+		unsigned validatedMonsterFrames = 0;
+
+		void validateFrame(std::size_t frame, bool programRows) {
+			const std::uint8_t mode = programRows ? Program : Normal;
+			if (frame < validatedFrames.size() && (validatedFrames[frame] & mode)) return;
+			validateXeenObjectSprite(bytes, frame, programRows);
+			if (validatedFrames.empty())
+				validatedFrames.resize(bytes[0] | (static_cast<std::size_t>(bytes[1]) << 8));
+			validatedFrames[frame] |= mode;
+		}
+
+		bool canCapture(std::size_t frame) {
+			if (decoded->hasImageOverride(frame) ||
+					(frame < validatedFrames.size() && (validatedFrames[frame] & IneligibleForRaster)))
+				return false;
+			try {
+				validateFrame(frame, false);
+				return true;
+			} catch (const XeenSpritePreflightError &) {
+				// The unchecked scene path still supports its original drawer.
+				if (validatedFrames.empty()) validatedFrames.resize(decoded->size());
+				validatedFrames[frame] |= IneligibleForRaster;
+				return false;
+			}
+		}
+
+		void validate(std::optional<std::size_t> frame, unsigned monsterFrames, bool programRows) {
+			if (monsterFrames) {
+				if (validatedMonsterFrames == monsterFrames) return;
+				if (bytes.size() < 2 || bytes[0] != monsterFrames || bytes[1] != 0)
+					throw std::runtime_error("Unexpected monster sprite frame count");
+				for (std::size_t i = 0; i < monsterFrames; ++i) validateFrame(i, false);
+				validatedMonsterFrames = monsterFrames;
+			} else if (frame) validateFrame(*frame, programRows);
+		}
 	};
-	std::unordered_map<std::string, CachedSprite> sprites;
+	// An archive role has one source per bridge. The origin also distinguishes
+	// program resources whose fallback uses the Clouds archive object.
+	using SpriteKey = std::tuple<XeenArchiveRole, std::string, uint16, bool>;
+	std::map<SpriteKey, CachedSprite> sprites;
+	static constexpr std::size_t kRasterPixels = 320 * 200;
+	struct SpriteRaster {
+		struct Span { std::uint16_t offset, length; };
+		std::vector<Span> spans;
+		std::vector<std::uint8_t> pixels;
+
+		template<class Draw>
+		static std::optional<SpriteRaster> capture(const Draw &draw) {
+			// Opaque pixels have the same palette index on both backgrounds.
+			// This distinguishes transparency from an opaque index of 0 or 255.
+			std::array<std::uint8_t, kRasterPixels> black{}, white;
+			white.fill(255);
+			draw(black.data());
+			draw(white.data());
+			SpriteRaster result;
+			for (std::size_t offset = 0; offset < black.size();) {
+				if (black[offset] != white[offset]) {
+					++offset;
+					continue;
+				}
+				const auto start = offset;
+				while (offset < black.size() && black[offset] == white[offset]) ++offset;
+				const auto size = result.pixels.size() + offset - start;
+				if (size + (result.spans.size() + 1) * sizeof(Span) > kRasterPixels)
+					return std::nullopt;
+				result.spans.push_back({static_cast<std::uint16_t>(start), static_cast<std::uint16_t>(offset - start)});
+				result.pixels.insert(result.pixels.end(), black.begin() + start, black.begin() + offset);
+			}
+			return result;
+		}
+
+		void apply(std::uint8_t *destination) const noexcept {
+			auto next = pixels.begin();
+			for (const auto &span : spans) {
+				std::copy_n(next, span.length, destination + span.offset);
+				next += span.length;
+			}
+		}
+	};
+	struct SpriteRasterEntry {
+		const StreamSpriteResource *sprite = nullptr;
+		std::array<int, 5> placement{};
+		bool sampled = false;
+		std::optional<SpriteRaster> raster;
+	};
+	std::array<SpriteRasterEntry, 127> dialogRasters;
+	std::array<SpriteRasterEntry, 257> sceneRasters;
 	std::size_t spriteLoads = 0;
-	std::unordered_map<std::string,std::vector<std::uint8_t>> admittedSprites;
+	std::map<SpriteKey, std::vector<std::uint8_t>> admittedSprites;
 	bool spriteIntegrityFailed=false;
 	std::unique_ptr<InitialCloudsArchive> initialArchive;
 	std::unique_ptr<InitialCloudsArchive> initialDarkArchive;
@@ -353,7 +452,7 @@ struct ScummVmXeenBridge::Impl {
 	}
 
 	struct SceneResource {
-		Common::Archive *archive;
+		CheckedInstalledArchive *archive;
 		std::string origin;
 	};
  std::optional<std::vector<std::uint8_t>> programLoose(const std::string &name) {
@@ -399,49 +498,87 @@ struct ScummVmXeenBridge::Impl {
 		return {nullptr, {}};
 	}
 
-	StreamSpriteResource &sprite(const std::string &resourceName,
-			std::optional<std::size_t> checkedFrame = std::nullopt, unsigned monsterFrames = 0,
-			bool sceneLookup = false, XeenSceneArchive selection = XeenSceneArchive::Current) {
+	CachedSprite &spriteEntry(const std::string &resourceName,
+			std::optional<std::size_t> checkedFrame, unsigned monsterFrames, XeenSceneArchive selection) {
 		if(spriteIntegrityFailed) throw std::runtime_error("Sprite resource integrity previously failed");
 		const auto source = sceneResource(resourceName,selection);
 		if (!source.archive) throw std::runtime_error("Missing scene resource in installed CC archives: " + resourceName);
-		// Clouds retains its existing identity; other archives have separate
-		// cache/admission identities even when resource names collide.
-		const auto key = static_cast<CheckedInstalledArchive *>(source.archive)->identity()+"|"+source.origin+"|"+std::to_string(MM::Shared::Xeen::BaseCCArchive::convertNameToId(Common::Path(resourceName.c_str(),Common::Path::kNoSeparator)))+
-   (xeenProgramArchive(selection)?"|program:"+programFolder.u8string():"");
-		const auto validate = [&](const std::vector<std::uint8_t> &bytes) {
-			const auto known=admittedSprites.find(key);
-			if(known!=admittedSprites.end() && known->second!=bytes) {
-				spriteIntegrityFailed=true;throw std::runtime_error("Admitted sprite resource changed: "+resourceName);
-			}
-			if (monsterFrames) {
-				if (bytes.size() < 2 || bytes[0] != monsterFrames || bytes[1] != 0)
-					throw std::runtime_error("Unexpected monster sprite frame count");
-				for (std::size_t i = 0; i < monsterFrames; ++i) validateXeenObjectSprite(bytes, i);
-			} else if (checkedFrame) validateXeenObjectSprite(bytes, *checkedFrame, xeenProgramArchive(selection));
-		};
+		const bool programRows = xeenProgramArchive(selection);
+		const Common::Path path(resourceName.c_str(), Common::Path::kNoSeparator);
+		const SpriteKey key{source.archive->role(), source.origin,
+			MM::Shared::Xeen::BaseCCArchive::convertNameToId(path), programRows};
 		const auto existing = sprites.find(key);
 		if (existing != sprites.end()) {
-			validate(existing->second.bytes);
-			return *existing->second.decoded;
+			existing->second.validate(checkedFrame, monsterFrames, programRows);
+			return existing->second;
 		}
 
-  auto loose=xeenProgramArchive(selection)?programLoose(resourceName):std::nullopt;
-  std::vector<std::uint8_t> bytes;
-  if(loose)bytes=std::move(*loose);else {auto stream=openResource(*source.archive,resourceName,source.origin);bytes=readBytes(*stream,resourceName);}
-		validate(bytes);
-		Common::MemoryReadStream input(bytes.data(), static_cast<uint32>(bytes.size()));
-		std::unique_ptr<StreamSpriteResource> resource(new StreamSpriteResource());
-		const Common::Path path(resourceName.c_str(), Common::Path::kNoSeparator);
-		if (!resource->loadFromStream(path, input))
+		CachedSprite sprite;
+		if (auto loose = programRows ? programLoose(resourceName) : std::nullopt)
+			sprite.bytes = std::move(*loose);
+		else {
+			auto stream = openResource(*source.archive, resourceName, source.origin);
+			sprite.bytes = readBytes(*stream, resourceName);
+		}
+		const auto known = admittedSprites.find(key);
+		if (known != admittedSprites.end() && known->second != sprite.bytes) {
+			spriteIntegrityFailed = true;
+			throw std::runtime_error("Admitted sprite resource changed: " + resourceName);
+		}
+		sprite.validate(checkedFrame, monsterFrames, programRows);
+		Common::MemoryReadStream input(sprite.bytes.data(), static_cast<uint32>(sprite.bytes.size()));
+		sprite.decoded = std::make_unique<StreamSpriteResource>();
+		if (!sprite.decoded->loadFromStream(path, input))
 			throw std::runtime_error("Unable to decode sprite: " + resourceName);
 
-		admittedSprites.emplace(key,bytes);
-		StreamSpriteResource &result = *resource;
-		sprites.emplace(key, CachedSprite{std::move(bytes), std::move(resource)});
+		admittedSprites.try_emplace(key, sprite.bytes);
+		const auto inserted = sprites.emplace(key, std::move(sprite));
 		++spriteLoads;
-		return result;
+		return inserted.first->second;
 	}
+
+	StreamSpriteResource &sprite(const std::string &resourceName,
+			std::optional<std::size_t> checkedFrame = std::nullopt, unsigned monsterFrames = 0,
+			XeenSceneArchive selection = XeenSceneArchive::Current) {
+		return *spriteEntry(resourceName, checkedFrame, monsterFrames, selection).decoded;
+	}
+
+	static void drawIndexedSprite(const StreamSpriteResource &sprite, std::uint8_t *pixels,
+			int index, int x, int y, int scale, unsigned flags) {
+		XSurface view;
+		view.setPixels(pixels);
+		view.w = 320;
+		view.h = 200;
+		view.pitch = 320;
+		view.format = Graphics::PixelFormat::createFormatCLUT8();
+		sprite.draw(view, index, Common::Point(x, y), flags, scale);
+	}
+
+	template<std::size_t N>
+	static bool drawCachedSprite(std::array<SpriteRasterEntry, N> &rasters,
+			const StreamSpriteResource &sprite, std::uint8_t *pixels, int index, int x, int y, int scale, unsigned flags) {
+		const std::array<int, 5> placement{index, x, y, scale, static_cast<int>(flags)};
+		auto hash = reinterpret_cast<std::uintptr_t>(&sprite) >> 4;
+		for (const auto value : placement) hash = (hash * 997) ^ static_cast<std::uintptr_t>(value);
+		auto &entry = rasters[hash % rasters.size()];
+		if (entry.sprite != &sprite || entry.placement != placement) {
+			// The first draw also identifies placements that are used once.
+			entry = {&sprite, placement, false, std::nullopt};
+			return false;
+		}
+		if (!entry.sampled) {
+			entry.raster = SpriteRaster::capture([&](std::uint8_t *background) {
+				drawIndexedSprite(sprite, background, index, x, y, scale, flags);
+			});
+			entry.sampled = true;
+		}
+		if (!entry.raster) return false;
+		entry.raster->apply(pixels);
+		return true;
+	}
+
+	void drawSprite(CachedSprite &entry, const std::string &resourceName,
+			std::size_t frame, int x, int y, const XeenSpriteDrawOptions &options);
 };
 
 ScummVmXeenBridge::ScummVmXeenBridge(const GameInstallation &installation) :
@@ -454,14 +591,18 @@ ScummVmXeenBridge::ScummVmXeenBridge(const GameInstallation &installation,
 
 ScummVmXeenBridge::~ScummVmXeenBridge() = default;
 
-void ScummVmXeenBridge::discardSpriteCache() { _impl->sprites.clear(); }
+void ScummVmXeenBridge::discardSpriteCache() {
+	_impl->dialogRasters = {};
+	_impl->sceneRasters = {};
+	_impl->sprites.clear();
+}
 std::size_t ScummVmXeenBridge::cachedSpriteCount() const { return _impl->sprites.size(); }
 std::size_t ScummVmXeenBridge::spriteLoadCount() const { return _impl->spriteLoads; }
 
 std::size_t ScummVmXeenBridge::spriteFrameCount(const std::string &name, XeenSceneArchive selection) {
-	const auto count=_impl->sprite(name,std::nullopt,0,true,selection).size();
+	const auto count=_impl->sprite(name,std::nullopt,0,selection).size();
 	if (!count) throw std::runtime_error("Empty sprite: "+name);
-	for (std::size_t frame=0;frame<count;++frame) _impl->sprite(name,frame,0,true,selection);
+	for (std::size_t frame=0;frame<count;++frame) _impl->sprite(name,frame,0,selection);
 	return count;
 }
 
@@ -479,16 +620,16 @@ IndexedFrame ScummVmXeenBridge::restDreamImage(XeenSceneArchive archive) {
 
 void ScummVmXeenBridge::drawSceneSprite(const std::string &name, std::size_t frame,
 		int x, int y, const XeenSpriteDrawOptions &options) {
-	drawSpriteImpl(name, frame, x, y, options, true);
+	drawSprite(name, frame, x, y, options);
 }
 
-void ScummVmXeenBridge::validateProjectile(const std::string &name,XeenSceneArchive archive) { _impl->sprite(name,std::nullopt,3,true,archive); }
+void ScummVmXeenBridge::validateProjectile(const std::string &name,XeenSceneArchive archive) { _impl->sprite(name,std::nullopt,3,archive); }
 
 void ScummVmXeenBridge::validateNormalMonster(const std::string &resourceName,XeenSceneArchive archive) {
-	_impl->sprite(resourceName, std::nullopt, 8,true,archive);
+	_impl->sprite(resourceName, std::nullopt, 8,archive);
 }
 void ScummVmXeenBridge::validateAttackMonster(const std::string &resourceName,XeenSceneArchive archive) {
-	_impl->sprite(resourceName, std::nullopt, 4,true,archive);
+	_impl->sprite(resourceName, std::nullopt, 4,archive);
 }
 
 std::optional<std::vector<std::uint8_t>> ScummVmXeenBridge::readObjectVisualMetadata(XeenSide side) {
@@ -533,12 +674,13 @@ void ScummVmXeenBridge::drawObjectSprite(const std::string &resourceName,
 		x < -320 || x > 320 || y < -200 || y > 200 ||
 		options.scaleIndex < 0 || options.scaleIndex > 15)
 		throw std::runtime_error("M16 sprite: unsupported framebuffer, anchor, or scale/enlargement");
+	Impl::CachedSprite *entry;
 	try {
-		_impl->sprite(resourceName,frame,0,true,options.archive);
+		entry = &_impl->spriteEntry(resourceName, frame, 0, options.archive);
 	} catch (const std::runtime_error &error) {
 		throw std::runtime_error(resourceName + ": " + error.what());
 	}
-	drawSprite(resourceName, frame, x, y, options);
+	_impl->drawSprite(*entry, resourceName, frame, x, y, options);
 }
 
 bool ScummVmXeenBridge::hasArchiveResource(const std::string &resourceName) {return _impl->sceneResource(resourceName).archive!=nullptr;}
@@ -608,12 +750,13 @@ void ScummVmXeenBridge::drawSprite(const std::string &resourceName,
 
 void ScummVmXeenBridge::drawSprite(const std::string &resourceName,
 		std::size_t frame, int x, int y, const XeenSpriteDrawOptions &options) {
-	drawSpriteImpl(resourceName, frame, x, y, options, false);
+	auto &entry = _impl->spriteEntry(resourceName, std::nullopt, 0, options.archive);
+	_impl->drawSprite(entry, resourceName, frame, x, y, options);
 }
 
-void ScummVmXeenBridge::drawSpriteImpl(const std::string &resourceName,
-		std::size_t frame, int x, int y, const XeenSpriteDrawOptions &options, bool sceneLookup) {
-	StreamSpriteResource &sprite = _impl->sprite(resourceName, std::nullopt, 0, sceneLookup, options.archive);
+void ScummVmXeenBridge::Impl::drawSprite(CachedSprite &entry, const std::string &resourceName,
+		std::size_t frame, int x, int y, const XeenSpriteDrawOptions &options) {
+	auto &sprite = *entry.decoded;
 	if (frame >= sprite.size())
 		throw std::runtime_error("Missing sprite frame in " + resourceName);
 
@@ -633,12 +776,23 @@ void ScummVmXeenBridge::drawSpriteImpl(const std::string &resourceName,
 		flags |= MM::Shared::Xeen::SPRFLAG_BOTTOM_CLIPPED;
 	}
 	const int scale = options.enlarge ? MM::Shared::Xeen::SCALE_ENLARGE : options.scaleIndex;
-	const auto mode=flags&0xf00;
+	const auto mode = flags & MM::Shared::Xeen::SPRFLAG_MODE_MASK;
 	if(mode==0x200 || mode==0x300 || mode==0x500) {
-		if(options.enlarge || _impl->surface.w!=320 || _impl->surface.h!=200)
+		if(options.enlarge || surface.w!=320 || surface.h!=200)
 			throw std::invalid_argument("Monster effect requires the native scene surface");
-		sprite.drawEngineFreeEffect(_impl->surface,static_cast<int>(frame),Common::Point(x,y),flags,scale,_impl->palette,options.monsterEffectSeed);
-	} else sprite.draw(_impl->surface, static_cast<int>(frame), Common::Point(x, y), flags, scale);
+		sprite.drawEngineFreeEffect(surface,static_cast<int>(frame),Common::Point(x,y),flags,scale,palette,options.monsterEffectSeed);
+		return;
+	}
+	// Only the normal drawer replaces opaque palette indices independently of
+	// the background. The preflight bounds below also apply to the sample views.
+	if (mode == 0 && !options.enlarge && !xeenProgramArchive(options.archive) &&
+			x >= -320 && x <= 320 && y >= -200 && y <= 200 &&
+			surface.w == 320 && surface.h == 200 && surface.pitch == 320 &&
+			surface.format == Graphics::PixelFormat::createFormatCLUT8() && entry.canCapture(frame) &&
+			drawCachedSprite(sceneRasters, sprite, static_cast<std::uint8_t *>(surface.getPixels()),
+				static_cast<int>(frame), x, y, scale, flags))
+		return;
+	sprite.draw(surface, static_cast<int>(frame), Common::Point(x, y), flags, scale);
 }
 
 IndexedFrame ScummVmXeenBridge::snapshot() const {
@@ -670,19 +824,19 @@ void ScummVmXeenBridge::drawTraining(IndexedFrame &frame, XeenSceneArchive archi
 	struct Resource {const char *name;unsigned frames;};
 	constexpr Resource resources[]={{"trng1.twn",8},{"train.icn",4},{"esc.icn",2}};
 	for(const auto &r:resources) {
-		_impl->sprite(r.name,0,r.frames,true,archive);
+		_impl->sprite(r.name,0,r.frames,archive);
 	}
 	XSurface surface;surface.create(320,200);
 	for(int y=0;y<200;++y)std::copy_n(frame.pixels.data()+y*320,320,static_cast<std::uint8_t *>(surface.getBasePtr(0,y)));
-	_impl->sprite("trng1.twn",0,8,true,archive).draw(surface,0,Common::Point(8,8));
-	_impl->sprite("train.icn",0,4,true,archive).draw(surface,0,Common::Point(8,140));
-	_impl->sprite("esc.icn",0,2,true,archive).draw(surface,0,Common::Point(86,140));
+	_impl->sprite("trng1.twn",0,8,archive).draw(surface,0,Common::Point(8,8));
+	_impl->sprite("train.icn",0,4,archive).draw(surface,0,Common::Point(8,140));
+	_impl->sprite("esc.icn",0,2,archive).draw(surface,0,Common::Point(86,140));
 	for(int y=0;y<200;++y)std::copy_n(static_cast<const std::uint8_t *>(surface.getBasePtr(0,y)),320,frame.pixels.data()+y*320);
 }
 void ScummVmXeenBridge::drawSmith(IndexedFrame &frame, XeenSceneArchive archive) {
 	if (!frame.isValid() || frame.width!=320 || frame.height!=200)
 		throw std::invalid_argument("Invalid Ironworks draw context");
-	auto &sprite=_impl->sprite("blck1.twn",0,8,true,archive);
+	auto &sprite=_impl->sprite("blck1.twn",0,8,archive);
 	XSurface surface;surface.create(320,200);
 	for(int y=0;y<200;++y)std::copy_n(frame.pixels.data()+y*320,320,
 		static_cast<std::uint8_t *>(surface.getBasePtr(0,y)));
@@ -694,7 +848,7 @@ void ScummVmXeenBridge::drawTavern(IndexedFrame &frame, XeenSceneArchive archive
  if(!frame.isValid() || frame.width!=320 || frame.height!=200)
   throw std::invalid_argument("Invalid Tavern draw context");
  // BaseLocation's first background frame; animation and audio are deferred.
- auto &sprite=_impl->sprite("tvrn1.twn",0,8,true,archive);
+ auto &sprite=_impl->sprite("tvrn1.twn",0,8,archive);
  XSurface surface;surface.create(320,200);
  for(int y=0;y<200;++y)std::copy_n(frame.pixels.data()+y*320,320,
   static_cast<std::uint8_t *>(surface.getBasePtr(0,y)));
@@ -706,7 +860,7 @@ void ScummVmXeenBridge::drawBank(IndexedFrame &frame, XeenSceneArchive archive) 
  if(!frame.isValid() || frame.width!=320 || frame.height!=200)
   throw std::invalid_argument("Invalid Bank draw context");
  // BaseLocation's first background frame; animation and audio are deferred.
- auto &sprite=_impl->sprite("bnkr1.twn",0,8,true,archive);
+ auto &sprite=_impl->sprite("bnkr1.twn",0,8,archive);
  XSurface surface;surface.create(320,200);
  for(int y=0;y<200;++y)std::copy_n(frame.pixels.data()+y*320,320,
   static_cast<std::uint8_t *>(surface.getBasePtr(0,y)));
@@ -718,7 +872,7 @@ void ScummVmXeenBridge::drawGuild(IndexedFrame &frame, XeenSceneArchive archive)
  if(!frame.isValid() || frame.width!=320 || frame.height!=200)
   throw std::invalid_argument("Invalid Guild draw context");
  // BaseLocation's first background frame; animation and audio are deferred.
- auto &sprite=_impl->sprite("gild1.twn",0,8,true,archive);
+ auto &sprite=_impl->sprite("gild1.twn",0,8,archive);
  XSurface surface;surface.create(320,200);
  for(int y=0;y<200;++y)std::copy_n(frame.pixels.data()+y*320,320,
   static_cast<std::uint8_t *>(surface.getBasePtr(0,y)));
@@ -732,8 +886,8 @@ void ScummVmXeenBridge::drawTemple(IndexedFrame &frame, XeenSceneArchive archive
 	XSurface surface;surface.create(320,200);
 	for(int y=0;y<200;++y)std::copy_n(frame.pixels.data()+y*320,320,
 		static_cast<std::uint8_t *>(surface.getBasePtr(0,y)));
-	_impl->sprite("tmpl1.twn",0,8,true,archive).draw(surface,0,Common::Point(8,8));
-	_impl->sprite("esc.icn",0,2,true,archive).draw(surface,0,Common::Point(86,140));
+	_impl->sprite("tmpl1.twn",0,8,archive).draw(surface,0,Common::Point(8,8));
+	_impl->sprite("esc.icn",0,2,archive).draw(surface,0,Common::Point(86,140));
 	for(int y=8;y<160;++y)std::copy_n(static_cast<const std::uint8_t *>(surface.getBasePtr(8,y)),216,
 		frame.pixels.data()+y*320+8);
 }
@@ -746,9 +900,9 @@ void ScummVmXeenBridge::drawNpc(IndexedFrame &frame, std::uint8_t portraitId,
 		std::to_string(portraitId) + ".fac";
 	// Validate every usable frame before any pixels are applied. Shared cells and
 	// optional second cells remain decoded/drawn by the pinned SpriteResource.
-	for (std::size_t i = 0; i < 4; ++i) _impl->sprite(face, i,0,true,archive);
-	auto &border = _impl->sprite("frame.fac",0,0,true,archive);
-	auto &portrait = _impl->sprite(face,portraitFrame,0,true,archive);
+	for (std::size_t i = 0; i < 4; ++i) _impl->sprite(face, i,0,archive);
+	auto &border = _impl->sprite("frame.fac",0,0,archive);
+	auto &portrait = _impl->sprite(face,portraitFrame,0,archive);
 	XSurface surface;
 	surface.create(320, 200);
 	for (int y = 0; y < 200; ++y)
@@ -765,14 +919,24 @@ void ScummVmXeenBridge::drawDialogSprite(IndexedFrame &frame,const char *name,un
 	if(!frame.isValid() || frame.width!=320 || frame.height!=200) throw std::invalid_argument("Invalid dialog sprite frame");
     if(scale<0 || scale>15)throw std::invalid_argument("Invalid scene sprite scale");
  if(flags!=0 && flags!=0x800)throw std::invalid_argument("Invalid presentation sprite flags");
-	auto &sprite=_impl->sprite(name,index,0,selection!=XeenSceneArchive::Current,selection);
+	auto &sprite=_impl->sprite(name,index,0,selection);
+	const bool program=xeenProgramArchive(selection);
+	const bool topClip=program && flags==0x800 && scale==0 && y<0;
+	const bool invisible=program && !topClip && sprite.invisibleProgramComponent(index);
+	if(!topClip && !invisible) {
+		auto *const pixels = frame.pixels.data();
+		if (sprite.hasImageOverride(index) || !_impl->drawCachedSprite(_impl->dialogRasters, sprite, pixels, index, x, y, scale, flags))
+			_impl->drawIndexedSprite(sprite, pixels, index, x, y, scale, flags);
+		return;
+	}
+
+	// Stage the program-specific component paths so a late failure cannot
+	// publish a partial frame.
 	XSurface surface;surface.create(320,200);
 	for(int row=0;row<200;++row) std::copy_n(frame.pixels.data()+row*320,320,static_cast<std::uint8_t *>(surface.getBasePtr(0,row)));
-	if(xeenProgramArchive(selection) && flags==0x800 && scale==0 && y<0)
+	if(topClip)
 		sprite.drawProgramClipped(surface,index,Common::Point(x,y),flags);
-	else if(xeenProgramArchive(selection) && sprite.invisibleProgramComponent(index))
-		sprite.drawVisibleComponents(surface,index,Common::Point(x,y),flags,scale);
-	else sprite.draw(surface,index,Common::Point(x,y),flags,scale);
+	else sprite.drawVisibleComponents(surface,index,Common::Point(x,y),flags,scale);
 	for(int row=0;row<200;++row) std::copy_n(static_cast<const std::uint8_t *>(surface.getBasePtr(0,row)),320,frame.pixels.data()+row*320);
 }
 
@@ -781,7 +945,7 @@ IndexedFrame ScummVmXeenBridge::cursorImage() {
 }
 IndexedFrame ScummVmXeenBridge::cursorImage(XeenSceneArchive selection) {
  // EventsManager::setCursor(0): resize, transparent palette index 0, hotspot 0,0.
- auto &sprite=_impl->sprite("mouse.icn",0,0,selection!=XeenSceneArchive::Current,selection);
+ auto &sprite=_impl->sprite("mouse.icn",0,0,selection);
  XSurface surface;sprite.draw(surface,0,Common::Point(0,0),MM::Shared::Xeen::SPRFLAG_RESIZE);
  auto frame=snapshot();frame.width=surface.w;frame.height=surface.h;
  frame.pixels.resize(std::size_t(surface.w)*surface.h);

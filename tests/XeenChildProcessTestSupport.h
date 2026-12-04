@@ -12,6 +12,10 @@
 #include <unistd.h>
 #include <signal.h>
 #include <cerrno>
+#ifdef __linux__
+#include <poll.h>
+#include <sys/syscall.h>
+#endif
 extern char **environ;
 #endif
 #include <chrono>
@@ -25,6 +29,7 @@ extern char **environ;
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 #include <vector>
 #include <algorithm>
@@ -178,17 +183,37 @@ inline Result launch(const fs::path &exe, const std::vector<std::string> &args,
  std::cout<<"PID "<<child<<" command "<<mmodern::xeenPathText(exe);
  for(const auto &arg:launchArgs)std::cout<<" \""<<mmodern::xeenDiagnosticText(arg)<<"\"";
  std::cout<<'\n'<<std::flush;
+#if defined(__linux__) && defined(SYS_pidfd_open)
+ // A pidfd becomes readable on exit and leaves the child's identity available
+ // through waitid(WNOWAIT) and /proc until the common reap below.
+ struct ExitNotification {
+  int fd;
+  void closeFd() noexcept { if(fd>=0)close(fd);fd=-1; }
+  ~ExitNotification() { closeFd(); }
+ } notification{static_cast<int>(syscall(SYS_pidfd_open,child,0))};
+#endif
  const auto began=ticks();bool timedOut=false;siginfo_t info{};
  for(;;) {
   int result;do{result=waitid(P_PID,child,&info,WEXITED|WNOWAIT|WNOHANG);}while(result<0 && errno==EINTR);
   if(result<0){kill(child,SIGKILL);while(waitpid(child,nullptr,0)<0 && errno==EINTR){};throw std::runtime_error("child wait failed");}
   if(info.si_pid)break;
-  if(ticks()-began>=timeoutMs) {
+  const auto elapsed=ticks()-began;
+  if(elapsed>=timeoutMs) {
    timedOut=true;kill(child,SIGKILL);
    do{result=waitid(P_PID,child,&info,WEXITED|WNOWAIT);}while(result<0 && errno==EINTR);
    break;
   }
-  std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  const auto remaining=timeoutMs-elapsed;
+#if defined(__linux__) && defined(SYS_pidfd_open)
+  if(notification.fd>=0) {
+   pollfd event{notification.fd,POLLIN,0};
+   const auto wait=static_cast<int>(std::min<std::uint64_t>(remaining,std::numeric_limits<int>::max()));
+   const auto ready=poll(&event,1,wait);
+   if((ready<0 && errno!=EINTR) || (event.revents&(POLLERR|POLLNVAL)))notification.closeFd();
+   continue;
+  }
+#endif
+  std::this_thread::sleep_for(std::chrono::milliseconds(std::min<std::uint64_t>(remaining,50)));
  }
  // A zombie retains /proc identity. Field 2 (comm) may contain spaces and ')'.
  std::ifstream stat("/proc/"+std::to_string(child)+"/stat");std::string record;std::getline(stat,record);

@@ -1,4 +1,5 @@
 #include "SdlMouseTestSupport.h"
+#include "SdlScriptedTestWait.h"
 #include "XeenTestInstallation.h"
 // Synthetic restored checkpoints, original resources, production Application/SDL.
 // The earned M41 process witness remains a separate test.
@@ -80,6 +81,7 @@ struct Harness {
  int run(XeenGameplayServices &s,const XeenSaveSnapshot &source,const std::string &name) {
   const auto path=std::filesystem::absolute("scheduling-"+name+".mmsave");
   XeenSaveFile::write(path,source);
+  const sdl_test::ScriptedWait wait{bool(s.clock)};
   const auto result=Application(s.program).playGameplay(s,source.camera,path,true);
   std::filesystem::remove(path);return result;
  }
@@ -526,8 +528,16 @@ void boundaries(Inputs &in) {
 }
 }
 int main(int argc,char **argv){probe_fired::expect("SDL_UpdateTexture");probe_fired::expect("SDL_RenderCopy");try{
- check(argc==2 || argc==3,"usage: input-scheduling <installation> [mouse]");SDL_setenv("SDL_VIDEODRIVER","dummy",1);SDL_setenv("SDL_RENDER_DRIVER","software",1);
+ const auto *usage="usage: input-scheduling <installation> [mouse|--scripted|--real-clock]";
+ check(argc==2 || argc==3,usage);
+ const std::string part=argc==3?argv[2]:"";
+ check(part.empty() || part=="mouse" || part=="--scripted" || part=="--real-clock",usage);
+ SDL_setenv("SDL_VIDEODRIVER","dummy",1);SDL_setenv("SDL_RENDER_DRIVER","software",1);
  const auto installation=xeenTestInstallationDetector().detect(argv[1]);check(bool(installation),"original installation absent");Inputs in(*installation);
- if(argc==3){mouseNotices(in);combatQueue(in,true);originalDialogs(in);mouseJourney(in);return 0;}
- contextAuthority(in);controllerRefusalEquivalence(in,wallRefusal(in));combatQueue(in);movementRedraw(in);boundaries(in);services(in);stress(in);return 0;
+ if(part=="mouse"){mouseNotices(in);combatQueue(in,true);originalDialogs(in);mouseJourney(in);return 0;}
+ if(part!="--real-clock") {
+  contextAuthority(in);controllerRefusalEquivalence(in,wallRefusal(in));combatQueue(in);movementRedraw(in);boundaries(in);services(in);
+ }
+ if(part!="--scripted")stress(in);
+ return 0;
 }catch(const std::exception &e){uploadHook={};copyHook={};std::cerr<<e.what()<<'\n';return 1;}}

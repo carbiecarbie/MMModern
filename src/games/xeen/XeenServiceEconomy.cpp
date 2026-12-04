@@ -59,31 +59,58 @@ bool completeShop(const XeenMerchantWares::Shop &stock,unsigned side,unsigned sh
 }
 bool purchaseDepletedShop(const XeenMerchantWares::Shop &stock,unsigned side,unsigned shop) {
     const auto lengths=shape(stock);
-    std::array<bool,6561> current{},next{};current[0]=true;
-    bool possible[6][4][8]{};
-    for(unsigned level=1;level<=6;++level)for(unsigned category=0;category<4;++category)
-    for(unsigned slot=0;slot<lengths[category];++slot)
-        possible[level-1][category][slot]=xeenPossibleMerchantItem(level,category,stock[category][slot]);
-    // Retained stock is an ordered subsequence of this shop's twenty draws.
-    // Missing draws may have been bought in any category. Clouds has at most
-    // fifteen L1 draws (24 eligible slots), Darkside at most ten. Later bands allow all categories,
-    // so a completion can place every missing item without forced overflow.
-    for(unsigned band=0;band<4;++band)for(unsigned call=0;call<merchant::counts[side][band][shop];++call) {
-        const unsigned level=merchant::level(side,shop,band);next=current;
-        for(unsigned w=0;w<=lengths[0];++w)for(unsigned a=0;a<=lengths[1];++a)
-        for(unsigned x=0;x<=lengths[2];++x)for(unsigned m=0;m<=lengths[3];++m) {
-            std::array<unsigned,4> consumed{{w,a,x,m}};
-            if(!current[index(w,a,x,m)])continue;
-            for(unsigned category=0;category<4;++category) {
-                const unsigned count=consumed[category];
-                if(count<lengths[category] && possible[level-1][category][count]) {
-                    ++consumed[category];next[index(consumed[0],consumed[1],consumed[2],consumed[3])]=true;--consumed[category];
+    constexpr unsigned drawCount = 20;
+    static_assert([] {
+        for (unsigned s = 0; s < 2; ++s) for (unsigned p = 0; p < 4; ++p) {
+            unsigned total = 0;
+            for (const auto &band : merchant::counts[s]) total += band[p];
+            if (total != drawCount) return false;
+        }
+        return true;
+    }());
+    using Cursor = std::uint8_t;
+    constexpr Cursor unreachable = drawCount + 1;
+    std::array<unsigned, 5> bandEnds{};
+    for (unsigned band = 0; band < 4; ++band)
+        bandEnds[band + 1] = bandEnds[band] + merchant::counts[side][band][shop];
+
+    // From each cursor, jump to just after the first draw that could have
+    // produced this record. Missing draws can be skipped across any band.
+    std::array<std::array<std::array<Cursor, unreachable + 1>, 8>, 4> afterMatch;
+    for (unsigned category = 0; category < 4; ++category) {
+        for (unsigned slot = 0; slot < lengths[category]; ++slot) {
+            auto &after = afterMatch[category][slot];
+            after[unreachable] = after[drawCount] = unreachable;
+            for (unsigned end = 4; end > 0; --end) {
+                const auto first = bandEnds[end - 1], last = bandEnds[end];
+                if (first == last) continue;
+                const auto level = merchant::level(side, shop, end - 1);
+                if (xeenPossibleMerchantItem(level, category, stock[category][slot])) {
+                    for (unsigned cursor = first; cursor < last; ++cursor) after[cursor] = cursor + 1;
+                } else {
+                    std::fill(after.begin() + first, after.begin() + last, after[last]);
                 }
             }
         }
-        current=next;
     }
-    return current[index(lengths[0],lengths[1],lengths[2],lengths[3])];
+
+    // An earlier cursor for a prefix tuple can skip to every later cursor
+    // for that tuple. Consider each category as the last retained draw and
+    // keep just the earliest cursor for all four ordered prefixes together.
+    std::array<Cursor, 6561> earliest;
+    earliest[0] = 0;
+    for (unsigned w = 0; w <= lengths[0]; ++w) for (unsigned a = 0; a <= lengths[1]; ++a)
+    for (unsigned x = 0; x <= lengths[2]; ++x) for (unsigned m = 0; m <= lengths[3]; ++m) {
+        const auto state = index(w, a, x, m);
+        if (state == 0) continue;
+        Cursor after = unreachable;
+        if (w) after = std::min(after, afterMatch[0][w - 1][earliest[state - index(1, 0, 0, 0)]]);
+        if (a) after = std::min(after, afterMatch[1][a - 1][earliest[state - index(0, 1, 0, 0)]]);
+        if (x) after = std::min(after, afterMatch[2][x - 1][earliest[state - index(0, 0, 1, 0)]]);
+        if (m) after = std::min(after, afterMatch[3][m - 1][earliest[state - index(0, 0, 0, 1)]]);
+        earliest[state] = after;
+    }
+    return earliest[index(lengths[0], lengths[1], lengths[2], lengths[3])] != unreachable;
 }
 }
 bool xeenPossibleMerchantItem(unsigned level,unsigned category,const XeenItem &item) noexcept {

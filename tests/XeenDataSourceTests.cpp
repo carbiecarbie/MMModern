@@ -44,6 +44,22 @@ int main(int argc,char **argv){try{
  const auto source=readCueCdArchives(root/"disc.ins");const char *names[]{"XEEN.CC","DARK.CC","INTRO.CC"};
  for(unsigned role=0;role<3;++role){check(bytes(source[role])==fixture.archives[role],"cross-sector complete payload");write(root/names[role],fixture.archives[role]);const auto plain=ReadOnlyDataFile::plain(root/names[role]);check(bytes(plain)==bytes(source[role]),"plain/raw payload equality");
   auto stream=source[role].open();check(stream->seek(2047),"boundary seek");std::array<std::uint8_t,3> cross{};check(stream->read(cross.data(),cross.size())==3,"boundary read");check(cross[0]==fixture.archives[role][2047]&&cross[2]==fixture.archives[role][2049],"boundary values");check(!stream->seek(stream->size()+1),"bounded seek");check(bytes(source[role])==fixture.archives[role],"repeated cold open");}
+ {
+  auto slice=source[0];
+  slice.logicalOffset=2047;
+  slice.logicalSize=36*2048+7;
+  const auto begin=fixture.logical.begin()+slice.logicalOffset;
+  check(bytes(slice)==Bytes(begin,begin+slice.logicalSize),"unaligned payload across multiple batches");
+  auto bad=fixture.raw;
+  bad[(3+19)*2352+10]=0;
+  write(root/"track.raw",bad);
+  auto stream=slice.open();
+  Bytes result(slice.logicalSize);
+  refuses([&]{stream->read(result.data(),result.size());},"bad sync in a later batch must refuse");
+  check(stream->pos()==19*2048-slice.logicalOffset,"raw cursor passed the invalid sector");
+  stream.reset();
+  write(root/"track.raw",fixture.raw);
+ }
  text(root/"ui.dat","MZsynthetic detector module");
  refuses([&]{XeenInstallationDetector(root/"ui.dat").detect(root);},"missing CFG must refuse");
  check(!std::filesystem::exists(root/"xeen.cfg"),"detector must not create CFG");

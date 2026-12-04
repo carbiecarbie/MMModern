@@ -68,8 +68,6 @@ public:
 	std::vector<std::uint8_t> readInitialDarkResource(const std::string &resourceName);
 
 private:
-	void drawSpriteImpl(const std::string &resourceName, std::size_t frame,
-		int x, int y, const XeenSpriteDrawOptions &options, bool sceneLookup);
 	struct Impl;
 	std::unique_ptr<Impl> _impl;
 };

@@ -2,6 +2,7 @@
 #include "formats/xeen/XeenAssetSource.h"
 #include "formats/xeen/XeenObjectSpriteSafety.h"
 #include "games/xeen/XeenObjectVisual.h"
+#include <algorithm>
 #include <chrono>
 #include <iostream>
 #include "TestTreeRemoval.h"
@@ -61,10 +62,13 @@ int main() {
 		struct Cleanup { std::filesystem::path p; ~Cleanup() {removeTestTree(p);} } cleanup{directory};
 		std::map<std::string,Bytes> files={{"one.obj",one},{"two.obj",two},{"solid.obj",solid},
 			{"commands.obj",commands},{"literal.obj",longLiteral},{"padded.obj",padded},{"base.raw",Bytes(320*200,99)},{"clouds.dat",Bytes(12,7)}};
+		files["alternate.raw"] = Bytes(320*200,255);
 		for(std::size_t i=0;i<malformed.size();++i) files["bad"+std::to_string(i)+".obj"]=malformed[i];
 		files["110.0bj"]=multiFrameSprite({{first,{}},{first,second}});
 		// Valid directory and headers; only frame 1's stream is malformed.
 		files["111.0bj"]=multiFrameSprite({{first,{}},{cell(0,8,0,1,{2,0,1}),{}}});
+		files["fallback.obj"]=multiFrameSprite({{first,{}},{second,{}}});
+		setWord(files["fallback.obj"],6,65535); // Only the unselected frame has an invalid header.
 		archive(directory/"xeen.cc",files);
 		GameInstallation installation;installation.xeenArchive=directory/"xeen.cc";
 		XeenObjectFile objects;objects.mapId=23;objects.resourcePresent=true;objects.entities.objects.resize(1);
@@ -75,17 +79,37 @@ int main() {
 			const auto unavailable=XeenObjectVisualResolver::load(assets).resolve(objects,0,XeenDirection::North);
 			check(unavailable.status==XeenObjectVisualStatus::MetadataUnavailable && !unavailable.diagnostic.empty(),"missing DARK metadata");
 			check(assets.readArchiveResource("clouds.dat")==Bytes(12,7),"generic Clouds origin changed");
-			auto draw=[&](const std::string &name,int x=0,int y=0,XeenSpriteDrawOptions options={}) {
-				assets.loadRawFramebuffer("base.raw");visual.spriteName=name;assets.drawObjectVisual(visual,x,y,options);return assets.snapshot();
+			auto draw=[&](const std::string &name,int x=0,int y=0,XeenSpriteDrawOptions options={},const char *background="base.raw") {
+				assets.loadRawFramebuffer(background);visual.spriteName=name;assets.drawObjectVisual(visual,x,y,options);return assets.snapshot();
+			};
+			const auto checkWarmRaster = [&](const char *name, const IndexedFrame &cold,
+					int x, int y, const XeenSpriteDrawOptions &options) {
+				for (int repeat = 0; repeat < 2; ++repeat)
+					check(draw(name,x,y,options).pixels == cold.pixels,"warm scene raster changed cold pixels");
+				auto expected = cold.pixels;
+				// These synthetic sprites use 99 only in the backing framebuffer.
+				std::replace(expected.begin(),expected.end(),99,255);
+				check(draw(name,x,y,options,"alternate.raw").pixels == expected,"warm scene raster changed the underlay");
+				assets.discardSpriteCache();
+				check(draw(name,x,y,options,"alternate.raw").pixels == expected,"cold draw after discard changed pixels");
 			};
 			const auto normal=draw("one.obj");
 			check(normal.pixels[0]==0 && normal.pixels[1]==7,"zero is an opaque palette index");
 			check(normal.pixels[2]==99 && normal.pixels[3]==99 && normal.pixels[320]==99,"transparent skips changed underlay");
 			check(normal.pixels[4]==8 && normal.pixels[5]==9,"literal pixels");
+			for (int repeat = 0; repeat < 3; ++repeat) {
+				assets.loadRawFramebuffer("base.raw");
+				assets.drawSceneSprite("fallback.obj",0,0,0,{});
+				check(assets.snapshot().pixels == normal.pixels,"uncacheable scene frame lost the original draw");
+			}
+			visual.spriteName="fallback.obj";
+			rejects([&]{assets.drawObjectVisual(visual,0,0);});
+			check(assets.snapshot().pixels == normal.pixels,"scene fallback bypassed mandatory object preflight");
 			const auto composite=draw("two.obj");
 			check(composite.pixels[0]==0 && composite.pixels[1]==12 && composite.pixels[2]==13 && composite.pixels[3]==14 && composite.pixels[4]==8,"two cells/order");
 			visual.horizontalFlip=true;const auto flipped=draw("one.obj");
 			check(flipped.pixels[7]==0 && flipped.pixels[6]==7 && flipped.pixels[3]==8 && flipped.pixels[2]==9 && flipped.pixels[4]==99,"horizontal flip");
+			checkWarmRaster("one.obj",flipped,0,0,{});
 			visual.horizontalFlip=false;
             for(bool flip:{false,true}) {
                 visual.horizontalFlip=flip;const auto padding=draw("padded.obj");
@@ -95,12 +119,15 @@ int main() {
             XeenSpriteDrawOptions options;options.scaleIndex=8;const auto scaled=draw("solid.obj",0,0,options);
 			for(int y=0;y<16;++y) for(int x=0;x<16;++x)
 				check(scaled.pixels[y*320+x]==((y<8 && x>=4 && x<12)?42:99),"scale pixels");
+			checkWarmRaster("solid.obj",scaled,0,0,options);
 			options={};options.sceneClipped=true;auto clipped=draw("solid.obj",0,0,options);
 			check(clipped.pixels[8*320+8]==42 && clipped.pixels[7*320+8]==99 && clipped.pixels[8*320+7]==99,"scene top/left clipping");
 			clipped=draw("solid.obj",220,138,options);
 			check(clipped.pixels[140*320+222]==42 && clipped.pixels[140*320+223]==99 && clipped.pixels[141*320+222]==99,"scene bottom/right clipping");
+			checkWarmRaster("solid.obj",clipped,220,138,options);
 			options={};options.bottomClipped=true;clipped=draw("solid.obj",10,138,options);
 			check(clipped.pixels[139*320+10]==42 && clipped.pixels[140*320+10]==99,"bottom clipping");
+			checkWarmRaster("solid.obj",clipped,10,138,options);
 			const auto operations=draw("commands.obj");
 			check(operations.pixels[0]==5 && operations.pixels[1]==6 && operations.pixels[3]==6 &&
 				operations.pixels[4]==0x60 && operations.pixels[6]==0 && operations.pixels[8]==7 &&

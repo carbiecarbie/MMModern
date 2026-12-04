@@ -1,4 +1,5 @@
 #include "XeenWrapSymbols.h"
+#include "SdlScriptedTestWait.h"
 // Original-resource M43 witness: all party, combat, route and Temple mutations
 // arise from the production application after concrete presented-frame input.
 #include "XeenDecisionNine.h"
@@ -460,8 +461,8 @@ extern "C" int wrappedPlay(const Application *app,const XeenGameplayServices &or
         checkpoint("final");
         inspect([&]{SDL_Event event{};event.type=SDL_QUIT;SDL_PushEvent(&event);});
         auto native=handler;native.closed={};native.beginCycle=[&](std::uint64_t){handler.beginCycle(++cycle);};
-        // The simulated clock advances only when idle runs (see the M43 witness);
-        // the roundtrip scenario skips the real-time wait. Older scenarios keep theirs.
+        // The simulated clock advances when idle runs. Roundtrip retains
+        // its immediate deadline, other scenarios compute their deadlines normally.
         if(scenario=="roundtrip")native.nextPresentationDeadline=[]{return std::optional<std::uint64_t>{0};};
         native.framePresented=[&](const auto &frame){handler.framePresented(frame);presented=frame;shown=true; m49_trace::frame(*world,*party,*position,*flow);};
         const auto drive=[&]()->std::optional<IndexedFrame>{
@@ -471,6 +472,7 @@ extern "C" int wrappedPlay(const Application *app,const XeenGameplayServices &or
             if(acted)return next;
             auto frame=idle();if(frame)shown=false;return frame;
         };
+        const sdl_test::ScriptedWait wait;
         const auto ok=original.show(first,native,escape,drive,status);
         check(ok && steps.empty(),"M43 witnessed actions did not complete");
         return ok;

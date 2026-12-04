@@ -266,6 +266,24 @@ int main() {
    require(rejected,"Prepared work published over a changed beacon");
    --*v;require(xeen_state::sameCharacter(before,c) && !guard.current(),"Beacon ABA revived stale prepared work");
   }
+  {
+   std::array<unsigned char,16> storage{};
+   XeenMutationWatch watch;
+   for(unsigned i=0;i<10;++i)watch.add(storage.data(),10);
+   watch.add(storage.data()+3,2);
+   XeenMutationWatch::write(storage.data()+10);
+   require(watch.current(),"half-open observer range or duplicate registration changed");
+   XeenMutationWatch::write(storage.data()+8);
+   require(!watch.current(),"nested range hid its enclosing observer range");
+   watch.renew();
+   watch.add(storage.data(),4);
+   XeenMutationWatch::write(storage.data()+6);
+   require(watch.current(),"write in an unobserved gap was reported");
+   watch.add(storage.data()+6,1);
+   std::thread writer([&]{XeenMutationWatch::write(storage.data()+6);});
+   writer.join();
+   require(!watch.current(),"new worker-visible range hidden by a previous miss");
+  }
   // Refreshing one owned publication boundary cannot revive a stale outer guard.
   XeenMutable<int> value=0;XeenMutationWatch outer;outer.add(&value,sizeof(value));
   XeenMutationWatch inner;inner.add(&value,sizeof(value));value=1;

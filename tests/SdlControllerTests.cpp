@@ -2,6 +2,7 @@
 // then the production SDL loop driven by pushed SDL_CONTROLLER* events whose
 // state comes entirely from the event payloads (no device is needed).
 #include "SdlMouseTestSupport.h"
+#include "SdlScriptedTestWait.h"
 #include "core/PresentationClock.h"
 #include "platform/sdl/SdlController.h"
 #include "platform/sdl/SdlWindow.h"
@@ -42,7 +43,7 @@ extern "C" SDL_Window *__real_SDL_GetMouseFocus();
 extern "C" SDL_Window *__wrap_SDL_GetMouseFocus() { return noMouseFocus ? nullptr : __real_SDL_GetMouseFocus(); }
 extern "C" int __real_SDL_WaitEventTimeout(SDL_Event *, int);
 extern "C" int __wrap_SDL_WaitEventTimeout(SDL_Event *event, int timeout) {
-    if (!recordWaits) return __real_SDL_WaitEventTimeout(event, timeout);
+    if (!recordWaits) return __real_SDL_WaitEventTimeout(event, sdl_test::scriptedWaitTimeout(timeout));
     waits.push_back(timeout);
     return __real_SDL_WaitEventTimeout(event, std::min(timeout, 2));
 }
@@ -381,6 +382,7 @@ struct Loop {
     bool contextPerAction = false; // As the title's name entry: a new context id at every key.
     bool newEntryOnEnter = false;  // Enter opens another entry of the same kind.
     bool cursor = false;           // Draw the original-style cursor (2x2).
+    bool realWait = false;         // The sender thread drives these scenarios.
     std::function<bool()> finished;
     std::function<void(const PlayerAction &)> observe;
     std::uint64_t context = 1, epoch = 1, presented = 0, clock = 0;
@@ -427,6 +429,7 @@ struct Loop {
             }
             ++epoch;return frame;
         };
+        const sdl_test::ScriptedWait wait(!realWait);
         const bool ok = SdlWindow().showInteractive(frame, name, handler, [] { return true; }, [&]() -> std::optional<IndexedFrame> {
             expect(stage < 80, "controller loop test timeout");
             if (inIdle) inIdle();
@@ -986,6 +989,7 @@ void pointerReleaseOnLoss(bool focus) {
     auto &pointer = SdlController::instance().pointer();
     pointer.stick = true;pointer.known = true; // RT clicks at the stick's pointer.
     Loop loop;
+    loop.realWait = true;
     std::atomic<bool> finished{false};
     std::vector<std::chrono::steady_clock::time_point> stages;
     std::thread helper;
@@ -1030,6 +1034,7 @@ void rtAcrossLoops() {
         });
     }
     Loop second;
+    second.realWait = true;
     std::atomic<bool> finished{false};
     std::thread helper;
     mouseEvents.clear();recordingMouse = true;SDL_AddEventWatch(&recordMouse, nullptr);

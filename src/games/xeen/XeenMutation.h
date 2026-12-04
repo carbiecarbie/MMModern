@@ -13,18 +13,31 @@
 #include <set>
 #include <stdexcept>
 #include <atomic>
+#include <limits>
 #include <thread>
 namespace mmodern {
 // Runtime observation of writes, independent of gameplay values. A restored
 // value cannot restore this history. Observers never own gameplay storage.
 class XeenMutationWatch {
 public:
- struct Range { std::uintptr_t first, last; };
- XeenMutationWatch():ranges(8) { RegistryLock lock;observers().push_back(this); }
- ~XeenMutationWatch() { RegistryLock lock;auto &v=observers();v.erase(std::find(v.begin(),v.end(),this)); }
+ XeenMutationWatch():ranges(8) {
+  RegistryLock lock;
+  auto &active=observers();
+  active.push_back(this);
+  if(active.size()==1)hasObservers.store(true,std::memory_order_release);
+ }
+ ~XeenMutationWatch() {
+  RegistryLock lock;
+  auto &active=observers();
+  active.erase(std::find(active.begin(),active.end(),this));
+  if(active.empty())hasObservers.store(false,std::memory_order_release);
+ }
  XeenMutationWatch(const XeenMutationWatch &)=delete;
  XeenMutationWatch(XeenMutationWatch &&other) {
-  RegistryLock lock;ranges=other.ranges;rangeCount=other.rangeCount;changed=other.changed;observers().push_back(this);
+  RegistryLock lock;
+  ranges=other.ranges;rangeCount=other.rangeCount;changed=other.changed;
+  rangesIndexed=other.rangesIndexed;unobserved=other.unobserved;
+  observers().push_back(this);
  }
  XeenMutationWatch &operator=(const XeenMutationWatch &)=delete;
  void add(const void *p,std::size_t n) noexcept {
@@ -34,9 +47,18 @@ public:
  bool current() const noexcept { RegistryLock lock;return !changed; }
  // Allocation is confined to preparation. Observing and publishing never allocate.
  void prepare(std::size_t capacity) { RegistryLock lock;if(capacity>ranges.size())ranges.resize(capacity); }
- void renew() noexcept { RegistryLock lock;changed=false;rangeCount=0; }
- void clearRanges() noexcept { RegistryLock lock;rangeCount=0; }
+ void renew() noexcept { RegistryLock lock;changed=false;resetRanges(); }
+ void clearRanges() noexcept { RegistryLock lock;resetRanges(); }
 private:
+ struct Range {
+  std::uintptr_t first, last, furthestEnd;
+ };
+ static bool less(const Range &a,const Range &b) noexcept {
+  return a.first<b.first || (a.first==b.first && a.last<b.last);
+ }
+ static bool same(const Range &a,const Range &b) noexcept {
+  return a.first==b.first && a.last==b.last;
+ }
  friend class XeenWorld;
  // Materializing an immutable cache is not a gameplay write. Extend every
  // observer of its owner before the new storage escapes, without renewing any
@@ -53,18 +75,62 @@ private:
  }
  static void addOwned(const void *owner,const void *p,std::size_t n) noexcept {
   RegistryLock lock;
-  for(auto *observer:observers()) if(observer->contains(owner))observer->addRange(p,n);
+  for(auto *observer:observers()) if(observer->containsOwner(owner))observer->addRange(p,n);
+ }
+ bool containsOwner(const void *owner) const noexcept {
+  if(rangesIndexed)return contains(owner);
+  // Each addition dirties the index. Look up the owner in the original ranges
+  // while appending a batch, then sort once for subsequent writes.
+  const auto address=reinterpret_cast<std::uintptr_t>(owner);
+  return std::any_of(ranges.begin(),ranges.begin()+rangeCount,
+   [address](const Range &range) noexcept { return address>=range.first && address<range.last; });
+ }
+ void resetRanges() noexcept {
+  rangeCount=0;
+  rangesIndexed=true;
+  unobserved={0,0};
+ }
+ void indexRanges() const noexcept {
+  if(rangesIndexed)return;
+  std::sort(ranges.begin(),ranges.begin()+rangeCount,less);
+  rangeCount=std::unique(ranges.begin(),ranges.begin()+rangeCount,same)-ranges.begin();
+  std::uintptr_t furthest=0;
+  for(std::size_t i=0;i<rangeCount;++i) {
+   furthest=std::max(furthest,ranges[i].last);
+   ranges[i].furthestEnd=furthest;
+  }
+  rangesIndexed=true;
+  unobserved={0,0};
  }
  bool contains(const void *p) const noexcept {
+  if(!rangeCount)return false;
+  indexRanges();
   const auto address=reinterpret_cast<std::uintptr_t>(p);
-  for(std::size_t i=0;i<rangeCount;++i)
-   if(address>=ranges[i].first && address<ranges[i].last)return true;
+  if(address>=unobserved[0] && address<unobserved[1])return false;
+  // An earlier range can enclose a later one. Keep the furthest end over
+  // that prefix while retaining the original ranges for cache retirement.
+  const auto begin=ranges.begin(),end=begin+rangeCount;
+  const auto next=std::upper_bound(begin,end,address,
+   [](std::uintptr_t value,const Range &range) noexcept { return value<range.first; });
+  const auto previousEnd=next==begin?0:(next-1)->furthestEnd;
+  if(address<previousEnd)return true;
+  // Copies of detached state often write several fields in the same gap.
+  unobserved={previousEnd,next==end?std::numeric_limits<std::uintptr_t>::max():next->first};
   return false;
  }
  void addRange(const void *p,std::size_t n) noexcept {
-  if(!n)return; const Range range{reinterpret_cast<std::uintptr_t>(p),reinterpret_cast<std::uintptr_t>(p)+n};
-  for(std::size_t i=0;i<rangeCount;++i)if(ranges[i].first==range.first && ranges[i].last==range.last)return;
-  if(rangeCount==ranges.size()){changed=true;return;} ranges[rangeCount++]=range;
+  if(!n)return;
+  const auto first=reinterpret_cast<std::uintptr_t>(p);
+  const Range range{first,first+n,0};
+  if(rangeCount==ranges.size()) {
+   indexRanges();
+   const auto end=ranges.begin()+rangeCount;
+   const auto found=std::lower_bound(ranges.begin(),end,range,less);
+   if(found!=end && same(*found,range))return;
+   if(rangeCount==ranges.size()){changed=true;return;}
+  }
+  ranges[rangeCount++]=range;
+  rangesIndexed=false;
  }
  // Cache eviction retires only addresses, never previously observed writes.
  static void retire(const void *p,std::size_t n) noexcept {
@@ -78,16 +144,19 @@ private:
     if(r.first>=first && r.last<=last)continue;
     observer->ranges[out++]=r;
    }
-   observer->rangeCount=out;
+   if(out!=observer->rangeCount) {
+    observer->rangeCount=out;
+    observer->rangesIndexed=false;
+   }
   }
  }
 public:
  static void write(const void *p) noexcept {
+  // A guard registers before entering a callback. The callback's handoff
+  // also orders any worker writes after registration.
+  if(!hasObservers.load(std::memory_order_acquire))return;
   RegistryLock lock;
-  const auto address=reinterpret_cast<std::uintptr_t>(p);
-  for(auto *observer:observers()) for(std::size_t i=0;i<observer->rangeCount;++i) { const auto &r=observer->ranges[i];
-   if(address>=r.first && address<r.last) { observer->changed=true;break; }
-  }
+  for(auto *observer:observers()) if(!observer->changed && observer->contains(p))observer->changed=true;
  }
 private:
  // Only observer metadata is synchronized. Gameplay remains under its existing
@@ -104,8 +173,11 @@ private:
   static std::atomic_flag &gate() noexcept { static std::atomic_flag value=ATOMIC_FLAG_INIT;return value; }
  };
  static std::vector<XeenMutationWatch *> &observers() { static std::vector<XeenMutationWatch *> v;return v; }
- std::vector<Range> ranges;
- std::size_t rangeCount=0;
+ inline static std::atomic<bool> hasObservers{false};
+ mutable std::vector<Range> ranges;
+ mutable std::size_t rangeCount=0;
+ mutable bool rangesIndexed=true;
+ mutable std::array<std::uintptr_t,2> unobserved{0,0};
  bool changed=false;
 };
 template<class T> class XeenMutable;

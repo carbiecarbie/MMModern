@@ -524,10 +524,11 @@ endif()
 	target_link_libraries(mmodern_native_responsiveness_tests PRIVATE mmodern_app mmodern_xeen mmodern_platform_sdl SDL2::SDL2)
 	target_link_options(mmodern_native_responsiveness_tests PRIVATE "LINKER:--wrap,SDL_GetTicks" "LINKER:--wrap,SDL_PumpEvents" "LINKER:--wrap,SDL_WaitEventTimeout")
 	mmodern_data_test(NAME xeen_native_responsiveness COMMAND mmodern_native_responsiveness_tests "${MMODERN_XEEN_DATA_DIR}")
-	add_executable(mmodern_input_scheduling_tests tests/XeenInputSchedulingTests.cpp)
+	add_executable(mmodern_input_scheduling_tests tests/XeenInputSchedulingTests.cpp tests/SdlScriptedTestWait.cpp)
 	target_link_libraries(mmodern_input_scheduling_tests PRIVATE mmodern_app mmodern_xeen mmodern_platform_sdl SDL2::SDL2)
-	target_link_options(mmodern_input_scheduling_tests PRIVATE "LINKER:--wrap,SDL_UpdateTexture" "LINKER:--wrap,SDL_RenderCopy")
-	mmodern_data_test(NAME xeen_input_scheduling COMMAND mmodern_input_scheduling_tests "${MMODERN_XEEN_DATA_DIR}")
+	target_link_options(mmodern_input_scheduling_tests PRIVATE "LINKER:--wrap,SDL_UpdateTexture" "LINKER:--wrap,SDL_RenderCopy" "LINKER:--wrap,SDL_WaitEventTimeout")
+	mmodern_data_test(NAME xeen_input_scheduling COMMAND mmodern_input_scheduling_tests "${MMODERN_XEEN_DATA_DIR}" --real-clock)
+	mmodern_data_test(NAME xeen_input_scheduling_scripted COMMAND mmodern_input_scheduling_tests "${MMODERN_XEEN_DATA_DIR}" --scripted)
 	mmodern_data_test(NAME xeen_main_screen COMMAND mmodern_input_scheduling_tests "${MMODERN_XEEN_DATA_DIR}" mouse)
 	target_link_libraries(mmodern_training_input_tests PRIVATE mmodern_app mmodern_xeen mmodern_platform_sdl SDL2::SDL2)
 	target_link_options(mmodern_training_input_tests PRIVATE "LINKER:--wrap,SDL_GetTicks")
@@ -766,10 +767,10 @@ endif()
     mmodern_data_test(NAME xeen_combat_player_ready_input COMMAND mmodern_combat_casting_control_tests $<TARGET_FILE:mmodern_m39_cli_witness> "${MMODERN_XEEN_DATA_DIR}")
     mmodern_test_properties(xeen_combat_player_ready_input PROPERTIES ENVIRONMENT "MMODERN_M39_ONLY_INPUT=1")
 
-	add_executable(mmodern_m38_cli_witness src/main.cpp tests/XeenM38CliWitness.cpp tests/XeenRestoreReplayProbe.cpp)
+	add_executable(mmodern_m38_cli_witness src/main.cpp tests/XeenM38CliWitness.cpp tests/XeenRestoreReplayProbe.cpp tests/SdlScriptedTestWait.cpp)
 	target_link_libraries(mmodern_m38_cli_witness PRIVATE mmodern_app mmodern_xeen mmodern_platform_sdl SDL2::SDL2 mmodern_platform_libs)
 	target_link_options(mmodern_m38_cli_witness PRIVATE "-Wl,--wrap=${XEEN_WRAP_PLAY_GAMEPLAY}")
-	target_link_options(mmodern_m38_cli_witness PRIVATE "-Wl,--wrap=SDL_UpdateTexture" "-Wl,--wrap=SDL_RenderCopy")
+	target_link_options(mmodern_m38_cli_witness PRIVATE "-Wl,--wrap=SDL_UpdateTexture" "-Wl,--wrap=SDL_RenderCopy" "-Wl,--wrap=SDL_WaitEventTimeout")
 	xeen_restore_replay(mmodern_m38_cli_witness)
 
 	add_executable(mmodern_smith_process_tests tests/XeenSmithProcessTests.cpp)
@@ -888,6 +889,7 @@ endif()
         # Runs four cutscenes in two languages at two devices (about two minutes).
         mmodern_data_test(NAME xeen_russian_rules_original COMMAND mmodern_russian_rules_tests
             "${MMODERN_XEEN_DATA_DIR}" "${MMODERN_RU_DATA_DIR}")
+        mmodern_test_properties(xeen_russian_rules_original PROPERTIES COST 130)
     endif()
     add_executable(mmodern_inn_tests tests/XeenInnTests.cpp)
     target_link_libraries(mmodern_inn_tests PRIVATE mmodern_app mmodern_xeen)
@@ -1310,7 +1312,7 @@ endif()
 	target_link_libraries(mmodern_navigation_flow_tests PRIVATE
 		mmodern_xeen mmodern_scummvm_xeen)
 	mmodern_part_a_test(NAME xeen_navigation_flow COMMAND mmodern_navigation_flow_tests)
-	add_executable(mmodern_sdl_input_tests tests/SdlInputTests.cpp)
+	add_executable(mmodern_sdl_input_tests tests/SdlInputTests.cpp tests/SdlScriptedTestWait.cpp)
  add_executable(mmodern_setup_screen_tests tests/XeenSetupScreenTests.cpp)
  target_link_libraries(mmodern_setup_screen_tests PRIVATE mmodern_app mmodern_xeen mmodern_scummvm_xeen mmodern_platform_sdl SDL2::SDL2)
  mmodern_part_a_test(NAME xeen_setup_screen COMMAND mmodern_setup_screen_tests)
@@ -1430,7 +1432,7 @@ endif()
 	target_link_libraries(mmodern_sdl_input_tests PRIVATE
 		mmodern_platform_sdl mmodern_xeen SDL2::SDL2)
 	target_link_options(mmodern_sdl_input_tests PRIVATE "-Wl,--wrap=SDL_GetTicks"
-		"-Wl,--wrap=SDL_Delay" "-Wl,--wrap=SDL_UpdateTexture" "-Wl,--wrap=SDL_RenderPresent")
+		"-Wl,--wrap=SDL_Delay" "-Wl,--wrap=SDL_UpdateTexture" "-Wl,--wrap=SDL_RenderPresent" "-Wl,--wrap=SDL_WaitEventTimeout")
 	mmodern_part_a_test(NAME sdl_input COMMAND mmodern_sdl_input_tests)
 	mmodern_part_a_test(NAME sdl_main_screen COMMAND mmodern_sdl_input_tests mouse)
 	add_executable(mmodern_sdl_motion_tests tests/SdlMotionTests.cpp)
@@ -1655,9 +1657,9 @@ endif()
 	# M44 original-data scenarios; digests and regeneration are in tests/XeenM44BaselineDigests.h.
 	# EXCLUDE_FROM_ALL: .github/workflows/ci.yml builds it by name; keep that list in step.
 
-	add_executable(mmodern_m44_baseline_witness EXCLUDE_FROM_ALL src/main.cpp tests/XeenM44BaselineWitness.cpp)
+	add_executable(mmodern_m44_baseline_witness EXCLUDE_FROM_ALL src/main.cpp tests/XeenM44BaselineWitness.cpp tests/SdlScriptedTestWait.cpp)
 	target_link_libraries(mmodern_m44_baseline_witness PRIVATE mmodern_app mmodern_xeen mmodern_platform_sdl SDL2::SDL2 mmodern_platform_libs)
-	target_link_options(mmodern_m44_baseline_witness PRIVATE "LINKER:--wrap,${XEEN_WRAP_PLAY_GAMEPLAY}" "LINKER:--wrap,${XEEN_WRAP_RANDOM_DRAW}")
+	target_link_options(mmodern_m44_baseline_witness PRIVATE "LINKER:--wrap,${XEEN_WRAP_PLAY_GAMEPLAY}" "LINKER:--wrap,${XEEN_WRAP_RANDOM_DRAW}" "LINKER:--wrap,SDL_WaitEventTimeout")
 	# EXCLUDE_FROM_ALL: .github/workflows/ci.yml builds it by name; keep that list in step.
 
 	add_executable(mmodern_m44_baseline_restart EXCLUDE_FROM_ALL tests/XeenM44BaselineRestart.cpp)
@@ -1698,7 +1700,7 @@ endif()
 		xeen_purchase_flow xeen_purchase_allocation xeen_purchase_process
 		xeen_temple_flow xeen_temple_process xeen_temple_depleted_process
 		xeen_training_flow xeen_training_allocation xeen_training_original xeen_training_process
-		xeen_input_scheduling xeen_service_day_process xeen_combat_clock_process
+		xeen_input_scheduling xeen_input_scheduling_scripted xeen_service_day_process xeen_combat_clock_process
 		xeen_main_screen
 		xeen_journey_resources xeen_journey_persistence xeen_regional_persistence
 		xeen_combat_casting_process xeen_combat_casting_faults xeen_combat_casting_effects xeen_combat_casting_native
@@ -1742,6 +1744,7 @@ endif()
 	# are rough build-rel seconds with 8 jobs; only their order matters.
 	foreach(xeen_cost IN ITEMS
 			xeen_service_day_process=134 xeen_m44_scenario_services=107 xeen_smith_process=104
+			xeen_mixed_travel_original=96
 			xeen_title_flow_endings=108 xeen_ending_presentation=80 xeen_training_process=73
 			xeen_coverage_original_guard=69 xeen_combat_clock_process=65 xeen_world_event=53
 			xeen_training_original=47 xeen_combat_casting_faults=42 xeen_cutscene=41
@@ -1753,6 +1756,7 @@ endif()
 			xeen_cd_audio=17 xeen_combat_casting_process=17 xeen_item_catalog_generation=16
 			xeen_temple_depleted_process=16 xeen_temple_process=13 xeen_m44_scenario_roundtrip=12
 			xeen_m44_scenario_temple=12 xeen_m60_exploration_original=10 xeen_title_flow_intros=10
+			xeen_darkside_original=33 xeen_input_scheduling_scripted=20
 			xeen_dial_original=17 xeen_darkside_repeats_original=11)
 		string(REPLACE "=" ";" xeen_cost "${xeen_cost}")
 		list(GET xeen_cost 0 xeen_test)
