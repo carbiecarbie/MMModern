@@ -58,9 +58,9 @@ int main(int argc, char **argv) {
             f << game.u8string() << '\n';
             require(bool(f), "remembered folder");
         }
-        // An unavailable EXE digital driver skips the startup intro, leaving the
-        // DAT title as the first game window. This also identifies the chosen CFG.
-        std::array<char, 29> cfg{};
+        // This synthetic 28-byte profile selects an unavailable EXE digital
+        // driver, leaving the DAT title as the first game window.
+        std::array<char, 28> cfg{};
         cfg[0] = 9;
         cfg[2] = 0x20;
         cfg[3] = 2;
@@ -116,6 +116,8 @@ int main(int argc, char **argv) {
             const auto report = mmodern::xeenDiagnostics(game);
             require(report.find("sound.speech: Sound Blaster 16") != std::string::npos,
                     "sound setup did not write chosen device");
+            require(fs::file_size(scratch / "XEEN.CFG") == cfg.size(),
+                    "sound setup changed the 28-byte profile CFG size");
             choose(screen, "sound");
             choose(screen, "reset");
             require(!fs::exists(scratch / "XEEN.CFG"), "reset did not restore installed CFG");
@@ -186,6 +188,8 @@ int main(int argc, char **argv) {
         require(log.find("cfg.source: owned") != std::string::npos, "owned CFG not selected");
         require(log.find("sound.speech: Covox Sound Master 2") != std::string::npos,
                 "chosen digital device not selected");
+        require(log.find("Darkside intro unavailable") == std::string::npos,
+                "startup did not accept the 28-byte profile CFG for the intro");
         require(log.find(russian ? "language: Russian" : "language: English") != std::string::npos,
                 "chosen language not selected");
         std::cout << "Remembered folder reached original title with owned CFG and language\n";
