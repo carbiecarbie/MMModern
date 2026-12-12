@@ -1,10 +1,10 @@
 # MMModern - Project Status
 
-The latest completed milestone is [M119](milestone-119-plan.md), accepted
-on 2026-12-12. Tests with prepared parties confirm that earlier wins and
-rewards survive a later ending, its automatic save and the first step
-after Load. The [campaign pilot](milestone-118-plan.md) follows a new
-party to Castleview and back with Jethro's quest still in the journal.
+The latest completed milestone is [M120 — Save compatibility](milestone-120-plan.md),
+accepted on 2026-12-12. Windows and Fedora both resumed one named v26
+save from each of the six Windows releases from 0.16.0 through 0.20.1.
+Current saves also worked in both directions after a quest payment, a
+keyed entrance, an Inn roster change and [all three wins](milestone-119-plan.md).
 
 See [project history](project-history.md) for earlier milestones, the
 [roadmap](roadmap.md) for next steps and [dependencies](dependencies.md)
@@ -42,8 +42,8 @@ gold, 10 gems, 90 food and an empty bank. Load continues a saved game.
   3 and 6 need Pathfinder, each from two members. Dark maps stay black until
   Light.
 - Monsters wake, approach and attack on the original rules, with every
-  attack, secondary effect and movement kind in the original data. Every map
-  load rebuilds them at full HP and asleep.
+  attack, secondary effect and movement kind in the original data. On map
+  load, monsters regain full HP and wake if the arrival view activates them.
 - Every Event operation the scripts of both sides use runs as in the
   original. As in DOS, a cell's Events run again after every key or click
   while the party stands on it, Space interacts and then waits, and an Event
@@ -262,10 +262,10 @@ every option. All modes need a World of Xeen CD installation
 
 ## Save format
 
-There is one current save format, v26 (saves from older builds are
-refused). A save holds the party with every roster record in full, both
-sides' flags, its sound options, play time, all three wins, the
-selected Darkside song
+The current format is v26, with Journey schema 9 and content 14. Earlier
+releases using this format can produce compatible saves. A save holds
+the full roster, the active party in order, both sides' flags, sound
+options, play time, all three wins, the selected Darkside song
 ([approved deviation](original-quirks.md#dev-darkside-load-music)), whether
 the party is inside the Inn, the world, and one state per visited map:
 monster positions and lifecycle, moved and opened objects, changed cells,
@@ -273,12 +273,17 @@ disabled Events, explored cells and the Tavern tip index. Monster HP and
 wake state are not saved, and neither is pending treasure, as in the
 original. Russian and English games share the save folder.
 
-During 0.x, older formats are rejected before anything is restored, and a
-newer, damaged or foreign slot is never overwritten. Saves are tied to the
-original archives by fingerprint, written atomically, refused on Linux
-network file systems, and not compatible with the original games or ScummVM.
-The game does not read DOS saves; the developer tool `mmodern_dos_export`
-writes one for evidence ([DOS saves](rules/dos-saves.md)).
+Saves require matching archive fingerprints. MMModern refuses older
+formats on Load. New and Save As can replace a recognized older format
+after confirmation. Newer, damaged, unrecognized, unnamed and foreign
+slot files are protected. If a panel Load fails, the previous party stays
+playable. If the save folder becomes inaccessible, the player can retry
+once access returns.
+
+Writes use atomic replacement and require a local filesystem on Linux.
+MMModern cannot load DOS or ScummVM saves. The developer tool
+`mmodern_dos_export` writes a DOS save for evidence
+([DOS saves](rules/dos-saves.md)).
 
 ## Architecture overview
 
@@ -323,8 +328,10 @@ before the input loop sees them.
 CTest covers rules and synthetic fixtures, and original-data integration and
 process tests that need a legally obtained installation. Tests are labelled
 `fast` or `process`: use `ctest -L fast` while iterating and the complete
-suite before closing a milestone. Complete local validation requires Windows and native Linux. M113 verified
-the approved digests and save bytes on Windows and Ubuntu under WSL. The
+suite before closing a milestone. Complete local validation requires
+Windows and native Linux. The [offline save audit](../tools/save_compatibility.py)
+compares historical loads and current saves separately from the
+[M113 check](dependencies.md#offline-m113-save-audit). The
 generated [coverage report](coverage.md) counts every mechanic the original
 data uses. Every push also builds on GitHub Actions and runs the tests that
 need no original data

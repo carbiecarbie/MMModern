@@ -1127,14 +1127,22 @@ endif()
 	mmodern_part_a_test(NAME xeen_save_format COMMAND mmodern_save_format_tests)
 
 	add_executable(mmodern_campaign_pilot tests/XeenCampaignPilot.cpp)
-	target_link_libraries(mmodern_campaign_pilot PRIVATE mmodern_app mmodern_xeen mmodern_platform_sdl SDL2::SDL2 mmodern_platform_libs)
-	target_link_options(mmodern_campaign_pilot PRIVATE
-		"LINKER:--wrap,${XEEN_WRAP_WINDOW_PLACEMENT}"
-		"LINKER:--wrap,${XEEN_WRAP_PRESENTATION_CLOCK}"
-		"LINKER:--wrap,${XEEN_WRAP_PLAY_GAMEPLAY}"
-		"LINKER:--wrap,${XEEN_WRAP_SHOW_INTERACTIVE}"
-		"LINKER:--wrap,${XEEN_WRAP_SLOT_DIRECTORY}")
-	add_dependencies(mmodern_campaign_pilot mmodern_save_dump)
+	add_executable(mmodern_save_compatibility tests/XeenSaveCompatibility.cpp)
+	foreach(driver IN ITEMS mmodern_campaign_pilot mmodern_save_compatibility)
+		target_link_libraries(${driver} PRIVATE mmodern_app mmodern_xeen mmodern_platform_sdl SDL2::SDL2 mmodern_platform_libs)
+		target_link_options(${driver} PRIVATE
+			"LINKER:--wrap,${XEEN_WRAP_WINDOW_PLACEMENT}"
+			"LINKER:--wrap,${XEEN_WRAP_PRESENTATION_CLOCK}"
+			"LINKER:--wrap,${XEEN_WRAP_PLAY_GAMEPLAY}"
+			"LINKER:--wrap,${XEEN_WRAP_SHOW_INTERACTIVE}"
+			"LINKER:--wrap,${XEEN_WRAP_SLOT_DIRECTORY}")
+		add_dependencies(${driver} mmodern_save_dump)
+	endforeach()
+	target_link_libraries(mmodern_save_compatibility PRIVATE mmodern_test_save_support)
+	mmodern_data_test(NAME xeen_save_compatibility COMMAND mmodern_save_compatibility --self-test
+		"${MMODERN_XEEN_DATA_DIR}" "$<TARGET_FILE:mmodern_save_dump>")
+	mmodern_test_properties(xeen_save_compatibility PROPERTIES
+		ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIODRIVER=dummy")
 	mmodern_data_test(NAME xeen_campaign_pilot COMMAND mmodern_campaign_pilot
 		"${MMODERN_XEEN_DATA_DIR}" "$<TARGET_FILE:mmodern_save_dump>")
 	mmodern_data_test(NAME xeen_setup_to_game COMMAND mmodern_campaign_pilot --setup "${MMODERN_XEEN_DATA_DIR}")
@@ -1711,7 +1719,7 @@ endif()
 	# processes / drives a CLI witness executable.
 	set(xeen_process_tests
 		xeen_clouds_invariant_b1b2
-		xeen_new_game_process xeen_campaign_pilot
+		xeen_new_game_process xeen_campaign_pilot xeen_save_compatibility
 		xeen_rest_original xeen_equipment_original
 		xeen_scene_inventory_original
 		xeen_resource_cold_original

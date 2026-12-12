@@ -410,7 +410,10 @@ void retainedMapSongs() {
    destination.restore(XeenSaveFormat::decode(wire));destination.bind();
    check(destination.world.sessionState().darksideSong()==saved.darksideSong && XeenSaveFormat::encode(destination.capture())==wire,"A matching non-camera Darkside monster table admits the saved song without changing bytes");
   }else {
+   const auto previous=destination.camera;
    rejects([&]{destination.restore(XeenSaveFormat::decode(wire));},"retained map table");
+   check(save_test::sameCamera(destination.camera,previous) && !destination.world.cachedMapCount() &&
+    !destination.world.cachedObjectFileCount(),"Rejected song published camera or map data");
    check(!destination.world.hasEncounterState() && !destination.preflights,"An explored-only or absent matching map cannot authorize a song or publish restore");
   }
  }

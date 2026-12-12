@@ -4,6 +4,7 @@
 #include "games/xeen/XeenWallClock.h"
 #include <algorithm>
 #include <stdexcept>
+#include <iostream>
 namespace mmodern {
 namespace {
 std::string str(std::string_view value){return std::string(value);}
@@ -98,6 +99,19 @@ void XeenTitleFlow::setScreen(Screen screen) {
  if(screen==Screen::Name)_name.begin();
  _screen=screen;render();
 }
+// Only variable-length save diagnostics can fall back. Test with the actual
+// font and scroll. Do not truncate file paths, parse them as control codes
+// or relax the layout checks on original screens and successful saves.
+std::string XeenTitleFlow::saveDiagnostic(std::string message,const char *fallback) const {
+ if(!message.empty() && std::all_of(message.begin(),message.end(),[](unsigned char c){return c>=32 && c<=126;})) {
+  try {
+   drawXeenErrorScroll(_services.background,_services.font,message,!_services.panel);
+   return message;
+  } catch(const std::runtime_error &) {}
+ }
+ std::cerr<<fallback<<" "<<message<<'\n';
+ return fallback;
+}
 void XeenTitleFlow::notice(std::string message,Screen back) {
  _notice=std::move(message);_noticeReturn=back;setScreen(Screen::Notice);
 }
@@ -110,6 +124,7 @@ void XeenTitleFlow::returnToTitle() {
  _closed=false;_entry.reset();_selected.reset();_name.clear();_slots=_services.slots();setScreen(Screen::NewSlots);
 }
 void XeenTitleFlow::publicationFailure(std::string message) {
+ if(message!=_services.text.scalar("NEW_SPACE"))message=saveDiagnostic(std::move(message),"Save failed. See the log.");
  _closed=false;_entry.reset();_notice=std::move(message);setScreen(Screen::PublicationFailure);
 }
 void XeenTitleFlow::cancelPublication() {
@@ -119,7 +134,7 @@ void XeenTitleFlow::startupFailure(std::string message) {
  _closed=false;_entry.reset();notice(std::move(message),Screen::LoadSlots);
 }
 void XeenTitleFlow::loadFailure(std::string message) {
- _entry.reset();notice(std::move(message),Screen::LoadSlots);
+ _entry.reset();notice(saveDiagnostic(std::move(message),"Cannot load save. See the log."),Screen::LoadSlots);
 }
 void XeenTitleFlow::panelCurrent(unsigned slot,std::string name) {
  _services.currentSlot=slot;_services.currentName=std::move(name);
@@ -127,6 +142,8 @@ void XeenTitleFlow::panelCurrent(unsigned slot,std::string name) {
 void XeenTitleFlow::panelResult(std::string message,bool success) {
  _entry.reset();
  if(_saveAs)_slots=_services.slots();
+ if(!success && message!=_services.text.scalar("SAVE_AS_SPACE"))
+  message=saveDiagnostic(std::move(message),"Save failed. See the log.");
  _notice=std::move(message);_noticeReturn=_saveAs?Screen::SaveSlots:Screen::Panel;
  setScreen(success?Screen::SavedNotice:Screen::Notice);
 }
@@ -281,10 +298,11 @@ void XeenTitleFlow::completeInput(const IndexedFrame::Presentation &p) {
 void XeenTitleFlow::choose() {
  if(!_selected)return;
  const auto &slot=_slots[*_selected];
- if(slot.state==XeenSaveFile::Slot::State::Protected) {notice(slot.reason,_screen);return;}
+ if(slot.state==XeenSaveFile::Slot::State::Protected) {notice(saveDiagnostic(slot.reason,"Protected save. See the log."),_screen);return;}
  if(_screen==Screen::LoadSlots) {
   if(slot.state!=XeenSaveFile::Slot::State::Available || !slot.snapshot) {
-   if(slot.state==XeenSaveFile::Slot::State::Older)notice(slot.reason,Screen::LoadSlots);return;
+   if(slot.state==XeenSaveFile::Slot::State::Older)notice("Unsupported older save format.",Screen::LoadSlots);
+   return;
   }
   XeenSessionEntry entry;entry.kind=XeenSessionEntry::Kind::Load;entry.slot=*_selected;
   entry.path=_services.path(*_selected);entry.snapshot=std::make_shared<const XeenSaveSnapshot>(*slot.snapshot);entry.name=*slot.snapshot->name;
@@ -388,7 +406,7 @@ std::optional<IndexedFrame> XeenTitleFlow::handle(const PlayerAction &action,con
   if(escape || button==12)setScreen(_services.panel?Screen::Panel:Screen::Menu);
   else if(button && *button>=2 && *button<=11) {
    _selected=*button-2;
-   if(_slots[*_selected].state==XeenSaveFile::Slot::State::Protected)notice(_slots[*_selected].reason,_screen);else render();
+   if(_slots[*_selected].state==XeenSaveFile::Slot::State::Protected)notice(saveDiagnostic(_slots[*_selected].reason,"Protected save. See the log."),_screen);else render();
   }
   else if(key==InputKey::Enter || button==15)choose();else return {};
   break;

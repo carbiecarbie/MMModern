@@ -139,9 +139,11 @@ The [player guide][guide] covers what this page leaves out:
 - [Sound][guide-sound]: choosing the original sound devices, and MT-32 ROMs.
 - [Saves][guide-saves] and [where MMModern keeps its files][guide-files].
 
-Releases 0.16.0 through 0.20.1 use save format v26. During 0.x, a new
-release may still change the format and stop loading older saves. Back up
-your [saves][guide-saves] before updating.
+We tested one v26 save from each Windows release from 0.16.0 through
+0.20.1. All six loaded, saved again and resumed on Windows and Fedora
+with matching World of Xeen CD data. Older save formats are unsupported.
+The format can still change during 0.x. [Back up your saves][guide-saves]
+before updating.
 
 ## Reporting a problem
 

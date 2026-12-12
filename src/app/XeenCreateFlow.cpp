@@ -1,4 +1,3 @@
-#include "platform/XeenFileOperations.h"
 #include "app/XeenEventFlow.h"
 #include "games/xeen/XeenJourneyRules.h"
 #include "games/xeen/XeenJourneyCapture.h"
@@ -144,9 +143,7 @@ void XeenEventFlow::saveCreateReturn() {
     try {forcedInnSave();}
     catch(const std::exception &e) {
         _encounter->journeySavePreimage().check();
-        const std::string error=e.what();
-        ui.feedback=xeenIsOutOfSpace(e)?
-            std::string(dosText().scalar("SAVE_AS_SPACE")):error;return;
+        ui.feedback=innSaveError(e);return;
     }
     ui.top=0;ui.townOnly=false;ui.phase=InnUi::Phase::FadeFromCreate;
     ui.fade=128;

@@ -336,16 +336,24 @@ void managedStorage(const fs::path &directory) {
  rejects([&]{XeenSaveFile::slotPath(slots,10);});
  const auto target=XeenSaveFile::slotPath(slots,0);const auto wire=XeenSaveFormat::encode(named);
  auto foreign=named;foreign.resources.clouds.crc32^=1;
- for(unsigned fault=0;fault<4;++fault) {
+ for(unsigned fault=0;fault<10;++fault) {
   auto swapped=wire;
   if(fault==0)swapped=XeenSaveFormat::encode(foreign);
   if(fault==1)swapped[8]=27; // A newer envelope.
   if(fault==2)swapped.back()^=1;
   if(fault==3) {auto absent=named;absent.name.reset();swapped=XeenSaveFormat::encode(absent);}
+  if(fault==4)swapped.pop_back();
+  if(fault==5)swapped[12]^=1;
+  if(fault==6)swapped[0]^=1;
+  if(fault>=7) {
+   // Invalid insideInn boolean, unknown schema, unknown content with a valid CRC.
+   const auto offset=fault==7?45:journeyOffset(named)+(fault==8?1:3);
+   swapped.at(offset)=255;fixIndependentEnvelope(swapped);
+  }
   put(target,wire);
-  rejects([&]{XeenSaveFile::write(target,named,[&](auto op) {
+  rejects([&]{XeenSaveFile::writeSlot(slots,0,named,install,repository,[&](auto op) {
    if(op==XeenSaveFile::Operation::Revalidate)put(target,swapped);return false;
-  },true);});
+  });});
   check(raw(target)==swapped,"final re-validation overwrote protected replacement");
   auto row=XeenSaveFile::inspectSlot(target,signature);
   check(row.state==XeenSaveFile::Slot::State::Protected && !row.snapshot,"protected row exposed metadata");
@@ -356,6 +364,35 @@ void managedStorage(const fs::path &directory) {
  check(XeenSaveFile::inspectSlot(target,signature).state==XeenSaveFile::Slot::State::Older,"older replacement policy");
  XeenSaveFile::write(target,named,{},true);check(raw(target)==wire,"explicit older replacement");
  for(const auto &entry:fs::directory_iterator(slots))check(entry.path().extension()==".mmsave","managed temporary leaked");
+ // Inject failures in the actual managed path, both on creation and on
+ // replacement. Publish reports a failure *after* the atomic rename.
+ using Op=XeenSaveFile::Operation;
+ auto next=named;next.name="Replacement";
+ const auto replacement=XeenSaveFormat::encode(next);
+ for(bool occupied:{false,true})for(auto fault:{Op::Open,Op::Write,Op::ShortWrite,Op::Flush,Op::Close,
+   Op::Replace,Op::Revalidate,Op::Cleanup,Op::Publish}) {
+  if(occupied)put(target,wire);else fs::remove(target);
+  bool hit=false;
+  rejects([&]{XeenSaveFile::writeSlot(slots,0,next,install,repository,[&](Op op) {
+   if(op==fault){hit=true;return true;}
+   return fault==Op::Cleanup && op==Op::ShortWrite;
+  });},fault==Op::Cleanup?"cleanup failed":fault==Op::Publish?"Publish save file":"");
+  check(hit,"requested file fault was not exercised");
+  const auto published=fault==Op::Publish;
+  const auto row=XeenSaveFile::inspectSlot(target,signature);
+  if(occupied || published) {
+   check(row.state==XeenSaveFile::Slot::State::Available && row.snapshot &&
+    raw(target)==(published?replacement:wire),"partial or unexpected managed file");
+  } else check(row.state==XeenSaveFile::Slot::State::Empty && !fs::exists(target),"failed creation left a slot");
+  unsigned temps=0;
+  for(const auto &entry:fs::directory_iterator(slots))if(entry.path().extension()!=".mmsave") {
+   check(entry.path().filename().u8string().find("slot-0.mmsave.tmp-")==0,"unexpected temporary");
+   ++temps;fs::remove(entry.path());
+  }
+  check(temps==unsigned(fault==Op::Cleanup),"temporary file cleanup");
+  XeenSaveFile::writeSlot(slots,0,next,install,repository);
+  check(raw(target)==replacement && raw(XeenSaveFile::slotPath(slots,1))==wire,"managed retry or adjacent slot");
+ }
  alias.remove();
  repositoryAlias.remove();
  check(removeTestTree(fixture),"managed fixture cleanup");

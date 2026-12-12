@@ -205,6 +205,7 @@ private:
     std::optional<InnUi> _innUi;
     bool _forcedSave=false,_signInSaveDone=false,_innReturnPassPending=false;
     void forcedInnSave();
+    std::string innSaveError(const std::exception &) const;
     void forcedJourneySave(bool ending);
     void startEnding(XeenEndingRequest);
     IndexedFrame finishEnding();

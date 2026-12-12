@@ -1,6 +1,6 @@
 # MMModern - Roadmap
 
-**[M119 — Review by player impact](milestone-119-plan.md) is the latest
+**[M120 — Save compatibility](milestone-120-plan.md) is the latest
 completed and accepted milestone.**
 [Project status](project-status.md) describes what is playable now;
 [project history](project-history.md) records each completed milestone.
@@ -32,17 +32,16 @@ Before extending campaign coverage, decide with the maintainer whether to
 take one party through all three endings or focus on the remaining high-risk
 quest transitions.
 
-1. **M120 — Save compatibility (Tier A).** Validate real v26 saves from
-   all six releases from 0.16.0 through 0.20.1. Keep schema 9 and content 14.
-   Check cross-platform restarts in Darkside, mixed maps and completed
-   games. Test failed writes, damaged files and protected slots.
-   The goal for 1.x is to keep reading these saves and those from earlier
-   1.x releases with matching game data. The 0.x policy still applies.
-2. **M121 — Release validation.** Test the Windows zip and Linux AppImage
-   on clean installations and upgrades, including Steam Deck. Check controls,
-   audio, filters, Russian text, diagnostics and player instructions. Offer
-   0.21.0 as a public preview for 14 days. Check reports and retest fixes.
-   A lack of reports does not replace our checks or delay release by itself.
+Windows and Fedora both resumed v26 saves from all six Windows releases
+from 0.16.0 through 0.20.1 with matching CD archives. The 0.x policy still
+applies. The goal for 1.x is to keep reading these saves and those from
+earlier 1.x releases with matching game data.
+
+**M121 — Release validation.** Test the Windows zip and Linux AppImage
+on clean installations and upgrades, including Steam Deck. Check controls,
+audio, filters, Russian text, diagnostics and player instructions. Offer
+0.21.0 as a public preview for 14 days. Check reports and retest fixes.
+A lack of reports does not replace our checks or delay release by itself.
 
 Release 1.0.0 after the maintainer accepts the campaign evidence and save
 compatibility, both native suites and CI pass, the distributed packages

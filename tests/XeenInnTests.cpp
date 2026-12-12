@@ -1,3 +1,4 @@
+#include "XeenCheckpointSupport.h"
 #include "games/xeen/CloudsMapComposer.h"
 #include "games/xeen/XeenMapView.h"
 #include <cstdlib>
@@ -301,13 +302,7 @@ struct Visit:Fixture {
     void wait(const std::function<bool()> &done,const char *message){for(unsigned n=0;n<1500 && !done();++n)pulse();if(!done())throw std::runtime_error(std::string(message)+" inn="+std::to_string(bool(p.insideInn))+" saves="+std::to_string(saves.size())+" camera="+std::to_string(c.mapId.number)+":"+std::to_string(c.x)+","+std::to_string(c.y)+" activity="+std::to_string(unsigned(w.sessionState().journeyActivity()))+XeenInnTestAccess::debug(*flow));}
     void sign(bool door=false){if(door) {act(NavigationAction::MoveForward);wait([&]{return flow->canSave() || (dialog() && bool(dialog()->key('s')));},"arrival before Tavern interaction");if(!dialog() || !dialog()->key('s'))act(InteractionAction{});}else act(InteractionAction{});wait([&]{return dialog() && bool(dialog()->key('s'));},"Tavern lobby");beforeSignIn=*p.encounterContext;key('s');wait([&]{return XeenInnTestAccess::menu(*flow);},"Sign In reaches Inn");}
 };
-XeenSaveSnapshot source(Inputs &in,unsigned town,unsigned day=8,unsigned minutes=600) {
-    auto s=in.service(day);s.camera={town,town==49?14:24,town==28?5:town==30?16:13,XeenDirection::North};
-    const auto actors=XeenActorApproach::actorsFromResources(in.maps.loadObjects(in.assets,town),in.statistics);
-    auto &table=s.map(town).monsters;table.emplace(XeenSaveMonsterTable{std::uint16_t(actors.size()),{}});
-    for(const auto &a:actors)table->slots.push_back({a.x,a.y,a.lifecycle,a.status,false,-1});
-    s.journey->context->minutes=minutes;return s;
-}
+using checkpoint::source;
 bool sameDice(const XeenCreateDice &a,const XeenCreateDice &b) {
     for(unsigned i=0;i<3;++i)if(a[i].frame!=b[i].frame || a[i].x!=b[i].x || a[i].y!=b[i].y || a[i].dx!=b[i].dx || a[i].dy!=b[i].dy)return false;
     return true;
@@ -472,7 +467,7 @@ void createReturnRecovery(Inputs &in) {
     noSlots.flow->loadCreateScreen=[&]{++createScreens;return frame();};
     check(xeenInnList(noSlots.p,28).size()==6,"global-full fixture still admits local Create");
     unsigned noSlotAttempts=0;const auto noSlotSave=noSlots.flow->saveInn;
-    noSlots.flow->saveInn=[&]{++noSlotAttempts;if(noSlotAttempts==1)throw std::runtime_error(diskFullError());noSlotSave();};
+    noSlots.flow->saveInn=[&]{++noSlotAttempts;if(noSlotAttempts==1)throw std::runtime_error("Cleanup failed: "+std::string(300,'X'));noSlotSave();};
     noSlots.key('c');noSlots.wait([&]{return noSlots.dialog()->anyKey;},"no-free-slot write failure");
     const auto &failedFrame=noSlots.flow->frame();bool visibleError=false;
     for(int y=0;y<200;++y)for(int x=0;x<320;++x) {
@@ -661,7 +656,7 @@ void fullAndFailures(Inputs &in,const GameInstallation &installation) {
     v.key('3');check(v.dialog()->anyKey && effects==std::vector<unsigned>{21},"full-party Add says full with FX21");v.act(AcknowledgeAction{});
     const auto written=XeenSaveFormat::encode(v.saves[0]);
     v.key('r');v.key(InputKey::F1);check(v.saves.size()==1,"Remove leaves written Sign In membership intact");
-    v.flow->saveInn=[&]{throw std::runtime_error("Exit disk error");};v.key('x');
+    v.flow->saveInn=[&]{throw std::runtime_error("Short save write; temporary cleanup failed: "+std::string(300,'a'));};v.key('x');
     check(v.flow->innOpen() && v.p.insideInn && v.dialog()->anyKey && v.saves.size()==1,"Exit write failure stays in Inn");
     v.act(AcknowledgeAction{});v.flow->saveInn=saving;v.key('x');v.wait([&]{return v.flow->canSave();},"Exit retry returns");
     check(v.saves.size()==2 && XeenSaveFormat::encode(v.saves[0])==written && v.saves[1].activeRosterIds.size()==5,"Exit retry saves once without changing Sign In file image");

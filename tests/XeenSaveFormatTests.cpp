@@ -558,8 +558,15 @@ XeenSaveMonsterTable cityTable(unsigned count) {
 }
 
 void rejectedVersions() {
- // v18 and every earlier envelope are recognizable older formats: no legacy
- // reader, the existing clear rejection.
+ // Only clean earlier envelopes qualify for explicit replacement. Damage
+ // takes precedence over the version even when the header looks familiar.
+ for(unsigned offset:{12u,16u}) {
+  auto bad=golden();bad[8]=25;bad[offset]^=1;
+  try {XeenSaveFormat::decode(bad);}
+  catch(const XeenUnsupportedSave &){throw std::runtime_error("Damaged save treated as replaceable");}
+  catch(const std::exception &){continue;}
+  throw std::runtime_error("Damaged older envelope accepted");
+ }
  for(unsigned version:{0u,1u,2u,3u,4u,5u,6u,7u,8u,9u,10u,11u,12u,13u,14u,15u,16u,17u,18u,19u,20u,21u,22u,23u,24u,25u,27u,65535u}) {
   auto bytes=golden();bytes[8]=version;bytes[9]=version>>8;
   // Only recognizable earlier envelopes are "older"; others may be newer builds.

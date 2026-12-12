@@ -1,3 +1,4 @@
+#include "XeenCheckpointSupport.h"
 #include "XeenTrainingTestSupport.h"
 #include "XeenTestInstallation.h"
 #include "tools/XeenTestSave.h"
@@ -157,18 +158,8 @@ struct Live {
   for(unsigned i=0;i<30;++i)check(xeen_state::sameCharacter(p.roster.at(i),s.characters[i]),"Refusal changed a roster record");
  }
 };
-XeenSaveSnapshot quiet(Inputs &in,XeenSaveSnapshot s) {
- const auto id=s.camera.mapId;const auto mon=XeenMonsterFormat::parse(*in.assets.readMonsterStatistics(xeenMapResources(id).monsterTable));
- const auto actors=XeenActorApproach::actorsFromResources(in.maps.loadObjects(in.assets,id),mon);
- auto &table=s.map(id).monsters;table=XeenSaveMonsterTable{std::uint16_t(actors.size()),{}};
- for(const auto &a:actors) {if(a.lifecycle==XeenActorLifecycle::Present)table->slots.push_back({-128,-128,XeenActorLifecycle::Defeated,XeenActorStatus::Physical,true,-1});else table->slots.push_back({a.x,a.y,a.lifecycle,a.status,false,-1});}
- s.headCache.reset();s.soundOptions={false,false,true,false};return s;
-}
-XeenSaveSnapshot at(Inputs &in,XeenSaveSnapshot s,const XeenCamera &camera) {
- s.camera=camera;s.darksideSong.reset();
- if(xeenMapResources(camera.mapId).music==XeenMapMusic::DarksideRandom)s.darksideSong=static_cast<std::uint8_t>(7*xeenMapMusicRow(in.maps.loadGeometryMap(in.assets,camera.mapId).geometry));
- return quiet(in,std::move(s));
-}
+using checkpoint::quiet;
+using checkpoint::at;
 void arrivalMusic(Live &live,const XeenJourneyRandomState &before) {
  XeenCombatRandom expected(before);
  if(xeenMapResources(live.c.mapId).music==XeenMapMusic::DarksideRandom) {

@@ -112,6 +112,7 @@ void panelControls(XeenAssetSource &assets,const XeenFontFormat &font) {
  std::array<XeenSaveFile::Slot,10> rows;
  auto snapshot=save_test::currentWireSnapshot();snapshot.name="Existing";
  rows[0]={XeenSaveFile::Slot::State::Available,snapshot,{}};
+ rows[8]={XeenSaveFile::Slot::State::Older,{},XeenUnsupportedSave(XeenUnsupportedSave::Kind::Older).what()};
  rows[9]={XeenSaveFile::Slot::State::Protected,{},"Synthetic protected slot"};
  const auto services=[&](bool combat=false,bool restricted=false) {
   XeenTitleFlow::Services s{assets.uiText(),font,assets.snapshot(),{}, {},
@@ -119,6 +120,29 @@ void panelControls(XeenAssetSource &assets,const XeenFontFormat &font) {
    [&]{return rows;},[](unsigned slot){return std::filesystem::path("panel-test")/std::to_string(slot);}};
   s.panel=true;s.combat=combat;s.saveRestricted=restricted;s.currentSlot=0;s.currentName="Native Case !~";return s;
  };
+ for(bool panel:{false,true}) {
+  auto config=panel?services():XeenTitleFlow::original(assets,font,[&]{return rows;},
+    [](unsigned i){return std::filesystem::path("test-slots")/std::to_string(i);});
+  Driver chooser(std::move(config));
+  if(!panel)chooser.key(27);
+  chooser.key('l');chooser.key('9');chooser.key(13);
+  check(chooser.flow.screen()==Screen::Notice && !chooser.flow.entry(),"older format was loadable");
+  chooser.key(27);chooser.key(27);
+  chooser.key(panel?'a':'s');chooser.key('9');chooser.key(13);
+  check(chooser.flow.screen()==Screen::Overwrite && !chooser.flow.entry(),"older format replaced without consent");
+  chooser.key('n');chooser.key(13);chooser.key('y');
+  check(chooser.flow.screen()==Screen::Name,"explicit older replacement blocked");
+  chooser.type("Replacement");chooser.key(13);
+  if(!panel)chooser.key('a');
+  check(chooser.flow.entry() && chooser.flow.entry()->slot==8 &&
+    chooser.flow.entry()->kind==(panel?XeenSessionEntry::Kind::Save:XeenSessionEntry::Kind::New),"wrong replacement slot");
+ }
+ {
+  Driver failed(services());
+  failed.key('s');failed.flow.panelResult("Write failed. Temporary cleanup failed: "+std::string(280,'a'));
+  failed.present();check(failed.flow.screen()==Screen::Notice,"long I/O failure did not show a notice");
+  failed.key(27);check(failed.flow.screen()==Screen::Panel,"long I/O failure prevented retry");
+ }
  Driver d(services());check(d.flow.screen()==Screen::Panel,"panel entry");
  {
   auto s=services();std::uint32_t wall=xeenDosTime({2026,7,1,9,22,25}),elapsed=62545;unsigned reads=0;

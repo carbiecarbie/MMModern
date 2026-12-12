@@ -465,3 +465,10 @@ prepared travel and quest prerequisites. Earlier wins and rewards survive
 automatic saves and Load. The review also checked quest payments, mixed-map
 travel and the first playable step from setup and the Windows launcher.
 [Plan](milestone-119-plan.md).
+
+**M120 - Save compatibility** (Tier A, accepted 2026-12-12).
+Windows and Fedora resumed v26 slots from all six Windows releases from
+0.16.0 through 0.20.1 and exchanged current saves in both directions.
+A failed Load keeps the previous party playable. Long error messages and
+a missing save directory no longer prevent retries.
+[Plan](milestone-120-plan.md).

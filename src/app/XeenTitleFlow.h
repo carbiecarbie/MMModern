@@ -74,9 +74,10 @@ public:
  void startupFailure(std::string message);
  void panelResult(std::string message,bool success=false);
  void loadFailure(std::string message);
- void panelFailure(std::string message) {_entry.reset();notice(std::move(message),Screen::Panel);}
+ void panelFailure(std::string message) {_entry.reset();notice(saveDiagnostic(std::move(message),"Save menu unavailable. See the log."),Screen::Panel);}
  void panelCurrent(unsigned slot,std::string name);
 private:
+ std::string saveDiagnostic(std::string message,const char *fallback) const;
  Services _services;
  std::optional<unsigned> _soundToggle;
  Screen _screen=Screen::Background,_noticeReturn=Screen::Menu;

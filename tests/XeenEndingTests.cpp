@@ -1,3 +1,4 @@
+#include "XeenCheckpointSupport.h"
 #include "platform/XeenUserFolders.h"
 #include "XeenPortableTestSupport.h"
 #include "XeenTrainingTestSupport.h"
@@ -504,13 +505,7 @@ void successiveWins(Inputs &in,const GameInstallation &installation,const fs::pa
  auto party=resumeWin(in,originalAudioRecovery(in,installation,directory));
  for(bool world:{false,true}) {
   const auto site=preset(in,installation,directory,world?"m106-world":"m106-alamar");
-  party.camera=site.camera;
-  if(const auto *map=site.find(site.camera.mapId))party.map(site.camera.mapId)=*map;
-  party.headCache.reset();party.darksideSong=site.darksideSong;
-  party.journey->context->effects[XeenPartyEffect::Levitate]=1;
-  if(world) {
-   for(unsigned award=61;award<=64;++award)party.characters[party.activeRosterIds.front()].awards[award]=1;
-  } else party.questItems[78]=1;
+  checkpoint::travelToWin(party,site,world);
   check(party.journey->cloudsCompleted && party.journey->darksideCompleted==world &&
    party.questItems[8]==1 && party.questItems[53]==unsigned(world),"Missing earlier win or quest item");
   party=resumeWin(in,newWin(in,installation,directory,party,world,false,false));

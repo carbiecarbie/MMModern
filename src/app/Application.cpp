@@ -587,7 +587,15 @@ int Application::gameplay(const std::filesystem::path &gameDirectory, XeenCamera
                 [&](IndexedFrame &frame,const char *resource,unsigned index,int x,int y){assets.drawDialogSprite(frame,resource,index,x,y,xeenMapResources(publishedCamera->mapId).ambient);},
                 [&] {
                     std::array<XeenSaveFile::Slot,10> slots;
-                    for(unsigned i=0;i<10;++i)slots[i]=XeenSaveFile::inspectSlot(slotPath(i),signature);
+                    // Refresh after Save As can lose access to the directory.
+                    // As at the title, even path resolution can fail per slot.
+                    for(unsigned i=0;i<slots.size();++i) {
+                        try {slots[i]=XeenSaveFile::inspectSlot(slotPath(i),signature);}
+                        catch(const std::exception &e) {
+                            slots[i].state=XeenSaveFile::Slot::State::Protected;
+                            slots[i].reason=e.what();
+                        }
+                    }
                     return slots;
                 },slotPath};
             presentation.panel=true;presentation.combat=combat;presentation.saveRestricted=restricted;

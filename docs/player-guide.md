@@ -174,14 +174,25 @@ no ROMs. The launcher reports whether it identified them.
 Tab, or a click on the gem, opens the control panel with Save, Save As, Load
 and Quit, as in the original. There are ten slots.
 
-Versions 0.16.0 through 0.20.1 use save format v26. Before updating,
-quit the game and copy the `Saves` folder from your [user folder](#where-mmmodern-keeps-its-files)
-to a safe place. During 0.x a release may still change the format.
-An older format then shows as "Unavailable". Choose the slot to see why.
-New can replace a recognized older save after you confirm.
+**Before updating**, quit the game and copy the `Saves` folder from your
+[user folder](#where-mmmodern-keeps-its-files) to a safe place. The save
+format may still change during 0.x.
 
-A save only works with the game data it was made with. The original games
-and ScummVM cannot read it.
+Releases 0.16.0 through 0.20.1 all use v26. We [tested](milestone-120-plan.md)
+one named slot from each of those six Windows releases on both Windows
+and Fedora. Each party could continue, save to a different slot and resume.
+We also moved current saves both ways, including saves inside the Inn
+and after each ending. Both installations need matching World of Xeen CD
+archives. MMModern saves are incompatible with DOS and ScummVM saves.
+
+- To keep an earlier save, use **Save As** and choose an empty slot.
+  Leaving the Inn automatically saves to the current slot.
+- An older format shows as **Unavailable**. Try to load it to see why.
+  **New** and **Save As** can replace a recognized older format after
+  you confirm. MMModern protects damaged, newer and unrecognized files.
+- If Load fails in the control panel, dismiss the message and return to
+  your party. If a write fails, check free space and access to the saves
+  folder before retrying. Long diagnostics go to `logs/mmodern.log`.
 
 ## Where MMModern keeps its files
 

@@ -8,15 +8,18 @@
 #include "formats/xeen/XeenSaveFormat.h"
 #include <algorithm>
 #include <stdexcept>
+#include <iostream>
 
 namespace mmodern {
 namespace {
 struct InnBusy {bool &value;explicit InnBusy(bool &v):value(v){value=true;}~InnBusy(){value=false;}};
-std::string forcedSaveError(const XeenDosText &text,const std::exception &error) {
-    const auto message=std::string(error.what());
-    return xeenIsOutOfSpace(error)?
-        std::string(text.scalar("SAVE_AS_SPACE")):message;
 }
+std::string XeenEventFlow::innSaveError(const std::exception &error) const {
+    // A cleanup diagnostic can include the full temporary path. Keep it
+    // out of the fixed-size Tavern, Inn and Create feedback windows.
+    std::cerr<<"Inn save failed: "<<error.what()<<'\n';
+    if(xeenIsOutOfSpace(error))return std::string(dosText().scalar("SAVE_AS_SPACE"));
+    return "Save failed. See the log.";
 }
 // Sign In uses the Tavern's already reserved addTime day, never Rest/changeTime.
 bool XeenEncounterFlow::signIn() {
@@ -185,7 +188,7 @@ IndexedFrame XeenEventFlow::finishSignIn() {
         try {forcedInnSave();_signInSaveDone=true;}
         catch(const std::exception &e) {
             _encounter->journeySavePreimage().check();
-            _smithUi->feedback=forcedSaveError(dosText(),e);
+            _smithUi->feedback=innSaveError(e);
             ++_smithUi->revision;return renderEncounter();
         }
     }
@@ -321,7 +324,7 @@ IndexedFrame XeenEventFlow::handleInn(const PlayerAction &action) {
     const auto saveEdit=[&] {
         // A published record is never changed again when the disk write is retried.
         try {forcedInnSave();ui.edit=InnUi::Edit::None;ui.selected.reset();}
-        catch(const std::exception &e) {_encounter->journeySavePreimage().check();ui.feedback=forcedSaveError(dosText(),e);}
+        catch(const std::exception &e) {_encounter->journeySavePreimage().check();ui.feedback=innSaveError(e);}
     };
     if(!ui.feedback.empty()) {
         ui.feedback.clear();if(ui.edit==InnUi::Edit::SavePending)saveEdit();return renderInn();
@@ -381,7 +384,7 @@ IndexedFrame XeenEventFlow::handleInn(const PlayerAction &action) {
                 _encounter->journeySavePreimage().check();
                 _party.insideInn=true;_encounter->journeySavePreimage().insideInn=true;
                 _encounter->journeySavePreimage().adoptMutationBoundary();
-                ui.feedback=forcedSaveError(dosText(),e);return renderInn();
+                ui.feedback=innSaveError(e);return renderInn();
             }
             _program.innSongStarted=false;
             _encounter->innReturn();_innUi.reset();_presenter.clear();_journeyEventLayers=false;
