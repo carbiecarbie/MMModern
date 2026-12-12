@@ -1,4 +1,4 @@
-param([string]$Launcher,[string]$Exe,[string]$GameDir,[string]$TestRoot,[string]$RomDir,[string]$PlayerExe)
+param([string]$Launcher,[string]$Exe,[string]$GameDir,[string]$TestRoot,[string]$RomDir,[string]$PlayerExe,[string]$StartupExe)
 $ErrorActionPreference='Stop'
 $testBase=[IO.Path]::GetFullPath($TestRoot)
 $TestRoot=Join-Path $testBase ([guid]::NewGuid().ToString('N'))
@@ -97,9 +97,9 @@ Check ($override['cfg.source'] -eq 'explicit' -and $override['sound.music'] -eq 
 $env:SDL_VIDEODRIVER='dummy'
 $env:SDL_AUDIODRIVER='dummy'
 [void](Invoke-MMCommand $Exe @('--sound-setup',$GameDir,'--speech','1','--music','3'))
-function Run-Player([string]$Folder,[string[]]$Overrides=@()) {
+function Run-Player([string]$Folder,[string[]]$Overrides=@(),[string]$Program=$PlayerExe) {
     $info=New-Object Diagnostics.ProcessStartInfo
-    $info.FileName=$PlayerExe; $info.Arguments=(Get-MMGameArguments $Folder) + $(if ($Overrides.Count) { " " + (($Overrides | ForEach-Object { ConvertTo-MMArgument $_ }) -join " ") } else { "" })
+    $info.FileName=$Program; $info.Arguments=(Get-MMGameArguments $Folder) + $(if ($Overrides.Count) { " " + (($Overrides | ForEach-Object { ConvertTo-MMArgument $_ }) -join " ") } else { "" })
     $info.UseShellExecute=$false; $info.CreateNoWindow=$true
     $info.RedirectStandardOutput=$true; $info.RedirectStandardError=$true
     $p=New-Object Diagnostics.Process; $p.StartInfo=$info
@@ -109,6 +109,9 @@ function Run-Player([string]$Folder,[string[]]$Overrides=@()) {
         return @{ Code=$p.ExitCode; Text=$out.Result+$err.Result }
     } finally { $p.Dispose() }
 }
+# Exercise the same launcher command line through New and one step in a private slot.
+$started=Run-Player $GameDir -Program $StartupExe
+Check ($started.Code -eq 0 -and $started.Text.Contains('Player entry reached Vertigo (17,4) West')) ("Player entry failed: " + $started.Text)
 $player=Run-Player $GameDir
 Check ($player.Text -match 'Music device 7: not supported yet') 'Player audio read owned CFG'
 $log=Get-Content -LiteralPath $env:MMODERN_LOG_FILE -Raw

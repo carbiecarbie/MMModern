@@ -385,6 +385,12 @@ int main(int argc,char **argv){try {
   portable_test::Environment restoreSettings("MMODERN_SETTINGS_FILE");
  struct Cleanup {fs::path path;~Cleanup(){removeTestTree(path);}} cleanup{directory};
  for(unsigned mask=0;mask<8;++mask) {
+   // Keep a loadable slot with precisely the opposite wins throughout
+   // each menu check. Only the independent settings should enable E/V/W.
+   auto &journey=*slots[0].snapshot->journey;
+   journey.cloudsCompleted=!(mask&1);
+   journey.darksideCompleted=!(mask&2);
+   journey.worldCompleted=!(mask&4);
    const auto path=directory/(std::to_string(mask)+".ini");
    {std::ofstream out(path);out<<"won="<<bool(mask&1)<<"\ndarkside_intro_seen=1\ndarkside_won="<<bool(mask&2)<<"\nworld_won="<<bool(mask&4)<<"\n";}
    check(portable_test::environment("MMODERN_SETTINGS_FILE",path),"Isolated title settings override");
@@ -412,6 +418,7 @@ int main(int argc,char **argv){try {
    }
   }
  }
+ slots[0].snapshot=saved;
  d.key('d');check(d.flow.screen()==Screen::Notice,"deferred intro did not report refusal");d.key(27);d.key(27);
  {
   auto introServices=services();introServices.cloudsIntroCheck=[] {return std::string{};};Driver intro(introServices);

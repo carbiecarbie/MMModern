@@ -212,6 +212,13 @@ when unset), and, when needed,
 `MMODERN_XEEN_UI_DATA` for its installed UI module. See the [MT-32 and capture
 requirements](dependencies.md#mt-32-core-and-player-roms) for details.
 
+With original data, `xeen_setup_to_game` drives Play and New Game to the
+first step in Vertigo. On Windows, `xeen_launcher` checks the same step
+using the launcher's game-folder argument. Both reuse the [campaign
+pilot](milestone-118-plan.md) input driver and isolate the player files.
+The [progression checks](milestone-119-plan.md#progression-and-saves)
+compare play before and after a restart at specific quest and ending sites.
+
 The ending presentation test also provides a direct visual check of the two
 score pages, using the production segments and installed EXE text:
 `build-linux-rel/mmodern_ending_presentation_tests <game-directory> <output-directory> --score-pages`.
@@ -781,8 +788,8 @@ prepared level-30 party and a saved indoor song. Generate it with
 Ordinary maps, movement, dialogue, combat, travel spells, defeat and town
 services use Darkside resources. Mixed World maps load their separate resource
 families and save in the current save format. The four Darkside-key Clouds
-entrances and their FlipWorld returns work. Darkside/World endings still say
-"not supported yet".
+entrances and their FlipWorld returns work. The [ending presets](#m106-ending-evidence-presets)
+start just before the Darkside and World victories or at a mirror.
 
 `m104-map-113` through `m104-map-128` start the prepared party on an empty
 original cell of that Darkside map, with its actors and selected music intact

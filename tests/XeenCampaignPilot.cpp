@@ -1,6 +1,13 @@
 // One real title slot from New to Castleview. Load replays the return trip in
 // another process. Only input delivery, clocks, seed sampling and paths are
 // controlled here. All gameplay owners are observed through const references.
+// The entry checks also run the player's argument handling before New.
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#define main playerMain
+#include "../src/main.cpp"
+#undef main
 #include "XeenInitialResourceOracle.h"
 #include "XeenPortableTestSupport.h"
 #include "XeenQuietCliOutput.h"
@@ -36,6 +43,7 @@ extern "C" fs::path directory(const GameInstallation &, const fs::path &, const 
     asm("__real_" XEEN_WRAP_SLOT_DIRECTORY);
 extern "C" fs::path isolated(const GameInstallation &, const fs::path &, const std::optional<fs::path> &)
     asm("__wrap_" XEEN_WRAP_SLOT_DIRECTORY);
+extern "C" std::optional<fs::path> placement() asm("__wrap_" XEEN_WRAP_WINDOW_PLACEMENT);
 extern "C" std::uint64_t clockNanos() asm("__wrap_" XEEN_WRAP_PRESENTATION_CLOCK);
 
 namespace {
@@ -49,7 +57,7 @@ const XeenCamera jethro{castleview, 22, 24, Direction::West};
 // the uninterrupted run's observations survive the process boundary.
 struct Run {
     fs::path base, dump;
-    bool loading = false, finished = false;
+    bool loading = false, finished = false, startup = false, setup = false, played = false;
     unsigned samples = 0, inputs = 0;
     std::uint64_t tick = 0;
 } run;
@@ -355,16 +363,41 @@ struct Trip : Driver {
 };
 }
 
+extern "C" std::optional<fs::path> placement() { return run.base / "MMModern" / "window.ini"; }
+
 extern "C" std::uint64_t clockNanos() { return PresentationClock::boundary(run.tick); }
 
 extern "C" fs::path isolated(const GameInstallation &installation, const fs::path &repo, const std::optional<fs::path> &) {
     return directory(installation, repo, run.base);
 }
 
-extern "C" bool title(const SdlWindow *, const IndexedFrame &first, const std::string &, const Handler &handler,
+extern "C" bool title(const SdlWindow *, const IndexedFrame &first, const std::string &label, const Handler &handler,
         const std::function<bool()> &, const Idle &idle, const std::function<std::string()> &) {
     Driver d{handler, idle, first};
+    if (label == "MMModern setup") {
+        d.check(run.setup && !run.played && first.isValid(), "unexpected setup screen");
+        const auto dialog = d.context().dialog;
+        const auto enter = dialog ? dialog->key(InputKey::Enter) : std::nullopt;
+        d.check(bool(enter), "setup has no Play key");
+        handler(*enter);
+        d.check(handler.finished(), "Play did not leave setup");
+        run.played = true;
+        return true;
+    }
     d.present();
+    if (handler.cutsceneControlQuit) {
+        // The isolated player has already seen the story. Run the startup logos.
+        for (unsigned n = 0; !handler.finished(); ++n) {
+            d.check(run.startup && n < 2000, "startup did not reach the title");
+            ++run.tick;
+            handler.beginCycle(++d.cycle);
+            if (auto next = idle()) {
+                d.visible = *next;
+                d.present();
+            }
+        }
+        return true;
+    }
     d.ready();
     d.key(InputKey::Escape);
     d.key(run.loading ? 'l' : 's');
@@ -404,7 +437,14 @@ extern "C" int campaign(const Application *app, const XeenGameplayServices &orig
     services.show = [&](const IndexedFrame &first, const Handler &handler, const auto &, const Idle &idle, const auto &) {
         child_test::require(camera && party && flags && world && flow, "missing gameplay owners");
         Trip trip{{handler, idle, first, camera}, *flow, *party, *world, *flags, services, *target};
-        trip.travel();
+        if (run.startup) {
+            trip.present();
+            trip.ordinary();
+            trip.at({28, 18, 4, Direction::West});
+            trip.check(XeenSaveFile::read(*target).name == name, "New did not publish its slot");
+            trip.walk(Direction::West, 1);
+            run.finished = true;
+        } else trip.travel();
         handler.closed();
         return true;
     };
@@ -414,8 +454,10 @@ extern "C" int campaign(const Application *app, const XeenGameplayServices &orig
 int main(int argc, char **argv) {
     try {
         run.loading = argc == 5 && std::string(argv[1]) == "--load";
-        child_test::require(argc == 3 || run.loading, "usage: campaign [--load DIRECTORY] GAME SAVE_DUMP");
-        run.dump = fs::absolute(argv[argc - 1]);
+        run.setup = argc == 3 && std::string(argv[1]) == "--setup";
+        run.startup = run.setup || argc == 2;
+        child_test::require(argc == 3 || run.loading || run.startup, "usage: campaign [--load DIRECTORY] GAME SAVE_DUMP | [--setup] GAME");
+        if (!run.startup) run.dump = fs::absolute(argv[argc - 1]);
         run.base = run.loading ? fs::path(argv[2]) : child_test::freshDirectory(fs::temp_directory_path() / "mmodern-campaign");
 #ifndef _WIN32
         if (!run.loading) fs::permissions(run.base, fs::perms::owner_all);
@@ -423,6 +465,26 @@ int main(int argc, char **argv) {
         const auto player = run.base / "MMModern";
         child_test::require(portable_test::environment("MMODERN_PLAYER_DIR", player) &&
             portable_test::environment("MMODERN_SETTINGS_FILE", player / "settings.ini"), "cannot isolate player files");
+        if (run.startup) {
+            fs::create_directories(player);
+            child_test::require(portable_test::environment("MMODERN_LOG_FILE", player / "mmodern.log") &&
+                xeenWriteSeen(player / "settings.ini", true), "cannot isolate startup");
+            if (run.setup) {
+                std::ofstream folder(player / "game-folder.txt");
+                folder << argv[2] << '\n';
+                folder.close();
+                child_test::require(bool(folder), "cannot remember installation");
+            }
+            // Windows uses the actual command line supplied by Get-MMGameArguments.
+            {
+                QuietCliOutput quiet;
+                const int result = run.setup ? runWithArguments({argv[0]}) : playerMain(argc, argv);
+                child_test::require(result == 0 && run.finished && run.played == run.setup, "player entry did not reach exploration");
+            }
+            std::cout << "Player entry reached Vertigo (17,4) West\n";
+            child_test::removePassedRun(run.base);
+            return 0;
+        }
         {
             QuietCliOutput quiet;
             XeenProgramState program{XeenWallClock([] { return std::uint32_t(clockNanos() / 1000000000); })};

@@ -252,7 +252,7 @@ void applicationEnding(Inputs &in,const fs::path &directory,bool hasTarget=true,
  }
  else check(!fs::exists(target) && program.playTimeMark==100,"Developer no-target ending makes no write and keeps the mark, as no-target Sign In");
 }
-void originalAudioRecovery(Inputs &in,const GameInstallation &installation,const fs::path &directory) {
+XeenSaveSnapshot originalAudioRecovery(Inputs &in,const GameInstallation &installation,const fs::path &directory) {
  const auto input=directory/"before-mirror.mmsave",target=directory/"audio-ending.mmsave";
  developer::generateTestSave(installation,"m92-sixth-mirror",input);
  auto source=XeenSaveFile::read(input);source.soundOptions.efx=source.soundOptions.music=false;source.journey->playTimeSeconds=62545;
@@ -291,6 +291,14 @@ void originalAudioRecovery(Inputs &in,const GameInstallation &installation,const
  const auto saved=XeenSaveFile::read(target);
  check(writeAttempts==2 && acknowledgements>=3 && !program.cloudsWon && !saved.find(28) && saved.journey->cloudsCompleted,"Won failure continues, save retries, and map 28 remains untouched");
  check(!saved.soundOptions.efx && !saved.soundOptions.music && program.audio->soundOptions().efx && program.audio->soundOptions().music,"Actual audio switches change only after the forced write");
+ check(saved.questItems[8]==1 && saved.gameFlags[60] && saved.gameFlags[75] && !saved.questFlags[23] &&
+  save_test::sameCamera(saved.camera,{28,18,4,XeenDirection::West}),"Sixth Mirror must keep the Scepter and save at Vertigo");
+ check(!saved.journey->darksideCompleted && !saved.journey->worldCompleted,"Sixth Mirror set a later win");
+ for(auto id:source.activeRosterIds)
+  check(saved.characters[id].awards==source.characters[id].awards && saved.characters[id].awards[42] &&
+   saved.journey->supplements[id].inputs.experience==source.journey->supplements[id].inputs.experience,
+   "Sixth Mirror lost or repeated Lord Xeen's reward");
+ return saved;
 }
 
 void omittedTableGuards(Inputs &in,const GameInstallation &installation,const fs::path &directory) {
@@ -380,8 +388,10 @@ struct WinFixture {
  void present(const IndexedFrame &image){if(image.presentation())flow->framePresented(image.presentation());}
  void act(PlayerAction action){flow->beginCycle(++cycle);present(flow->handle(action,flow->displayedInput(),flow->frame().presentation()));}
 };
-void newWin(Inputs &in,const GameInstallation &installation,const fs::path &directory,bool world,bool retry,bool wonFailure) {
- auto source=preset(in,installation,directory,world?"m106-world":"m106-alamar");
+XeenSaveSnapshot newWin(Inputs &in,const GameInstallation &installation,const fs::path &directory,
+ const XeenSaveSnapshot &source,bool world,bool retry,bool wonFailure) {
+ const bool clouds=source.journey->cloudsCompleted,darkside=source.journey->darksideCompleted;
+ check(!source.journey->worldCompleted && (world || !darkside),"Expected a new win");
  auto entryCamera=source.camera;if(world)entryCamera.y=15;else entryCamera.direction=XeenDirection::North;
  unsigned castleviewLoads=0;const auto loader=in.mapLoader();
  WinFixture f(in,source,[&](auto id){if(id==XeenMapIdentity(XeenSide::Darkside,29))++castleviewLoads;return loader(id);});std::uint32_t wall=0;f.programState.wallClock=XeenWallClock([&]{return wall;});
@@ -391,13 +401,14 @@ void newWin(Inputs &in,const GameInstallation &installation,const fs::path &dire
  const auto camera=world?entryCamera:XeenCamera{{XeenSide::Darkside,29},25,21,XeenDirection::North};
  f.flow->writeWon=[&](auto kind) {
   ++markers;check(kind==(world?XeenEndingRequest::World:XeenEndingRequest::Darkside),"Correct won store selected");
-  check(!f.p.darksideCompleted && !f.p.worldCompleted,"Won store precedes new completion");
+  check(f.p.cloudsCompleted==clouds && f.p.darksideCompleted==darkside && !f.p.worldCompleted,"Won store precedes new completion");
   check(f.p.questItems.at(53)==(world?source.questItems[53]:1),"Darkside quest 53 precedes won store");
   check(save_test::sameCamera(f.c,entryCamera),"Won store precedes move");return !wonFailure;
  };
  std::optional<XeenJourneyRandomState> frozenRandom;std::optional<XeenGameplayContext> frozenContext;
  f.flow->saveForced=[&](auto *captured) {
-  check(save_test::sameCamera(f.c,camera) && f.p.darksideCompleted==!world && f.p.worldCompleted==world,"Completion and camera precede forced save");
+  check(save_test::sameCamera(f.c,camera) && f.p.cloudsCompleted==clouds &&
+   f.p.darksideCompleted==(darkside || !world) && f.p.worldCompleted==world,"Completion and camera precede forced save");
   check(!XeenSoundOptions(f.p.soundOptions).efx && !XeenSoundOptions(f.p.soundOptions).music,"Forced save precedes sound switches");
   check(world || (!castleviewLoads && !f.w.sessionState().hasRegionalActors({XeenSide::Darkside,29})),"Darkside tail must not load Castleview actors");
   xeenSaveGameplay(services,f.w,f.p,f.c,f.f,*f.flow,path,[](auto &,const auto &,const auto &,const auto &){},nullptr,
@@ -432,34 +443,77 @@ void newWin(Inputs &in,const GameInstallation &installation,const fs::path &dire
  if(retry)check(failureChecked && attempts[0]==attempts[1],"Failed save retries exactly the captured bytes");
  const auto saved=XeenSaveFile::read(path);
  check(saved.journey->random==frozenRandom && saved.journey->context==frozenContext,"Retry advances neither Journey RNG nor calendar");
- check(saved.journey->darksideCompleted==!world && saved.journey->worldCompleted==world && !saved.journey->cloudsCompleted,"New completions decoded independently");
+ check(saved.journey->darksideCompleted==(darkside || !world) && saved.journey->worldCompleted==world &&
+  saved.journey->cloudsCompleted==clouds,"New completions decoded independently");
  check(save_test::sameCamera(saved.camera,camera) && saved.gameFlags==source.gameFlags && saved.questFlags==source.questFlags,"Win tail preserves flags and uses DOS camera");
- check(saved.questItems[53]==(world?source.questItems[53]:1) && saved.questItems[78]==(world?source.questItems[78]:0),"Win tail quest counters match DOSBox");
+ auto items=source.questItems;
+ if(!world){items[53]=1;items[78]=0;}
+ check(saved.questItems==items && saved.activeRosterIds==source.activeRosterIds,"Only Alamar trades Corak for the Cube");
  for(unsigned id=0;id<30;++id) {
   const bool active=std::find(source.activeRosterIds.begin(),source.activeRosterIds.end(),id)!=source.activeRosterIds.end();
   check(saved.journey->supplements[id].inputs.experience==source.journey->supplements[id].inputs.experience+(!world && active?5000000u:0u),"Live XP reward exactly once, inactive roster retained");
   auto expected=source.characters[id];if(!world && active)expected.awards[75]=1;
   check(saved.characters[id].awards==expected.awards && xeen_state::sameItemCategory(saved.characters[id].weapons,expected.weapons),"Live award and equipment saved");
  }
- if(!world)check(*f.flow->endingScore()==1992200000u,"Level-200 Alamar score equals DOSBox capture with zero whole play minutes");
+ if(!world && !clouds)check(*f.flow->endingScore()==1992200000u,"Level-200 Alamar score equals DOSBox capture with zero whole play minutes");
  check(*f.flow->endingScore()==xeenCloudsEndingScore(f.p,saved.journey->playTimeSeconds),"M92 formula on saved live party, with failure time excluded");
- Fixture reload(in,saved);
- const auto again=XeenSaveState::capture(in.signature,reload.p,reload.c,reload.f,reload.w);
- save_test::sameSnapshot(saved,again);
- const auto reencoded=XeenSaveFormat::encode(again);
- check(reencoded==attempts.back(),"Original win reload and re-save are byte-identical");
- if(!retry && !wonFailure) {
-  // Play goes on from the loaded win: an ordinary step settles (Darkside audit R09).
-  const auto from=reload.c;reload.act(NavigationAction::MoveForward);
-  for(unsigned n=0;n<1000 && !reload.flow->canSave();++n) {
-   reload.now+=125;reload.flow->beginCycle(++reload.cycle);if(auto image=reload.flow->updatePresentation())reload.present(*image);
-   const auto input=reload.flow->inputContext(reload.flow->frame().presentation());if(input.dialog && input.dialog->anyKey)reload.act(AcknowledgeAction{});
-  }
-  check(reload.flow->canSave() && !save_test::sameCamera(reload.c,from),"Loaded win save refused an ordinary step");
- }
+ check(XeenSaveFormat::encode(saved)==attempts.back(),"Published win differs from the forced capture");
  const auto exported=developer::projectDosSave(installation,saved,"M106 result");
  for(const auto &m:exported.darkside)if(m.name=="maze.pty") {
-  check(m.bytes[606]==!world && m.bytes[607]==0 && m.bytes[608]==world && m.bytes[609]==0,"DOS PTY 606/608 completion words match capture");
+  check(m.bytes[604]==clouds && !m.bytes[605] && m.bytes[606]==(darkside || !world) && !m.bytes[607] &&
+   m.bytes[608]==world && !m.bytes[609],"DOS PTY completion words differ");
+ }
+ return saved;
+}
+
+XeenSaveSnapshot resumeWin(Inputs &in,const XeenSaveSnapshot &saved) {
+ Fixture reload(in,saved);
+ const auto again=reload.snapshot();
+ save_test::sameSnapshot(saved,again);
+ check(XeenSaveFormat::encode(again)==XeenSaveFormat::encode(saved),"Win reload and re-save differ");
+ reload.act(NavigationAction::MoveForward);
+ for(unsigned n=0;n<1000 && !reload.flow->canSave();++n) {
+  reload.now+=125;reload.flow->beginCycle(++reload.cycle);
+  if(auto image=reload.flow->updatePresentation())reload.present(*image);
+  const auto input=reload.flow->inputContext(reload.flow->frame().presentation());
+  if(input.dialog && input.dialog->anyKey)reload.act(AcknowledgeAction{});
+ }
+ // North of the World altar is a surface fall to Clouds, not another altar visit.
+ const XeenCamera goal=saved.journey->worldCompleted?XeenCamera{8,11,15,XeenDirection::North}:
+  saved.journey->darksideCompleted?XeenCamera{{XeenSide::Darkside,29},25,22,XeenDirection::North}:
+  XeenCamera{28,17,4,XeenDirection::West};
+ check(reload.flow->canSave() && save_test::sameCamera(reload.c,goal),"Wrong first step after loading a win");
+ const auto after=reload.snapshot();
+ check(after.journey->cloudsCompleted==saved.journey->cloudsCompleted &&
+  after.journey->darksideCompleted==saved.journey->darksideCompleted &&
+  after.journey->worldCompleted==saved.journey->worldCompleted,"First step lost a win");
+ check(after.questItems==saved.questItems && after.questFlags==saved.questFlags && after.gameFlags==saved.gameFlags &&
+  after.activeRosterIds==saved.activeRosterIds && after.journey->purse==saved.journey->purse,"First step changed progress");
+ for(unsigned id=0;id<saved.characters.size();++id)
+  check(after.characters[id].awards==saved.characters[id].awards &&
+   after.journey->supplements[id].inputs.experience==saved.journey->supplements[id].inputs.experience,
+   "First step lost or repeated an ending reward");
+ check(!reload.programState.cloudsWon && !reload.programState.darksideWon && !reload.programState.worldWon,
+  "Loading a win unlocked title replays without settings");
+ return after;
+}
+
+// Carry the actual forced saves forward. Supply only the intervening travel,
+// Corak and the four Sleeper awards. Never copy completions, Scepter or Cube.
+void successiveWins(Inputs &in,const GameInstallation &installation,const fs::path &directory) {
+ auto party=resumeWin(in,originalAudioRecovery(in,installation,directory));
+ for(bool world:{false,true}) {
+  const auto site=preset(in,installation,directory,world?"m106-world":"m106-alamar");
+  party.camera=site.camera;
+  if(const auto *map=site.find(site.camera.mapId))party.map(site.camera.mapId)=*map;
+  party.headCache.reset();party.darksideSong=site.darksideSong;
+  party.journey->context->effects[XeenPartyEffect::Levitate]=1;
+  if(world) {
+   for(unsigned award=61;award<=64;++award)party.characters[party.activeRosterIds.front()].awards[award]=1;
+  } else party.questItems[78]=1;
+  check(party.journey->cloudsCompleted && party.journey->darksideCompleted==world &&
+   party.questItems[8]==1 && party.questItems[53]==unsigned(world),"Missing earlier win or quest item");
+  party=resumeWin(in,newWin(in,installation,directory,party,world,false,false));
  }
 }
 void endingMirrors(Inputs &in,const GameInstallation &installation,const fs::path &directory) {
@@ -615,8 +669,13 @@ int main(int argc,char **argv) {try {
  const auto installation=xeenTestInstallationDetector().detect(argv[1]);check(bool(installation),"Original installation");Inputs in(*installation);
  for(unsigned opcode:{57u,58u})for(bool failedRewrite:{false,true})applicationEnding(in,directory.path,true,failedRewrite,opcode);
  completionCopies(in);
- for(bool world:{false,true}) {newWin(in,*installation,directory.path,world,false,false);newWin(in,*installation,directory.path,world,true,false);newWin(in,*installation,directory.path,world,false,true);newWin(in,*installation,directory.path,world,true,true);}
+ for(bool world:{false,true}) {
+  const auto source=preset(in,*installation,directory.path,world?"m106-world":"m106-alamar");
+  for(bool retry:{false,true})for(bool failure:{false,true})
+   resumeWin(in,newWin(in,*installation,directory.path,source,world,retry,failure));
+ }
+ successiveWins(in,*installation,directory.path);
  endingMirrors(in,*installation,directory.path);
- score(in);tail(in,directory.path,false);tail(in,directory.path,true);tail(in,directory.path,false,true);postWorld(in);mirrors(in,directory.path);applicationEnding(in,directory.path);applicationEnding(in,directory.path,false);applicationEnding(in,directory.path,true,true);omittedTableGuards(in,*installation,directory.path);developerEnding(in);originalAudioRecovery(in,*installation,directory.path);won(directory.path);
+ score(in);tail(in,directory.path,false);tail(in,directory.path,true);tail(in,directory.path,false,true);postWorld(in);mirrors(in,directory.path);applicationEnding(in,directory.path);applicationEnding(in,directory.path,false);applicationEnding(in,directory.path,true,true);omittedTableGuards(in,*installation,directory.path);developerEnding(in);won(directory.path);
  std::cout<<"Clouds ending score, tail, save recovery, won store and post-world controls passed\n";return 0;
 }catch(const std::exception &e){std::cerr<<e.what()<<'\n';return 1;}}

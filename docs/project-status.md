@@ -1,9 +1,10 @@
 # MMModern - Project Status
 
-The latest completed milestone is [M118](milestone-118-plan.md), accepted
-on 2026-12-12. The same party can leave Vertigo, take Jethro's quest in
-Castleview and return to Clouds with the quest still in the journal.
-The campaign test verifies this trip both with and without a restart.
+The latest completed milestone is [M119](milestone-119-plan.md), accepted
+on 2026-12-12. Tests with prepared parties confirm that earlier wins and
+rewards survive a later ending, its automatic save and the first step
+after Load. The [campaign pilot](milestone-118-plan.md) follows a new
+party to Castleview and back with Jethro's quest still in the journal.
 
 See [project history](project-history.md) for earlier milestones, the
 [roadmap](roadmap.md) for next steps and [dependencies](dependencies.md)
@@ -101,23 +102,25 @@ the Ice Trolls and the Water Dragons
 
 ### The endings
 
-Giving the Scepter to the Sixth Mirror wins Clouds of Xeen as in DOS: the
-game moves the party to Vertigo's tavern door, saves it, computes the score
-from experience and real play time and plays the original ending. Afterwards
-Castle Xeen is gone
-([ending rules](rules/cutscenes.md#clouds-ending-entry-and-save)). Bringing
-the Soul Box with Corak inside to Alamar wins Darkside of Xeen: the party is
-saved at Castleview and the original Darkside ending plays. Bringing Xeen's
-Scepter to the altar of the Clouds of the Ancients, with the awards DOS
-requires, wins World of Xeen, and the original World ending follows
+Using the Scepter at the Sixth Mirror wins Clouds of Xeen. The party keeps
+the Scepter. The game saves the party at Vertigo's tavern door, computes
+the score from experience and real play time and plays the original ending.
+Afterwards Castle Xeen is gone
+([ending rules](rules/cutscenes.md#clouds-ending-entry-and-save)).
+
+Bringing the Soul Box with Corak inside to Alamar wins Darkside of Xeen.
+The party receives the Cube of Power. The game saves the party in
+Castleview before the ending plays. To win World of Xeen at the altar of the Clouds
+of the Ancients, the party needs both the Scepter and the Cube of Power.
+The first member must hold all four Sleeper awards
 ([presentation](rules/cutscenes.md#world-ending-presentation),
 [win rules](rules/cutscenes.md#darkside-and-world-win-entry-and-save)).
 
 Each ending shows the party's score and returns to a fresh World title.
 Animations ignore keys and clicks, the score pages advance by key only, and
 Ctrl-Q quits. The mirror words `showtime`, `showdown` and `genesis` play an
-ending without winning, as in DOS. The wins are remembered outside the save,
-in `settings.ini`
+ending without winning, as in DOS. The party's wins stay in its save.
+The title screen uses `settings.ini` to decide which endings you can replay
 ([approved deviation](original-quirks.md#dev-clouds-won-store)).
 
 ### Magic
@@ -177,8 +180,10 @@ Quit. Saving is refused in combat, during service visits and on maps that
 forbid it. Sign In, leaving the Inn, Delete, Create and the endings save
 automatically, as in DOS; a failed write shows the error and retries
 ([approved deviation](original-quirks.md#dev-inn-save-recovery)). Sound and
-text settings are saved with the party. Loading continues exactly, without
-replaying any Event, reward, time or random draw.
+text settings are saved with the party. Restoring the saved state spends
+no time or random draws and repeats no rewards. Once the arrival view
+appears, the game [checks the current cell for Events](rules/world-events.md#event-dispatch)
+as it does in DOS.
 [Save format](#save-format) has the rest.
 
 ### Sound
@@ -259,7 +264,7 @@ every option. All modes need a World of Xeen CD installation
 
 There is one current save format, v26 (saves from older builds are
 refused). A save holds the party with every roster record in full, both
-sides' flags, its sound options, play time and Clouds completion, the
+sides' flags, its sound options, play time, all three wins, the
 selected Darkside song
 ([approved deviation](original-quirks.md#dev-darkside-load-music)), whether
 the party is inside the Inn, the world, and one state per visited map:

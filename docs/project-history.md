@@ -458,3 +458,10 @@ One party travels from New Game in Vertigo to Castleview and brings
 Jethro's quest back to Clouds. Continuous play and a title-screen reload
 in a fresh process produce the same party and world state on return.
 [Plan](milestone-118-plan.md).
+
+**M119 - Review by player impact** (Tier B, accepted 2026-12-12).
+The ending tests carry an existing party through all three wins with
+prepared travel and quest prerequisites. Earlier wins and rewards survive
+automatic saves and Load. The review also checked quest payments, mixed-map
+travel and the first playable step from setup and the Windows launcher.
+[Plan](milestone-119-plan.md).

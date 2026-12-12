@@ -85,8 +85,10 @@ Escape) completes only that transition. Space and other keys elsewhere do
 nothing; mouse clicks do nothing and the pointer is hidden. Other Options → D
 clears the remembered seen state and plays the full Darkside intro. Escape ends the story at its polls; in the World
 logo, any key only shortens the two boundary holds. The mouse does not skip it.
-After a Clouds win, Other Options → V
-replays the Clouds ending.
+
+After each win, Other Options adds the corresponding replay. In English,
+press E for Darkside, V for Clouds or W for World of Xeen. Replaying an
+ending leaves your saves untouched.
 
 During the Clouds ending, animations ignore Escape, other keys and clicks;
 a key during a scroll only shortens it. The two score pages advance on any

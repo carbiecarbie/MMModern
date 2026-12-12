@@ -23,10 +23,10 @@ but where ScummVM and DOS behave differently it follows DOS. The
 
 ## What works today
 
-All three endings work. We have checked Clouds of Xeen through Lord Xeen and
-tested Darkside quests and the World of Xeen ending in separate sessions.
-We still need to verify a full campaign with the same party. If you get
-stuck or lose progress after loading a save, please
+All three endings work. We used a prepared party to check that earlier
+wins and rewards survive each later ending and a reload. We still need to
+verify a full campaign from New Game with the same party. If you get stuck
+or lose progress after loading a save, please
 [report where it happened](#reporting-a-problem).
 
 What you get today:

@@ -432,6 +432,7 @@ endif()
   -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/XeenLauncherTests.ps1"
   -Launcher "${CMAKE_CURRENT_SOURCE_DIR}/tools/release/MMModern-launcher.ps1"
   -Exe "$<TARGET_FILE:mmodern>" -GameDir "${MMODERN_XEEN_DATA_DIR}"
+  -StartupExe "$<TARGET_FILE:mmodern_campaign_pilot>"
   -TestRoot "${CMAKE_CURRENT_BINARY_DIR}/m100-launcher-tests" -RomDir "${MMODERN_MT32_ROM_DIR}" -PlayerExe "$<TARGET_FILE:mmodern_launcher_witness>")
  add_executable(mmodern_cd_audio_tests tests/XeenCdAudioTests.cpp)
  target_link_libraries(mmodern_cd_audio_tests PRIVATE mmodern_app mmodern_xeen SDL2::SDL2)
@@ -1128,6 +1129,7 @@ endif()
 	add_executable(mmodern_campaign_pilot tests/XeenCampaignPilot.cpp)
 	target_link_libraries(mmodern_campaign_pilot PRIVATE mmodern_app mmodern_xeen mmodern_platform_sdl SDL2::SDL2 mmodern_platform_libs)
 	target_link_options(mmodern_campaign_pilot PRIVATE
+		"LINKER:--wrap,${XEEN_WRAP_WINDOW_PLACEMENT}"
 		"LINKER:--wrap,${XEEN_WRAP_PRESENTATION_CLOCK}"
 		"LINKER:--wrap,${XEEN_WRAP_PLAY_GAMEPLAY}"
 		"LINKER:--wrap,${XEEN_WRAP_SHOW_INTERACTIVE}"
@@ -1135,6 +1137,9 @@ endif()
 	add_dependencies(mmodern_campaign_pilot mmodern_save_dump)
 	mmodern_data_test(NAME xeen_campaign_pilot COMMAND mmodern_campaign_pilot
 		"${MMODERN_XEEN_DATA_DIR}" "$<TARGET_FILE:mmodern_save_dump>")
+	mmodern_data_test(NAME xeen_setup_to_game COMMAND mmodern_campaign_pilot --setup "${MMODERN_XEEN_DATA_DIR}")
+	mmodern_test_properties(xeen_setup_to_game PROPERTIES
+		ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIODRIVER=dummy")
 	mmodern_test_properties(xeen_campaign_pilot PROPERTIES
 		ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software")
 

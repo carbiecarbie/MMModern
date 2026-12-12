@@ -2,6 +2,8 @@
 #include "XeenCoverageContext.h"
 #include "XeenTestInstallation.h"
 #include "games/xeen/XeenJourneyRules.h"
+#include "formats/xeen/XeenMonsterFormat.h"
+#include <algorithm>
 #include <iostream>
 #include <stdexcept>
 using namespace mmodern;
@@ -10,11 +12,70 @@ void check(bool value,const char *message) {if(!value)throw std::runtime_error(m
 XeenEventRecord record(unsigned opcode,std::vector<std::uint8_t> parameters={}) {
     XeenEventRecord r;r.opcode=opcode;r.direction=4;r.parameters=std::move(parameters);r.lengthField=5+r.parameters.size();return r;
 }
+// The isolated census cannot distinguish an unused instruction from one a
+// player can reach. Check the original callers and operands before grouping.
+void cdCallers(OriginalContext &context) {
+    const auto dark=XeenMonsterFormat::parse(*context.assets.readMonsterStatistics(XeenSide::Darkside));
+    check(dark.at(0).baseHp()==0,"Revisit dark.mon record zero");
+    for(auto side:{XeenSide::Clouds,XeenSide::Darkside}) {
+        const bool clouds=side==XeenSide::Clouds;
+        unsigned uncalled=0,choices=0,total=0;
+        for(unsigned number=1;number<=(clouds?85u:129u);++number) {
+            const XeenMapIdentity id{side,std::uint16_t(number)};
+            const auto file=context.events.load(id);
+            const auto objects=context.maps.loadObjects(context.assets,id);
+            const auto &mob=objects.entities;
+            const bool darkTable=xeenMapResources(id).monsterTable==XeenSide::Darkside;
+            if(darkTable) {
+                check(std::find(mob.monsterTable.begin(),mob.monsterTable.end(),0)==mob.monsterTable.end(),
+                    "dark.mon 0 in encounter table");
+                for(const auto &actor:mob.monsters)
+                    check(!actor.hasResource() || actor.resourceId!=0,"dark.mon 0 in MOB");
+            }
+            const bool outdoor=context.maps.loadGeometryMap(context.assets,id).geometry.isOutdoors();
+            const unsigned size=outdoor?16:32;
+            for(const auto &r:file.records) {
+                ++total;
+                if((r.x>=size || r.y>=size) && !physicalEventCaller(r,file,outdoor))++uncalled;
+                const auto decoded=XeenEventDecoder::decode(r,{id,{}, {},true});
+                const auto *ins=std::get_if<XeenDecodedEventInstruction>(&decoded);
+                if(!ins)throw std::runtime_error(file.resourceName+" undecoded instruction at "+std::to_string(r.fileOffset));
+                const auto &op=ins->operation;
+                // Only the first pair of plain TakeOrGive is a take. Mode
+                // 104 clears a quest flag and accepts index zero.
+                if(const auto *take=std::get_if<XeenEventTakeOrGive>(&op)) {
+                    const auto &p=take->first;
+                    check(!p.mode || p.value || p.mode==104,"CD Event requests HowMuch");
+                }
+                if(std::holds_alternative<XeenEventChooseNumeric>(op))++choices;
+                if(const auto *npc=std::get_if<XeenEventNpc>(&op))
+                    check(npc->confirmationMode<=2,"Unsupported NPC prompt in CD data");
+                if(const auto *change=std::get_if<XeenEventAlterEvent>(&op))
+                    check(!change->replacement,"Recheck callers after an opcode replacement");
+                // applySpawn ignores slots beyond the MOB count but falls
+                // back to species zero for an unbound slot inside the table.
+                if(const auto *spawn=std::get_if<XeenEventSpawn>(&op);spawn && darkTable && spawn->slot<mob.monsters.size())
+                    check(mob.monsters[spawn->slot].hasResource(),"Spawn selects dark.mon 0 through an unbound slot");
+            }
+            if(id==XeenMapIdentity(49)) {
+                const XeenEventScript script(file);
+                const auto *town=script.findInstruction(7,14,XeenDirection::North,0);
+                const auto *exit=script.findInstruction(7,14,XeenDirection::North,1);
+                check(town && town->opcode==17 && town->parameters==std::vector<std::uint8_t>{12} &&
+                    exit && exit->opcode==7 && exit->parameters.at(0)==0 && !physicalEventCaller(*exit,file,outdoor),
+                    "The map-zero suffix must follow a terminal Pyramid and have no CallEvent entry");
+            }
+        }
+        check(total==(clouds?15919u:21195u) && uncalled==(clouds?42u:0u),"CD Event caller inventory changed");
+        check(choices==(clouds?0u:61u),"CD numbered choices changed");
+    }
+}
 void fixtureContexts(const char *directory) {
     const auto installation=xeenTestInstallationDetector().detect(directory);
     check(installation.has_value(),"fixture original installation");
     const XeenCamera start{27,10,10,XeenDirection::North};
     OriginalContext context(*installation,start);
+    cdCallers(context);
     check(arrivalSupport(5,true,start,context.world).status==Status::Supported,
         "lava arrival has a production rule query");
     check(arrivalSupport(10,true,{25,0,0,XeenDirection::North},context.world).status==Status::Supported,
@@ -31,6 +92,11 @@ void fixtureContexts(const char *directory) {
         return eventSupport(r,XeenEventFile{start.mapId,"fixture",true,{r}},
             context.world,context.party,texts,caller);
     };
+    // The preflight can refuse the entire TakeOrGive group before the
+    // interpreter reaches its HowMuch diagnostic. Vary just the gold amount.
+    const auto gold=[&](std::uint8_t amount){return probe(at(start,0,0x0c,{34,amount,0,0,0}));};
+    check(gold(0).status==Status::Unsupported && gold(1).status==Status::Supported,
+        "HowMuch and an ordinary gold payment must be classified separately");
     for(const auto &r:{at(start,7,0x12),at(start,7,0x20,{0,0}),at(start,7,0x01,{0}),
             at(start,7,0x19,{100,100,9})})
         check(probe(r).status==Status::Supported,"valid fixture operation context");

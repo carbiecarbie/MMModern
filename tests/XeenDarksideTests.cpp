@@ -1176,6 +1176,7 @@ void mixedTravel(Inputs &in,const GameInstallation &installation,const XeenSaveS
    check(xeen_state::sameCamera(f.c,keyed?site.destination:start) && loads==1 && settlements==1,"Keyed entrance outcome/load/settlement differs");
    check(f.w.pendingLoadSide()==f.c.mapId.side && !XeenEventDispatchTestAccess::inputPassPending(*f.flow),"Entrance did not reset pending side/input");
    check(f.p.encounterContext->minutes==s.journey->context->minutes && f.p.encounterContext->day==s.journey->context->day && f.p.encounterContext->year==s.journey->context->year,"Entrance charged game/service time");
+   check(f.p.questItems.counts()==s.questItems && f.p.purse==s.journey->purse,"Mixed entrance consumed a key or money");
    if(keyed && mode==2)picture(f.flow->frame(),out/("m104b-entrance-"+std::to_string(site.map)+".ppm"));
    exact(f);
    if(keyed) {
@@ -1189,6 +1190,7 @@ void mixedTravel(Inputs &in,const GameInstallation &installation,const XeenSaveS
     const auto n=site.destination.mapId.number;
     const XeenCamera expected=n==113?XeenCamera{7,11,0,D::South}:n==117?XeenCamera{13,10,5,D::East}:n==121?XeenCamera{19,3,4,D::South}:XeenCamera{2,11,9,D::South};
     check(xeen_state::sameCamera(back.c,expected) && clears==1,"Original mixed return/input clear differs");
+    check(back.p.questItems.counts()==s.questItems && back.p.purse==s.journey->purse,"Mixed return consumed a key or money");
     arrivalMusic(back,random);exact(back);
    }
   }
@@ -1598,19 +1600,43 @@ void mixedMaps(Inputs &in,const GameInstallation &installation,const XeenSaveSna
 }
 
 }
+// Continue from the live save boundary and from the same file in fresh owners.
+// Compare the entire current format, including per-map changes and RNG.
+template<class Action>
+void compareNextAction(Live &live,const std::filesystem::path &path,const char *where,Action next) {
+ auto &in=live.in;
+ const auto before=XeenSaveFormat::encode(live.snapshot());
+ XeenGameplayServices services{live.program,in.resources(),{},in.mapLoader(),in.objectLoader(),{},in.font};
+ xeenSaveGameplay(services,live.w,live.p,live.c,live.f,*live.flow,path,[](auto &,const auto &,const auto &,const auto &){});
+ Live restored(in,XeenSaveFile::read(path));
+ check(XeenSaveFormat::encode(live.snapshot())==before && XeenSaveFormat::encode(restored.snapshot())==before,
+  (std::string("Save or Load changed ")+where).c_str());
+ for(const auto &actor:restored.w.sessionState().regionalActors(restored.c.mapId))
+  if(actor.lifecycle==XeenActorLifecycle::Present)
+   check(!actor.activated && actor.statistics && actor.hp==actor.statistics->baseHp(),"Load did not reset a live monster");
+ next(live);next(restored);
+ check(XeenSaveFormat::encode(live.snapshot())==XeenSaveFormat::encode(restored.snapshot()) &&
+  live.w.sessionState().journeyRandom()==restored.w.sessionState().journeyRandom(),
+  (std::string("First action differs after ")+where).c_str());
+ check(XeenSaveFormat::encode(XeenSaveFile::read(path))==before,"First action overwrote the checkpoint");
+ std::filesystem::remove(path);
+}
+
 // Original Darkside quest chains, run end to end through their own scripts:
 // Ellinger's Energy Disk stages (map 56), the mirror switch (map 43) and a
 // mirror (map 53), the Temple of Bark pool (map 76) and the Dungeon of Death
 // gongs (map 123). Each step crosses an exact save/load.
-void questChains(Inputs &in,const XeenSaveSnapshot &source,const XeenSaveSnapshot &alamar,const XeenSaveSnapshot &world) {
+void questChains(Inputs &in,const XeenSaveSnapshot &source,const XeenSaveSnapshot &alamar,const XeenSaveSnapshot &world,
+ const std::filesystem::path &checkpoint) {
  using D=XeenDirection;const auto dark=[](unsigned n){return XeenMapIdentity{XeenSide::Darkside,std::uint16_t(n)};};
- struct Run {std::string failure;bool textEntry=false;};
+ struct Run {std::string failure;bool textEntry=false,npc=false;};
  // Yes/No prompts take `yes`, WhoWill takes `member`, a typed prompt takes `word`.
  const auto interact=[](Live &live,bool yes,unsigned member,const std::string &word={}) {
   Run run;live.flow->reportManual=[&](const auto &r){if(const auto *e=std::get_if<XeenEventExecutionError>(&r))run.failure=e->message;};
   live.act(InteractionAction{});
   for(unsigned n=0;!live.flow->canSave();++n) {
-   check(n<2000,"Quest Event did not settle");
+   check(n<2000 && !live.flow->endingScore(),"Quest Event did not settle or unexpectedly won");
+   if(const auto request=XeenEventDispatchTestAccess::request(*live.flow);request && request->npc)run.npc=true;
    const auto dialog=live.flow->inputContext(live.flow->frame().presentation()).dialog;
    if(dialog && dialog->textEntry){run.textEntry=true;live.act(TextInputAction{word});live.act(DialogKeyAction{13});}
    else if(dialog && dialog->key(yes?'y':'n'))live.key(yes?'y':'n');
@@ -1653,12 +1679,20 @@ void questChains(Inputs &in,const XeenSaveSnapshot &source,const XeenSaveSnapsho
   for(unsigned n=0;n<4;++n) {
    s.questItems[84]=4;Live short_(in,s);interact(short_,true,0);
    check(short_.p.questItems.at(84)==4 && !short_.f.isSet(XeenSide::Darkside,stage[n]),"Four disks advanced a Kalindra stage");
-   s.questItems[84]=7;Live enough(in,s);interact(enough,true,0);
-   check(enough.p.questItems.at(84)==2 && enough.f.isSet(XeenSide::Darkside,stage[n]),"Five disks did not restore the next Kalindra stage");
+   // Leave enough for a second payment on the first visit only.
+   s.questItems[84]=n==0?12:7;Live enough(in,s);interact(enough,true,0);
+   check(enough.p.questItems.at(84)==s.questItems[84]-5 && enough.f.isSet(XeenSide::Darkside,stage[n]),"Five disks did not restore the next Kalindra stage");
    for(unsigned later=n+1;later<4;++later)check(!enough.f.isSet(XeenSide::Darkside,stage[later]),"A Kalindra stage was skipped");
    check(enough.p.questFlags.isSet(XeenSide::Darkside,23)==(n<3),"Ellinger's quest flag is kept until the last stage");
    for(auto id:ids)check(enough.p.roster.at(id).awards[74]==(n==3?1:0),"Ellinger's award is given only by the last stage");
-   s=reload(enough);
+   s=enough.snapshot();
+   compareNextAction(enough,checkpoint,"an Energy Disk delivery",[&](Live &l) {
+    interact(l,true,0);
+    if(n==0) {
+     check(l.p.questItems.at(84)==2 && l.f.isSet(XeenSide::Darkside,stage[1]) && !l.f.isSet(XeenSide::Darkside,stage[2]),
+      "Second payment did not restore exactly the next Kalindra stage");
+    } else check(XeenSaveFormat::encode(l.snapshot())==XeenSaveFormat::encode(s),"Ellinger changed progress with two disks left");
+   });
   }
   s.questItems[84]=9;Live done(in,s);interact(done,true,0);done.unchanged(s);
  }
@@ -1733,17 +1767,24 @@ void questChains(Inputs &in,const XeenSaveSnapshot &source,const XeenSaveSnapsho
   check(live.p.questItems.at(53)==s.questItems[53],"Alamar without Corak gave the Cube of Power");
   for(auto id:s.activeRosterIds)check(live.p.roster.at(id).conditions[unsigned(XeenCondition::Dead)] && !live.p.roster.at(id).awards[75],"Alamar without Corak spared or rewarded a member");
  }
- {std::cout<<"World altar with the awards on member 2"<<std::endl;
-  // Map 129 (13,15) tests awards 61..64 on member 1 only; on member 2 the
-  // altar explains itself and takes nothing.
-  auto s=world;const auto first=s.activeRosterIds.at(0),second=s.activeRosterIds.at(1);
-  for(unsigned award=61;award<=64;++award) {
-   check(s.characters[first].awards[award],"World preset lacks a required award");
-   s.characters[first].awards[award]=0;s.characters[second].awards[award]=1;
+ {std::cout<<"World altar missing one requirement"<<std::endl;
+  // Everyone else has every award. Only the first member's awards count.
+  const auto start=at(in,world,{dark(129),13,15,D::North});
+  const auto first=start.activeRosterIds.front();
+  check(start.questItems[8]==1 && start.questItems[53]==1,"Missing World preset item");
+  for(auto id:start.activeRosterIds)for(unsigned award=61;award<=64;++award)
+   check(start.characters[id].awards[award],"Missing World preset award");
+  for(unsigned missing:{8u,53u,61u,62u,63u,64u}) {
+   auto s=start;
+   if(missing<61)s.questItems[missing]=0;
+   else s.characters[first].awards[missing]=0;
+   Live live(in,s);
+   const auto result=interact(live,true,0);
+   check(result.npc && !live.flow->endingScore() && !live.p.worldCompleted,
+    ("Altar did not explain missing requirement "+std::to_string(missing)).c_str());
+   live.unchanged(s);
+   check(XeenSaveFormat::encode(live.snapshot())==XeenSaveFormat::encode(s),"Altar refusal changed the save");
   }
-  s=at(in,s,{dark(129),13,15,D::North});Live live(in,s);interact(live,false,0);
-  check(!live.flow->endingScore() && !live.p.worldCompleted,"Awards on member 2 won World of Xeen");
-  live.unchanged(s);
  }
  std::cout<<"Darkside quest chains passed\n";
 }
@@ -2077,7 +2118,7 @@ void exactRestores(Inputs &in,const XeenSaveSnapshot &source) {
 }
 // Both sides in one game: a Clouds Event, the Pyramids both ways, Ellinger,
 // the Clouds repeat and the fourth head, with an exact round trip after each.
-void crossing(Inputs &in,const XeenSaveSnapshot &start) {
+void crossing(Inputs &in,const XeenSaveSnapshot &start,const std::filesystem::path &checkpoint) {
  using D=XeenDirection;const auto dark=[](unsigned n){return XeenMapIdentity{XeenSide::Darkside,std::uint16_t(n)};};
  const auto C=XeenSide::Clouds,DS=XeenSide::Darkside;
  const auto bank=[](const XeenGameFlags &f,XeenSide side){std::vector<bool> v;for(unsigned i=0;i<256;++i)v.push_back(f.isSet(side,i));return v;};
@@ -2095,7 +2136,12 @@ void crossing(Inputs &in,const XeenSaveSnapshot &start) {
  auto c=bank(live->f,C),d=bank(live->f,DS);auto qc=quests(live->p.questFlags,C),qd=quests(live->p.questFlags,DS);
  const auto unchanged=[&]{return bank(live->f,C)==c && bank(live->f,DS)==d && quests(live->p.questFlags,C)==qc && quests(live->p.questFlags,DS)==qd;};
  travel({23,8,10,D::North});use(*live);
- check(xeen_state::sameCamera(live->c,{dark(29),25,21,D::North}) && unchanged(),"Clouds Pyramid crossing differs");roundTrip("the Clouds Pyramid");
+ check(xeen_state::sameCamera(live->c,{dark(29),25,21,D::North}) && unchanged(),"Clouds Pyramid crossing differs");
+ compareNextAction(*live,checkpoint,"the Clouds Pyramid",[&](Live &l) {
+  l.act(NavigationAction::MoveForward);l.settle();
+  check(xeen_state::sameCamera(l.c,{dark(29),25,22,D::North}) && l.p.questItems.counts()==counters,
+   "First step in Castleview moved or changed quest items unexpectedly");
+ });
  travel({dark(56),4,8,D::West});use(*live);
  check(live->p.questFlags.isSet(DS,23) && live->f.isSet(DS,114) && bank(live->f,C)==c && quests(live->p.questFlags,C)==qc,"Ellinger wrote the wrong banks");
  roundTrip("Ellinger");
@@ -2162,9 +2208,10 @@ int main(int argc,char **argv) {
   if(argc==4 && std::string(argv[3])=="repeats"){boundedRepeats(in,quiet(in,preset));interleavedChain(in,quiet(in,preset));return 0;}
   if(argc==4 && std::string(argv[3])=="restores"){exactRestores(in,quiet(in,preset));return 0;}
   if(argc==4 && std::string(argv[3])=="keys"){continuationKeys(in,quiet(in,preset));return 0;}
+  auto checkpoint=save;checkpoint.replace_extension(".checkpoint.mmsave");
   if(argc==4 && std::string(argv[3])=="crossing") {
    auto clouds=save;clouds.replace_filename(save.stem().string()+"-clouds.mmsave");developer::generateTestSave(*installation,"m101-pyramid-clouds",clouds);
-   const auto start=XeenSaveFile::read(clouds);std::filesystem::remove(clouds);crossing(in,start);return 0;
+   const auto start=XeenSaveFile::read(clouds);std::filesystem::remove(clouds);crossing(in,start,checkpoint);return 0;
   }
   if(argc==4 && std::string(argv[3])=="cd-disc"){cdDiscSelection(in,*installation);return 0;}
   if(argc==4 && std::string(argv[3])=="partc"){partCEvents(in,quiet(in,preset),out);return 0;}
@@ -2172,7 +2219,7 @@ int main(int argc,char **argv) {
   if(argc==4 && std::string(argv[3])=="quests") {
    auto alamar=save,world=save;alamar.replace_filename(save.stem().string()+"-alamar.mmsave");world.replace_filename(save.stem().string()+"-world.mmsave");
    developer::generateTestSave(*installation,"m106-alamar",alamar);developer::generateTestSave(*installation,"m106-world",world);
-   questChains(in,quiet(in,preset),XeenSaveFile::read(alamar),XeenSaveFile::read(world));return 0;
+   questChains(in,quiet(in,preset),XeenSaveFile::read(alamar),XeenSaveFile::read(world),checkpoint);return 0;
   }
   if(argc==4 && std::string(argv[3])=="mixed"){mixedMaps(in,*installation,preset,out);return 0;}
   partBEvents(in,quiet(in,preset),out);if(argc==4)return 0;
