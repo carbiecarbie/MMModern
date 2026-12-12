@@ -1930,14 +1930,14 @@ ordinary non-spell actions reach them too; C2 must reuse those helpers.
 
 ## CD and Text presentation gaps
 
-These are existing presentation gaps, excluded from M83 under the
-maintainer's 2026-10-22 rule; they do not gate implemented Clouds dialogs.
+M83 excluded these presentations under the maintainer's 2026-10-22 rule.
+The table records which ones later became playable.
 
 | Presentation | Evidence and current boundary |
 | --- | --- |
 | Auxiliary F10 | Explicit stop at `0x1be38`, resume command 0x88 at `0x1bf3d -> 0x3d984`. MMModern has no corresponding action or presentation; it does not synthesize this pause/resume sequence. F8 replay is also omitted by maintainer decision. |
-| Numeric Choose123 | Text readers `0x24cb9`, `0x24ccd`, `0x24cfb`, `0x24d0f` position controls and restore the retained NPC. The numeric-choice Event opcode 48 is outside `XeenEventDecoder`'s supported subset; its helper is not implemented. Arena number entry is a different presentation. |
-| Darkside map-29 exception | `0x26a7d`, `0x26a83`, `0x291d8` temporarily clear/restore Text off. Darkside is outside this milestone. |
+| Numeric Choose123 | Text readers `0x24cb9`, `0x24ccd`, `0x24cfb`, `0x24d0f` position controls and restore the retained NPC. [M103](../milestone-103-plan.md) implemented Event opcode 48, including the compact Text-off layout. Arena number entry is a different presentation. |
+| Darkside map-29 exception | `0x26a7d`, `0x26a83`, `0x291d8` temporarily clear/restore Text off. The Event at Castleview (30,20) forces text for its presentation and preserves the player's setting. |
 
 The implemented YesNo helper retains Text-off control placement; ordinary
 NPC modes 0/1 and passive mode 2 use their distinct polling paths. Ordinary

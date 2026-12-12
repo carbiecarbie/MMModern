@@ -1125,6 +1125,19 @@ endif()
 	target_link_libraries(mmodern_save_format_tests PRIVATE mmodern_xeen ZLIB::ZLIB)
 	mmodern_part_a_test(NAME xeen_save_format COMMAND mmodern_save_format_tests)
 
+	add_executable(mmodern_campaign_pilot tests/XeenCampaignPilot.cpp)
+	target_link_libraries(mmodern_campaign_pilot PRIVATE mmodern_app mmodern_xeen mmodern_platform_sdl SDL2::SDL2 mmodern_platform_libs)
+	target_link_options(mmodern_campaign_pilot PRIVATE
+		"LINKER:--wrap,${XEEN_WRAP_PRESENTATION_CLOCK}"
+		"LINKER:--wrap,${XEEN_WRAP_PLAY_GAMEPLAY}"
+		"LINKER:--wrap,${XEEN_WRAP_SHOW_INTERACTIVE}"
+		"LINKER:--wrap,${XEEN_WRAP_SLOT_DIRECTORY}")
+	add_dependencies(mmodern_campaign_pilot mmodern_save_dump)
+	mmodern_data_test(NAME xeen_campaign_pilot COMMAND mmodern_campaign_pilot
+		"${MMODERN_XEEN_DATA_DIR}" "$<TARGET_FILE:mmodern_save_dump>")
+	mmodern_test_properties(xeen_campaign_pilot PROPERTIES
+		ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software")
+
 	add_executable(mmodern_darkside_tests tests/XeenDarksideTests.cpp)
 	add_executable(mmodern_outdoor_spawn_tests tests/XeenOutdoorSpawnTests.cpp)
 	target_link_libraries(mmodern_outdoor_spawn_tests PRIVATE mmodern_app)
@@ -1693,7 +1706,7 @@ endif()
 	# processes / drives a CLI witness executable.
 	set(xeen_process_tests
 		xeen_clouds_invariant_b1b2
-		xeen_new_game_process
+		xeen_new_game_process xeen_campaign_pilot
 		xeen_rest_original xeen_equipment_original
 		xeen_scene_inventory_original
 		xeen_resource_cold_original

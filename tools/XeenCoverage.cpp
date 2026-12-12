@@ -444,7 +444,7 @@ std::string cloudsEventScope(const Census &census) {
     }
     std::ostringstream out;out<<"## Clouds Event scope\n\n| Classification | Mechanic/reason rows | Instructions |\n| --- | ---: | ---: |\n";
     for(unsigned i=0;i<labels.size();++i)out<<"| "<<labels[i]<<" | "<<rows[i]<<" | "<<uses[i]<<" |\n";
-    out<<"\nThese classifications retain the support results below. Clouds mirror results 40 (showtime) and 62 (bloopers) are supported; results 60/61 remain excluded paths inside ConfirmWord, not separate instruction rows. "
+    out<<"\nThese classifications retain the support results below. Clouds mirror results 40 (showtime), 60 (showdown), 61 (genesis) and 62 (bloopers) are handled inside ConfirmWord and share its instruction rows. "
         "Census limits are uncalled off-map records, the dead map-49 service suffix and any real isolated self-loop safety limit. "
         "Destination admission remains separate from operation support. Darkside ordinary maps use their actual side admission.\n\n";
     return out.str();

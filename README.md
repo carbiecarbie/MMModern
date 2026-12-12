@@ -23,11 +23,11 @@ but where ScummVM and DOS behave differently it follows DOS. The
 
 ## What works today
 
-Clouds of Xeen and Darkside of Xeen can both be played from a new game to
-their endings, and winning World of Xeen plays its own ending too. Clouds has
-been checked from the start through Lord Xeen to the ending. Darkside hasn't
-been played through in one go yet, so expect more bugs there than in Clouds.
-[Reports](#reporting-a-problem) are very welcome.
+All three endings work. We have checked Clouds of Xeen through Lord Xeen and
+tested Darkside quests and the World of Xeen ending in separate sessions.
+We still need to verify a full campaign with the same party. If you get
+stuck or lose progress after loading a save, please
+[report where it happened](#reporting-a-problem).
 
 What you get today:
 
@@ -139,9 +139,9 @@ The [player guide][guide] covers what this page leaves out:
 - [Sound][guide-sound]: choosing the original sound devices, and MT-32 ROMs.
 - [Saves][guide-saves] and [where MMModern keeps its files][guide-files].
 
-While MMModern is at 0.x, a new release may change the save format, and
-saves from older releases then stop loading. Compatibility will be
-reconsidered for 1.0.
+Releases 0.16.0 through 0.20.1 use save format v26. During 0.x, a new
+release may still change the format and stop loading older saves. Back up
+your [saves][guide-saves] before updating.
 
 ## Reporting a problem
 

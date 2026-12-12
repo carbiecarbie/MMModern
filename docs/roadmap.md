@@ -1,26 +1,58 @@
 # MMModern - Roadmap
 
-**M117 is the latest completed and accepted milestone**
-([plan](milestone-117-plan.md)), after M116
-([plan](milestone-116-plan.md)).
+**[M118 — Campaign pilot](milestone-118-plan.md) is the latest completed
+and accepted milestone.**
 [Project status](project-status.md) describes what is playable now;
 [project history](project-history.md) records each completed milestone.
 Reference provenance belongs to [dependencies](dependencies.md).
 
 The project's goal is a **faithful reimplementation** of the original games
-(see [AGENTS.md](../AGENTS.md)). Every milestone below reproduces original
-behavior; quality-of-life options are a later, opt-in decision.
+(see [AGENTS.md](../AGENTS.md)). Original behavior stays the default.
+Approved quality-of-life options are off unless the player enables them.
 
 ## Where we are
 
 <a id="current-planning-state"></a><a id="m28---durable-bounded-encounter-completion-and-revisit"></a><a id="approved-m33-m35-arc"></a>
 
-Clouds of Xeen, Darkside of Xeen and World of Xeen play from a new game to
-their endings on the CD edition's data, on Windows, Linux and the Steam
-Deck, in English or with the Russian fan translation. Release 0.19.0 has all
-of that, plus the opt-in game controller support (M115). The optional CRT
-profiles (M117) are available in the development build. What is still open is under
-[later goals](#later-goals).
+The latest public release is [0.20.1](https://github.com/carbiecarbie/MMModern/releases/tag/v0.20.1).
+The English World of Xeen CD edition runs on Windows, Linux and Steam Deck.
+Players can opt into the old-games.ru Russian translation, a game controller
+or either CRT profile. All three endings work. The campaign pilot follows
+one party from Vertigo to Castleview and back. Jethro's quest survives a
+restart, and the return trip matches continuous play. A full campaign with
+one party remains unverified.
+
+## Towards 1.0
+
+Keep the current games, editions and platforms fixed during stabilization.
+Prioritize failures that prevent starting, continuing or finishing a game.
+
+Before extending campaign coverage, decide with the maintainer whether to
+take one party through all three endings or focus on the remaining high-risk
+quest transitions.
+
+1. **M119 — Review by player impact.** Check progression, saves and endings
+   first, then combat, travel, services, input, fidelity and installation.
+   Trace unsupported cases to actual CD use and distinguish missing behavior
+   from original quirks and approved deviations. Reproduce defects and keep
+   regression tests. Review performance and maintainability where they affect
+   play or test reliability.
+2. **M120 — Save compatibility (Tier A).** Validate real v26 saves from
+   all six releases from 0.16.0 through 0.20.1. Keep schema 9 and content 14.
+   Check cross-platform restarts in Darkside, mixed maps and completed
+   games. Test failed writes, damaged files and protected slots.
+   The goal for 1.x is to keep reading these saves and those from earlier
+   1.x releases with matching game data. The 0.x policy still applies.
+3. **M121 — Release validation.** Test the Windows zip and Linux AppImage
+   on clean installations and upgrades, including Steam Deck. Check controls,
+   audio, filters, Russian text, diagnostics and player instructions. Offer
+   0.21.0 as a public preview for 14 days. Check reports and retest fixes.
+   A lack of reports does not replace our checks or delay release by itself.
+
+Release 1.0.0 after the maintainer accepts the campaign evidence and save
+compatibility, both native suites and CI pass, the distributed packages
+work and no known defect blocks launching, retaining progress or finishing.
+Document remaining limitations. After 1.0, prioritize maintenance.
 
 ## Completed arcs
 
@@ -136,40 +168,25 @@ release 0.15.1 (2026-11-02).
 
 ## Later goals
 
-Roughly in this order, each with its own decision and plan:
+GitHub CI ([M109](milestone-109-plan.md)), the Russian translation
+([M110](milestone-110-plan.md)), Steam Deck and native Linux
+([M112](milestone-112-plan.md)–[M114](milestone-114-plan.md)), controller
+support ([M115](milestone-115-plan.md)) and the two optional CRT profiles
+([M116](milestone-116-plan.md), [M117](milestone-117-plan.md)) have shipped.
 
-1. Automated builds and tests on GitHub. Done: M109 (Tier A,
-   [plan](milestone-109-plan.md), accepted 2026-11-03). Tests on the
-   original data stay local, because that data cannot be published.
-2. Other systems. Done: the Steam Deck through Proton
-   (M112, [plan](milestone-112-plan.md)), the native Linux build and its CI
-   job (M113, [plan](milestone-113-plan.md)), and a setup screen inside the
-   game that can also serve Android, with an AppImage
-   (M114, [plan](milestone-114-plan.md)).
-3. Saves that survive updates, when compatibility is revisited for 1.0.
-4. A study of the community MM3 conversion
-   ([mm345-conversion](https://github.com/hooby3dfx/mm345-conversion)), then
-   mod support and modding tools.
-5. Opt-in extras: things the original never had, each one an option that is
-   off by default, so the game stays faithful unless the player turns it on.
-   Game controller support is done: M115 (Tier A,
-   [plan](milestone-115-plan.md), accepted 2026-11-10), and so are the
-   picture filters: M116 (Tier B, [plan](milestone-116-plan.md), accepted
-   2026-11-11). [M117](milestone-117-plan.md) (Tier B, accepted 2026-11-14) replaced
-   the classic filters with two optional OpenGL CRT profiles. Still to
-   study: switching between the original sound
-   devices while playing, and possibly some interface improvements.
-6. Other language editions of the original. Russian is done: M110 (Tier A,
-   [plan](milestone-110-plan.md), accepted 2026-11-03) lays the old-games.ru
-   fan translation over the CD edition. A reader of Russian has not yet
-   checked the text in play.
-7. **To evaluate:** whether to support Swords of Xeen, a standalone game on
-   the same engine by the fan group Catware; the maintainer decides
-   (2026-11-02). It keeps Darkside's formats in one archive (`swrd.cc`), and
-   the pinned reference supports it as its own game type with about 70
-   differences. It would need a game profile and a save format change
-   (Tier A), and its own analysis of `swords.exe` and its `xeen.dat` as DOS
-   evidence.
+These ideas are outside 1.0 and carry no release commitment.
+
+- Other platforms, including [macOS](https://github.com/carbiecarbie/MMModern/pull/3),
+  and other language editions.
+- Studying the community [MM3 conversion](https://github.com/hooby3dfx/mm345-conversion),
+  [mod support](https://github.com/carbiecarbie/MMModern/issues/6) and tools.
+  [Real 3D rendering](https://github.com/carbiecarbie/MMModern/issues/5)
+  is a separate community experiment.
+- Swords of Xeen, a standalone game with its own data and rules. Support
+  would need a separate game profile, DOS evidence and a Tier A save decision.
+- DOS save import, support for older save formats, additional sound drivers,
+  switching devices during play, optional interface changes and further
+  test speed improvements.
 
 ## Review cadence
 

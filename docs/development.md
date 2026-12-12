@@ -11,9 +11,10 @@ suffices. A pre-existing CD `GAME` folder (or its parent) is also accepted with
 all three archives and an uncompressed English DOS UI module: supply
 `--ui-data <path-to-XEEN.DAT>` or an unambiguous `WORLD` sibling. A bare `GAME`
 copy has no UI text. Conflicting or ambiguous sources and packed DATs fail clearly.
-By default, the installed `WORLD/XEEN.CFG` sits beside the UI module;
-MMModern never creates or writes it. Player entry can instead use an owned
-CFG, as described below. `--xeen-cfg <path>` selects a different read-only CFG
+By default, the installed `WORLD/XEEN.CFG` sits beside the UI module.
+A file at the disc root cannot replace it. MMModern never creates or writes
+the installed file. Player entry can use an owned CFG, as described below.
+`--xeen-cfg <path>` selects a different read-only CFG
 for every game entry mode, including the title and its intros and ending. A
 missing selected file fails startup instead of falling back to the installed CFG. Loose game
 resources still come from the directory containing the installed UI module.
@@ -123,8 +124,9 @@ mmodern --inspect-map|--inspect-party|--inspect-events <game-directory> ...
 - `--sound-setup` lists the installer rows (keys 1-9, then 0), their available
   questions and current answers. Supply both row keys and exactly the answers
   their questions require; numeric port answers accept `0x` hexadecimal.
-  Unasked fields and the base CFG's 29- or 30-byte length are retained. Writes
-  publish an owned CFG atomically; `--reset` removes it even if malformed.
+  Setup preserves unasked fields and the base CFG's length of 28, 29 or 30
+  bytes. It writes the owned CFG atomically. `--reset` removes it even if
+  malformed.
   `--xeen-cfg` does not select a sound-setup base: setup always edits the owned
   CFG, based on it or the installed CFG.
   `MMODERN_PLAYER_DIR` is an absolute test override for the owned CFG and

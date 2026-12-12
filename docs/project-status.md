@@ -1,11 +1,13 @@
 # MMModern - Project Status
 
-The latest completed milestone is M117, accepted on 2026-11-14. It
-replaces the eleven M116 scalers with two optional CRT profiles.
-[Milestone plan](milestone-117-plan.md). Earlier milestones are in
-[project history](project-history.md), direction is in the
-[roadmap](roadmap.md), and build and dependency setup is in
-[dependencies](dependencies.md).
+The latest completed milestone is [M118](milestone-118-plan.md), accepted
+on 2026-12-12. The same party can leave Vertigo, take Jethro's quest in
+Castleview and return to Clouds with the quest still in the journal.
+The campaign test verifies this trip both with and without a restart.
+
+See [project history](project-history.md) for earlier milestones, the
+[roadmap](roadmap.md) for next steps and [dependencies](dependencies.md)
+for the build setup.
 
 MMModern aims to be a faithful reimplementation of the original games;
 approved deviations are listed in
@@ -332,9 +334,11 @@ need no original data
   omitted by maintainer decision. SDL's resampler plays FM and CD audio up
   to about 0.07% fast, which is inaudible
   ([audio rules](rules/audio.md#sdl-resampler-rate-limitation)).
-- Darkside: the [census](coverage.md#darkside-largest-gaps) lists no
-  Darkside gap.
-- Russian: a reader of Russian has not yet checked the text in play.
+- All 21,195 Darkside Event instructions pass the [isolated checks](coverage.md#darkside-totals).
+  We have yet to confirm the whole campaign with one party.
+- A [Russian player report](https://github.com/carbiecarbie/MMModern/issues/2#issuecomment-6645187490)
+  confirms the main menu, difficulty selection and start of World of Xeen
+  in 0.17.0. Later quests and endings still need a reader's confirmation.
 - Linux: the AppImage is x86-64 only, and there is no Flatpak. Under Proton
   the Windows launcher's Sound setup and Language windows do not run; the
   native AppImage replaces that route on a Steam Deck.

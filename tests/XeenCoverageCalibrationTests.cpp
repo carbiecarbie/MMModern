@@ -32,6 +32,7 @@ int main(int argc,char **argv) {
         std::set<std::string> supported,supportedServices,skillWalls,lightingRows;
         std::array<unsigned,6> townSites{};unsigned arenaSites=0;
         unsigned darkMaps=0,mixedMaps=0;std::array<unsigned,2> pyramidSites{};
+        bool numericEvent=false,numericScreen=false;
         while(std::getline(input,line)) {
             if(line=="## Clouds detail")clouds=true;
             if(line=="## Darkside detail") {clouds=false;darkside=true;}
@@ -39,6 +40,11 @@ int main(int argc,char **argv) {
             if(line.rfind("### ",0)==0)dimension=line.substr(4);
             std::stringstream stream(line);std::vector<std::string> columns;std::string column;
             while(std::getline(stream,column,'|'))columns.push_back(trim(column));
+            // The manual screen checklist and the CD census describe the same M103 prompt.
+            if(columns.size()==5 && columns[1]=="Choose123") {
+                require(columns[2]=="supported","Choose123 is missing from supported screens");
+                numericScreen=true;
+            }
             if(columns.size()!=7)continue;
             const auto &mechanic=columns[1],&status=columns[2],&reason=columns[6];
             if(status!="supported" && status!="partial" && status!="unsupported" && status!="unclassified")continue;
@@ -54,6 +60,11 @@ int main(int argc,char **argv) {
                     "Monster species movement refusal: "+mechanic+" / "+reason);
                 if(clouds && mechanic.rfind("xeen.mon 59 ",0)==0) {require(status=="supported","Water Dragon species is not supported: "+reason);++waterDragon;}
                 if(darkside && mechanic.rfind("dark.mon 59 ",0)==0) {require(status=="supported","Vulture Roc species is not supported: "+reason);++vultureRoc;}
+            }
+            if(darkside && dimension=="Events" && mechanic=="48 ChooseNumeric") {
+                require(status=="supported" && columns[3]=="61" && columns[4]=="31",
+                    "Darkside numbered choices must work at all 61 sites on 31 maps");
+                numericEvent=true;
             }
             if(darkside && dimension=="Map features" && mechanic=="Journey map admission") {
                 if(status=="supported")darkMaps+=std::stoul(columns[3]);
@@ -136,6 +147,7 @@ int main(int argc,char **argv) {
         require(waterDragon==2 && vultureRoc==2,"Species 59 species and movement rows are missing from the census");
         require(movement>=4,"Monster movement rows are missing from the census");
         require(lightingRows.size()==3 && skillWalls.size()==7,"Lighting/traversal consumer census rows are missing");
+        require(numericEvent && numericScreen,"ChooseNumeric needs both its Event and its Choose123 screen");
         require(darkMaps==129 && mixedMaps==0,"Ordinary/mixed Darkside admission inventory changed");
         std::cout<<"Vertigo calibration: "<<gaps<<" documented gap rows; "<<unused<<" unresolved-subroutine exceptions; accepted effects and services supported\n";
         return 0;

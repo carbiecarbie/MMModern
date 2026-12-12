@@ -174,10 +174,11 @@ no ROMs. The launcher reports whether it identified them.
 Tab, or a click on the gem, opens the control panel with Save, Save As, Load
 and Quit, as in the original. There are ten slots.
 
-While MMModern is at 0.x there is one save format, and a new release may
-change it. A save from an older release then shows as "Unavailable".
-Choosing it tells you why, and New can overwrite that slot after you
-confirm. Compatibility will be reconsidered for 1.0.
+Versions 0.16.0 through 0.20.1 use save format v26. Before updating,
+quit the game and copy the `Saves` folder from your [user folder](#where-mmmodern-keeps-its-files)
+to a safe place. During 0.x a release may still change the format.
+An older format then shows as "Unavailable". Choose the slot to see why.
+New can replace a recognized older save after you confirm.
 
 A save only works with the game data it was made with. The original games
 and ScummVM cannot read it.

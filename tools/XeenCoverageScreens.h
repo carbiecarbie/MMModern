@@ -23,7 +23,8 @@ services and entrance scenes included. Dialog identifiers below are reference id
 | Dismiss | supported | Member choice by F1-F6 or portrait, last-member refusal, Escape key and button | XeenEventFlow |
 | PartyDialog | supported | Roster list, recruit 1-4, Up/Down, Delete, Remove, Create, F1-F6 sheet and Exit | XeenEventFlow (XeenInnFlow.cpp) |
 | Quests | supported | Quest Items, Current Quests, Auto Notes; arrows/keypad, Page Up/Down, Home/End, mouse buttons, Exit; exploration and Items, including combat | XeenEventFlow |
-| Choose123 / HowMuch | unsupported | Numeric Choose123 opcode 48 and TakeOrGive HowMuch unavailable | XeenEventInterpreter |
+| Choose123 | supported | ChooseNumeric (opcode 48) accepts keys and clicks. The last number cancels. Escape is ignored. | XeenEventInterpreter / XeenEventPresenter |
+| HowMuch | unsupported | TakeOrGive amount prompt unavailable | XeenEventInterpreter |
 | SelectElement | supported | Fire, Electricity, Cold, Acid, cancel | XeenCastingUi |
 | LloydsBeacon | supported | Set and Return across admitted resource-backed maps on both sides; same-map Return retains actors | XeenCastingUi |
 | Teleport | supported | Distance, cancel | XeenCastingUi |
@@ -38,10 +39,10 @@ services and entrance scenes included. Dialog identifiers below are reference id
 | CharacterInfo | supported | Stats and popups, Items, Awards, Quick Ref, Exchange, Exit; original combat Exchange refusal | XeenCharacterDialogFlow |
 | ControlPanel | supported | Save, Save As, Load, Quit, Mr Wizard (in combat too), Efx, Music, Speech, Text work | XeenEventFlow |
 | ItemsDialog | supported | Categories, Equip, Remove, Discard, transfer, Use, Quest, Exit; free combat equipment/Discard/transfer, combat-party recipients, main-screen Use; original sheet Use refusal in combat; Recharge/Enchant/Gold supported | XeenInventoryFlow |
-| Input / StringInput / NumericInput | partial | Save names, Bank amounts, Arena level, Event passwords and mirrors work; Choose123 and TakeOrGive HowMuch unavailable | XeenTitleFlow / XeenEventPresenter |
+| Input / StringInput / NumericInput | partial | Save names, Bank amounts, Arena level, Event passwords, mirrors and numbered choices work. TakeOrGive HowMuch remains unavailable. | XeenTitleFlow / XeenEventPresenter |
 | SpellsDialog / CastSpell / SpellOnWho | supported | Select, Buy, Info, rows, scroll, Cast, New, member choice, cancel; all 76 Clouds spell effects | XeenCastingUi |
 | Tavern | supported | Food, Drink, Tip, Rumors, member selection, Sign In and Exit work | XeenEventFlow |
-| LocationMessage / NPC | partial | Acknowledge and Yes/No; other NPC modes unavailable | XeenEventPresenter |
+| LocationMessage / NPC | partial | Yes/No, acknowledgement and passive text (modes 0–2). Higher NPC modes are unavailable. | XeenEventPresenter |
 | PleaseWait | unclassified | Reference helper; no separately identified equivalent screen | — |
 | CreditsScreen | supported | Four original pages, acknowledge | XeenTitleFlow |
 | DifficultyDialog | supported | Adventurer, Warrior | XeenTitleFlow |

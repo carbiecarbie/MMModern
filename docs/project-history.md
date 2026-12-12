@@ -452,3 +452,9 @@ CRT VGA and CRT Phosphor replaced the eleven classic scalers. Both ship with
 the game. On the Steam Deck at 1280x800 the maintainer found walking and
 combat as fluid with either profile as with filtering off.
 [Plan](milestone-117-plan.md).
+
+**M118 - Campaign pilot** (Tier B, accepted 2026-12-12).
+One party travels from New Game in Vertigo to Castleview and brings
+Jethro's quest back to Clouds. Continuous play and a title-screen reload
+in a fresh process produce the same party and world state on return.
+[Plan](milestone-118-plan.md).
