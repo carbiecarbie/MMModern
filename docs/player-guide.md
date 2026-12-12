@@ -1,9 +1,43 @@
 # Player guide
 
-The [README](../README.md) covers downloading and starting the game, and
-[controls](controls.md) lists every key and the controller layout. This page
-has the rest: the Steam Deck, the Russian translation, display and sound
-options, saves, and where MMModern keeps its files.
+Start with [Download and play](../README.md#download-and-play).
+If you already play, [back up your profile before upgrading](#upgrading).
+See [controls](controls.md) for the full keyboard and controller layouts.
+
+## Upgrading
+
+**Using Proton?** Follow the [Proton upgrade steps](#upgrading-on-proton)
+instead of the native installation steps below.
+
+1. Quit the game and launcher. Copy the entire
+   [user folder](#where-mmmodern-keeps-its-files) somewhere safe outside
+   the game and program folders. Keep every subfolder of `Saves`.
+   `settings.ini` also keeps ending replays unlocked at the title.
+2. Keep the old download. On Windows extract the new ZIP to an empty
+   folder and open its `MMModern.bat`. On Linux make the new AppImage
+   executable and open it. In Steam, point your existing native shortcut
+   at the new file.
+3. Use the same account and CD installation. Check the selected folder,
+   language and sound. Load a familiar save, move, then use **Save As**
+   in an empty slot. Restart and load the new slot to verify your progress.
+
+### Upgrading on Proton
+
+Close the game. Back up the entire [shortcut's profile](#with-the-windows-package-through-proton)
+first. Keep the same Steam shortcut, name, target path and launch options.
+Move the old program folder aside and put the contents of the newly
+extracted folder at the old location. Check that the shortcut still points
+directly to `mmodern.exe`. A different prefix can show an empty slot list.
+Native Linux and Proton have separate profiles. Start the same shortcut
+and verify your settings and progress as in step 3 above.
+
+### Restoring a backup
+
+**If your saves disappear**, stop before starting a new party. Check your
+user folder, Steam prefix and CD data. Compare the subfolders of `Saves`
+with your backup. To roll back, close the program, move the changed profile
+aside, restore a copy of the backup to its original location and reopen the
+previous version. Keep both copies until you've loaded the right party.
 
 ## Steam Deck
 
@@ -12,8 +46,10 @@ for the game folder, sound, language and controller. The Windows package also
 runs through Proton, but its launcher does not, so the game folder goes into
 the shortcut's launch options.
 
-Either way, first copy your World of Xeen game folder to the Deck, or install
-the GOG game with a launcher such as Heroic.
+First install the English CD edition with a launcher such as Heroic or
+copy the complete installation to the Deck. Keep `WORLD`, the disc images,
+their `.INS` files and `MUSIC` together. See [game data sources](development.md#game-data-sources)
+for a plain CD copy.
 
 ### With the Linux AppImage
 
@@ -43,8 +79,13 @@ Start the shortcut from Game Mode. The launcher's **Sound setup** and
 **Language** windows do not run under Proton, so the game uses the sound
 devices of the installed game.
 
-The shortcut's files are inside its Proton prefix, in
-`~/.local/share/Steam/steamapps/compatdata/<shortcut-id>/pfx/drive_c/users/steamuser/AppData/Local/MMModern/`.
+The Proton prefix is the Windows environment Steam keeps for this shortcut.
+In Desktop Mode, show hidden files. In the default Steam library, open
+`~/.local/share/Steam/steamapps/compatdata/`. Inside the shortcut's numbered
+folder, follow `pfx/drive_c/users/steamuser/AppData/Local/MMModern/`.
+Identify the profile by its log date and the game path in `mmodern.log`.
+Check other Steam libraries if the folder is missing.
+
 Edit `window.ini` there while the game is closed. `aspect=square` fills the
 Deck's 1280x800 screen, where the default `aspect=4:3` leaves side borders,
 and `controller=on` turns on the game controller support. With the controller
@@ -108,11 +149,17 @@ and the recorded speech come from the CD, so the speech stays English. The
 keyboard follows the Russian program: letters type Cyrillic by their
 position on a Russian keyboard, whatever your system layout, and Shift gives
 capitals. The Russian program's own key oddities are kept, and
-[controls](controls.md) lists them. Russian and English games share the same
-saves.
+[controls](controls.md) lists them.
 
-A Russian reader hasn't checked the translation's text in play yet, so
-reports are welcome.
+Both languages share the same slots. The English font can display symbols
+in place of a Cyrillic save name. Note the slot number before switching
+languages. You can still load that slot in English. If the translation
+folder goes missing, MMModern falls back to English and includes the reason
+in **Copy diagnostics**.
+
+[A player confirmed the menu, difficulty selection and start of the game
+in 0.17.0](https://github.com/carbiecarbie/MMModern/issues/2#issuecomment-6645187490).
+Reports on later quests and endings are welcome.
 
 ## Display
 
@@ -136,8 +183,9 @@ During play, F11 cycles through Off, CRT VGA and CRT Phosphor. The name
 appears for about two seconds and the player entry remembers the choice.
 In `window.ini` the corresponding values are `off`, `crt-vga` and
 `crt-phosphor`. A name from an older build or an unknown value selects
-Off. When desktop OpenGL is unavailable, the game shows a notice and
-continues with the sharp picture.
+Off. If you see **CRT unavailable: filter off**, you can keep playing
+with the unfiltered picture. Check `logs/mmodern.log` for the reason.
+One possible cause is missing desktop OpenGL support.
 
 ## Sound
 
@@ -157,12 +205,18 @@ stays silent and shows a notice. AdLib, Sound Blaster, Pro Audio Spectrum
 and MT-32 music play.
 
 The installer's port, IRQ, DMA and volume questions are under **Advanced**.
-They described the original DOS sound cards and do not change how MMModern
-sounds. Your choice is saved in MMModern's own `XEEN.CFG`, and the installed
+Leave the defaults unless you want to reproduce a particular setup.
+The volume setting and some port choices can affect the [balance of music
+and effects](rules/audio.md#card-mixer). Your choice is saved in MMModern's own `XEEN.CFG`, and the installed
 `WORLD/XEEN.CFG` is never changed. **Reset to installed** removes your choice
 and goes back to the installed devices, which are Sound Blaster Pro music and
 Sound Blaster 16 speech in GOG's installation. Starting the game from a
 command prompt uses the same choice.
+
+The public 0.20.1 sound setup and cutscenes expect a 29- or 30-byte
+`XEEN.CFG`. Builds from `main` also accept a 28-byte file. If you run
+into this error, keep the installed file intact and include the message
+in your report.
 
 For MT-32 music, put your MT-32 1.07 control ROM and MT-32 PCM ROM, under
 any file names, in the `roms` folder of
@@ -171,28 +225,49 @@ no ROMs. The launcher reports whether it identified them.
 
 ## Saves
 
-Tab, or a click on the gem, opens the control panel with Save, Save As, Load
-and Quit, as in the original. There are ten slots.
+Press Tab or click the gem to open the control panel. **Save** writes
+to the current slot. **Save As** lets you choose another of the ten slots
+and makes it current. Use an empty slot to keep the old party intact.
+You cannot save manually in combat, during a service or on some maps.
 
-**Before updating**, quit the game and copy the `Saves` folder from your
-[user folder](#where-mmmodern-keeps-its-files) to a safe place. The save
-format may still change during 0.x.
+**Save As before entering a Tavern or triggering an ending.** Sign In
+advances a day and saves before the Inn opens. Returning from Create
+(even if you cancel), confirming Delete and leaving the Inn save again.
+Each win saves automatically. The three [ending words at a mirror](rules/cutscenes.md#ending-mirror-results)
+also save once, even though they grant no victory. Replaying an ending
+from **Other Options** leaves your slots alone. Loading a party inside
+the Inn returns to that menu, so leaving it can overwrite the loaded slot.
 
-Releases 0.16.0 through 0.20.1 all use v26. We [tested](milestone-120-plan.md)
-one named slot from each of those six Windows releases on both Windows
-and Fedora. Each party could continue, save to a different slot and resume.
-We also moved current saves both ways, including saves inside the Inn
-and after each ending. Both installations need matching World of Xeen CD
-archives. MMModern saves are incompatible with DOS and ScummVM saves.
+### Which saves work?
 
-- To keep an earlier save, use **Save As** and choose an empty slot.
-  Leaving the Inn automatically saves to the current slot.
-- An older format shows as **Unavailable**. Try to load it to see why.
-  **New** and **Save As** can replace a recognized older format after
-  you confirm. MMModern protects damaged, newer and unrecognized files.
-- If Load fails in the control panel, dismiss the message and return to
-  your party. If a write fails, check free space and access to the saves
-  folder before retrying. Long diagnostics go to `logs/mmodern.log`.
+MMModern 0.x reads one current format and may reject older formats.
+Releases 0.16.0 through 0.20.1 use v26. With matching CD archives, builds
+from `main` on Windows and Fedora [resumed one named slot from each of
+those six Windows releases](milestone-120-plan.md). Each party could
+save to a different slot and resume. DOS and ScummVM saves cannot be loaded.
+
+An older format appears as **Unavailable**. **Start a New Game** and **Save As** can
+replace a recognized older format after confirmation. Avoid overwriting a
+slot to troubleshoot it. Keep your backup and try the version that wrote it.
+
+### If saving or loading fails
+
+Check free space and write access to your [user folder](#where-mmmodern-keeps-its-files).
+For a failed Load, check that you have the same CD data. If the game
+still responds, dismiss the notice and close the panel to return to play.
+
+- **Public 0.20.1.** A long error message or loss of folder access during
+  Save As can end the session. Keep a copy of the log before restarting.
+- **Development builds from `main`.** The [recovery fixes](milestone-120-plan.md)
+  keep a failed panel Load from replacing your party. If a diagnostic is
+  too long, a short notice points to `logs/mmodern.log`. Restore folder
+  access and try again. These fixes are planned for the 0.21.0 preview.
+
+[Report persistent problems](../README.md#reporting-a-problem). If the
+launcher or Linux setup screen opens, use **Copy diagnostics**. With
+Proton, look for the diagnostic lines near the start of the game's log.
+A failure before the game starts can leave no new log. Include the
+download name, system, launch method and exact error or last visible step.
 
 ## Where MMModern keeps its files
 
@@ -202,7 +277,7 @@ folder:
 | System | User folder |
 | --- | --- |
 | Windows | `%LOCALAPPDATA%\MMModern` |
-| Linux | `$XDG_DATA_HOME/MMModern` when that variable is set, otherwise `~/.local/share/MMModern` |
+| Linux | `$XDG_DATA_HOME/MMModern` when set to an absolute path, otherwise `~/.local/share/MMModern` |
 | Proton | `AppData/Local/MMModern` inside the shortcut's prefix ([above](#with-the-windows-package-through-proton)) |
 
 | Inside it | Holds |
@@ -215,7 +290,9 @@ folder:
 | `logs/` | `mmodern.log`, the log of the latest run, and `mmodern-previous.log`, the run before it |
 | `game-folder.txt` | The game folder the launcher or setup screen remembered |
 
-The Linux setup screen can open the saves and log folders for you.
+The Windows launcher and Linux setup screen offer **Open saves folder**
+and **Open log folder**. A new game session normally moves the existing
+log to `mmodern-previous.log`. Opening setup alone does not rotate it.
 
 On Linux, MMModern refuses to save on a network drive (NFS, SMB, sshfs and
 similar). If your home folder is on one, set `XDG_DATA_HOME` to a folder on
@@ -223,18 +300,23 @@ a local disk.
 
 ### Starting without the launcher
 
-On Windows you can also start the game from a command prompt with the game
-folder as its argument:
+On Windows open Command Prompt in the extracted program folder and
+substitute your installation path in this example.
 
 ```text
 mmodern.exe "C:\GOG Games\Might and Magic 4-5"
 ```
 
-On Linux, if the AppImage cannot mount itself because FUSE is unavailable,
-run it with `--appimage-extract-and-run`:
+On Linux, if FUSE is unavailable, open a terminal in the download folder.
+For the public 0.20.1 AppImage, run the following. For other releases,
+set `v` to the version in your download's filename.
 
-```text
-./MMModern-<version>-x86_64.AppImage --appimage-extract-and-run
+```bash
+v=0.20.1
+app=MMModern-$v-x86_64.AppImage
+chmod +x "$app"
+./"$app" \
+  --appimage-extract-and-run
 ```
 
 The AppImage bundles its own FUSE library, so it does not need `libfuse2`

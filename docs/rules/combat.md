@@ -665,14 +665,14 @@ Event are covered by `XeenPartyInterfaceTests` and `XeenArenaTests`.
 | 2 | 20% |
 | 3 | 50% |
 | 4, 5, 6 | 100% |
-| 7-21 | Unused by Clouds records; refused as not supported yet |
+| 7 | 0% after one draw (Doom Knight and Sandro on Darkside) |
+| 8 and above | Refused before any draw |
 
 Fields 1-6 are **DOS-confirmed static**: lookup `0x4d650`, gate
-`0x2c373..0x2c39a`. No Clouds record uses 7-21; the DOS lookup has no bound
-(7-17 read 0, 18-21 read 5/4/5/5) and the pin uses 0, so neither establishes
-generation at those levels and MMModern refuses such a record before any
-target selection or draw. Darkside's Doom Knight and Sandro use field 7,
-outside the Clouds scope. Staged and purse
+`0x2c373..0x2c39a`. No Clouds record uses 7-21. The DOS lookup has no
+bound (7-17 read 0, 18-21 read 5/4/5/5) and the pin uses 0. MMModern
+[accepts 7 and rejects larger fields](../original-quirks.md#sv-unused-drop-fields).
+Staged and purse
 gold and gems are 32-bit sums, as in DOS.
 [Evidence](evidence.md#m81-monster-treasure).
 

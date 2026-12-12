@@ -77,17 +77,16 @@ numbered list.
   - its launcher;
   - where the party starts: the map's name and number, the coordinates and
     the facing;
-  - numbered steps, with the keys;
+  - numbered actions in game terms, without button sequences;
   - the expected result, in bold on the step where it shows: the concrete
     text, number, sound or frame, with its evidence;
   - why the item needs a play-test at all.
 - **Assume the maintainer has not played that content**, Darkside included:
   say where to go and what triggers it.
 - **Movement by coordinates.** Give every move as the cell to reach and the
-  facing to end with, for example "walk to (9,5), facing South", and not only
-  as a sequence of arrow keys. M shows the map's name, the party's coordinates
-  and its facing; x grows to the East and y to the North. The arrow keys may
-  follow as a hint.
+  facing to end with, for example "walk to (9,5), facing South". M shows
+  the map's name, coordinates and facing. X grows to the East and Y to
+  the North.
 - **Fights.** Mention any fight the route may bring, and say how to win or
   avoid it.
 - **DOSBox.** Mark each DOSBox comparison and give its starting point in

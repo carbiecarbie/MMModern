@@ -4,6 +4,12 @@ Either mouse button performs the same click on buttons, portraits, the 3D view,
 combat rows and dialogs, including title and credits. In text entry, either
 button has the same effect at the same position; use Escape to cancel.
 
+**Keep a spare save.** Use **Save As** in an empty slot before a Tavern
+visit or an ending. Sign In, returning from Create, deleting a character,
+leaving the Inn and triggering an ending (including at a mirror) all
+write to the current slot.
+See [saves and recovery](player-guide.md#saves).
+
 | Key | Action |
 | --- | --- |
 | Up / Down, keypad 8 / 2 | Move forward/back outside combat |
@@ -78,7 +84,10 @@ At launch, the Darkside intro plays the full story the first time and a shorter
 sequence on later launches. Escape ends the story at its input polls; any key
 shortens the World-logo boundary holds. Ctrl-Q quits.
 
-At the title, Other Options → C plays the Clouds intro. Escape ends it at
+At the title, press a key to open the menu. In English, S starts a
+new game and L loads a saved game.
+
+Other Options → C plays the Clouds intro. Escape ends it at
 scene polls and returns through the closing parchment to a fresh title, whose
 menu waits for a new key. During a parchment transition, any key (including
 Escape) completes only that transition. Space and other keys elsewhere do
@@ -161,8 +170,8 @@ same party.
 | RT | Click at the pointer | Click | Click |
 
 As on the keyboard, B in exploration completes a pass, and any key the control
-panel does not use closes it. The letter buttons do nothing in dialogs, where
-the same letters are other commands. Everything else (Info, Quick Reference,
+panel does not use closes it. X and Y do nothing in dialogs.
+A and B confirm or cancel as shown above. Everything else (Info, Quick Reference,
 Quests, Dismiss, Use, Quick Fight Options, portraits, item rows, service
 choices) is a click: move the pointer with the right stick and press RT.
 Moving the mouse takes the pointer back. When no pointer is shown (the mouse

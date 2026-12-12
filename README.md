@@ -1,215 +1,175 @@
 # MMModern
 
-[![CI](https://github.com/carbiecarbie/MMModern/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/carbiecarbie/MMModern/actions/workflows/ci.yml?query=branch%3Amain)
-[![Latest release](https://img.shields.io/github/v/release/carbiecarbie/MMModern)](https://github.com/carbiecarbie/MMModern/releases)
-[![License: GPL-3.0-or-later](https://img.shields.io/github/license/carbiecarbie/MMModern)](LICENSE)
+Play **Might and Magic IV and V** together in **World of Xeen** on
+Windows, Linux or Steam Deck. MMModern is an unofficial, open-source
+engine that aims to match the original DOS game.
 
-> [!IMPORTANT]
-> MMModern is an unofficial fan project and is still incomplete. It ships no
-> game data: you need your own English World of Xeen CD edition, sold by GOG as
-> "Might and Magic 4-5".
-
-MMModern is an open-source reimplementation of the engine behind
-Might and Magic IV: Clouds of Xeen and Might and Magic V: Darkside of Xeen /
-World of Xeen. It runs on your own copy of the game data and aims to look,
-play and behave like the original DOS game. Anything the original never had,
-such as game controller support or picture filters, is an option that is off by default.
-
-MMModern is not a port of ScummVM's Xeen engine. It reuses some ScummVM code,
-but where ScummVM and DOS behave differently it follows DOS. The
-[ScummVM differences][differences] page lists the known cases.
-
-![The World of Xeen title screen, rendered by MMModern](docs/images/title.png)
-
-## What works today
-
-All three endings work. We used a prepared party to check that earlier
-wins and rewards survive each later ending and a reload. We still need to
-verify a full campaign from New Game with the same party. If you get stuck
-or lose progress after loading a save, please
-[report where it happened](#reporting-a-problem).
-
-What you get today:
-
-- Windows, Linux and Steam Deck versions.
-- Keyboard and mouse as in the original, or a
-  [game controller](#game-controller).
-- The original music, sound effects and CD speech, including MT-32 music if
-  you have the ROMs.
-- English, or Russian with the old-games.ru fan translation
-  ([how to set it up][guide-russian]).
+**You need your own English World of Xeen two-CD edition.** Use the
+GOG installation (*Might and Magic 4-5*) or a [complete CD copy][data].
+MMModern includes no game data and leaves your files unchanged.
 
 ## Download and play
 
-You need a legally obtained English World of Xeen CD edition, installed or
-copied to a folder. MMModern never copies or modifies your game files.
+Choose your [0.20.1 download][release].
+
+- **[Windows x64 ZIP][zip]** for Windows 10 or 11 and Proton
+- **[Linux x86-64 AppImage][appimage]** for Linux and Steam Deck
+
+The 0.21.0 preview is in development. The source on `main` includes
+[save recovery fixes][saves] missing from the public 0.20.1 packages.
+
+**Updating?** Close the game and back up your [user folder][files],
+including `Saves`. On Windows, open `%LOCALAPPDATA%\MMModern`.
+MMModern 0.x supports one current save format and may reject older
+saves. If slots are missing, check the profile and game folder before
+saving. See [how to upgrade or restore a backup][upgrade].
 
 ### Windows
 
-You need Windows 10 or 11, 64-bit.
-
-1. Download the latest `MMModern-<version>-windows-x64.zip` from the
-   [releases page][releases].
-2. Unpack it into a folder of its own, not inside the game folder.
-3. Double-click `MMModern.bat` to open the launcher. It finds a GOG
-   installation by itself. If it doesn't find yours, click **Change game
-   folder** and choose the folder that contains `WORLD\XEEN.DAT`.
-4. Press Enter or click **Play**.
-
-If the game fails to start, the launcher shows the error and offers to open
-its log.
+1. On 64-bit Windows 10 or 11, extract the entire Windows ZIP to a new
+   folder outside your game installation. If you're reading this in the
+   extracted folder, you're ready for step 2.
+2. Double-click `MMModern.bat`. If a folder picker opens, select the
+   installation folder containing `WORLD\XEEN.DAT`.
+3. Check the folder in the launcher and click **Play**.
 
 ### Linux
 
-You need 64-bit x86 Linux.
+Install the GOG game with a launcher such as Heroic or copy your full
+installation to Linux. Allow the AppImage to run as a program in its
+file properties and open it. Or run these commands in the download folder.
+Set `v` to the version in the filename.
 
-1. Download `MMModern-<version>-x86_64.AppImage` from the
-   [releases page][releases].
-2. Make it executable in your file manager's Properties, or with
-   `chmod +x MMModern-<version>-x86_64.AppImage`.
-3. Run it. The setup screen looks for GOG installations in `~/Games/Heroic`,
-   `~/GOG Games` and the default Wine prefix. If it doesn't find yours, use
-   **Change game folder** and choose the folder that contains
-   `WORLD/XEEN.DAT`.
-4. Press Enter or click **Play**.
+```bash
+v=0.20.1
+app=MMModern-$v-x86_64.AppImage
+chmod +x "$app"
+./"$app"
+```
+
+[If FUSE is unavailable][fuse], use the extraction option.
+
+1. If **Choose a folder** opens, enter the installation folder containing
+   `WORLD/XEEN.DAT` and select **Use this folder**.
+2. Check the folder on the setup screen and select **Play**.
 
 ### Steam Deck
 
-The Linux AppImage runs on the Deck in Desktop Mode or, added to Steam as a
-non-Steam game, in Game Mode. The Windows package also runs through Proton.
-The [player guide][guide-deck] has the steps for both and the control
-layouts.
+Use the **Linux AppImage** in Desktop Mode. For Game Mode, add it to
+Steam as a non-Steam game and leave forced compatibility off. If you
+prefer **Proton**, use the Windows ZIP and add `mmodern.exe` with the
+game path. Follow the [Deck guide][deck] for launch options and controls.
+
+### Your first game
+
+If the wrong folder appears, use **Change game folder**. Choose the
+complete installation. A [CD copy][data] needs both the game archives
+and the installed `WORLD` files. A bare `GAME` folder is incomplete.
+
+After the Darkside intro, open the title menu. Choose **Start a New
+Game**, an empty slot, a name and a difficulty. Your party starts in
+Vertigo. **Load a Saved Game** resumes a party.
+
+**Keep a spare slot.** Use **Save As** before entering a Tavern or
+triggering an ending. The game writes to the current slot when you sign in,
+return from Create, delete a character, leave the Inn or trigger an
+ending, even through a mirror.
 
 ## Controls
 
-The mouse works on every button, portrait and dialog, as in the original. The
-most used keys:
+Click buttons and portraits with either mouse button. In English, use
+these keys to get started.
 
-| Key | Action |
+| Keys | Action |
 | --- | --- |
-| Arrow keys | Move and turn |
-| Ctrl+Left / Ctrl+Right | Strafe |
-| Space | Interact; continue text |
-| F1-F6 | Character sheet; pick a party member |
-| A / B / R | Attack / Block / Run in combat |
+| Arrows · Ctrl+Left/Right | Move and turn · Strafe |
+| Space · Escape | Interact or continue · Back |
+| F1–F6 · C | Choose a character · Cast |
 | S / R / B | Shoot / Rest / Bash while exploring |
-| C | Cast a spell |
-| M / = | Map / automap on or off |
-| Tab | Control panel: Save, Load, Quit |
-| Escape | Back or cancel |
-| Alt+Enter | Window or fullscreen |
-| F11 | Next picture filter (off by default) |
+| A / R / B | Attack / Run / Block in combat |
+| M · = | Map · Toggle automap |
+| Tab | Save, Save As, Load or Quit |
+| Alt+Enter · F11 | Toggle fullscreen · Cycle CRT filters |
 
-The [full list of controls][controls] covers the character sheet, Items,
-Quick Fight and every service.
+Enable **Play with a game controller** on Windows or **Game controller**
+in Linux setup. The [controller layout][pad] uses Xbox button names.
+The left stick moves, the right stick points and RT clicks.
+See [all controls][controls] and the [player guide][guide] for Steam
+Input, [display][display], [sound and MT-32][sound] and the
+[Russian fan translation][russian].
 
-### Game controller
+## What works today
 
-A game controller can play the whole game, menus, shops and typing names
-included. The original has no controller support, so the option is off until
-you turn it on:
+Explore Clouds of Xeen and Darkside of Xeen, travel between them and
+play all three endings with the original music, effects and CD speech.
+We tested successive wins and reloads with a prepared party. A full
+campaign from New Game through all three endings with one party remains
+unverified.
 
-- Windows: tick **Play with a game controller** in the launcher.
-- Linux, and the AppImage on a Steam Deck: turn on the **Game controller**
-  row of the setup screen.
-- Windows package on a Steam Deck (Proton): set `controller=on` in
-  `window.ini`, as the [player guide][guide-deck] shows.
+With matching CD data, Windows and Fedora builds from `main` resumed
+one v26 save from each of the six Windows releases from 0.16.0 through
+0.20.1. DOS and ScummVM saves are incompatible.
 
-The D-pad or left stick walks and turns, A interacts and B cancels. The right
-stick moves the pointer and RT clicks, which reaches everything that has no
-button of its own. The [controller layout][controller] lists every button.
-
-### Picture filters
-
-Two optional CRT profiles simulate a VGA monitor. **CRT VGA** keeps small
-letters sharp. **CRT Phosphor** shows a stronger phosphor texture. Both
-ship with the game and work with either picture shape. Choose one from
-**Picture filter** in the Windows launcher or Linux setup, or press F11
-during play. The default is **Off**. See the [player guide][guide-filters].
-
-## More for players
-
-The [player guide][guide] covers what this page leaves out:
-
-- [Steam Deck][guide-deck] setup, through the AppImage or Proton.
-- The [Russian translation][guide-russian]: which files you need and how to
-  select them.
-- [Display][guide-display]: fullscreen, 4:3 or square pixels, and picture
-  filters.
-- [Sound][guide-sound]: choosing the original sound devices, and MT-32 ROMs.
-- [Saves][guide-saves] and [where MMModern keeps its files][guide-files].
-
-We tested one v26 save from each Windows release from 0.16.0 through
-0.20.1. All six loaded, saved again and resumed on Windows and Fedora
-with matching World of Xeen CD data. Older save formats are unsupported.
-The format can still change during 0.x. [Back up your saves][guide-saves]
-before updating.
+![World of Xeen title screen in MMModern][title]
 
 ## Reporting a problem
 
-Use **Copy diagnostics** in the launcher or the setup screen and paste the
-report into a [bug report][bug]. Describe what happened, what you expected
-and the steps, with map and coordinates when you know them. Attach
-`mmodern.log` from the `logs` folder of
-[MMModern's user folder][guide-files], and the affected save slot from the
-folder shown in the report. If the game crashed and you have started it
-again since, the crashed run's log is `mmodern-previous.log`. Never attach
-original game files or MT-32 ROMs.
+[Report a bug][bug] with your version, platform, steps, expected result
+and what happened. Include the map and coordinates if you can. Use
+**Copy diagnostics** in setup or in the Windows launcher after closing
+the game. On Proton or if startup fails, give the error or last screen.
 
-## About the project
-
-- [Project status][status]: what can be played, the architecture and the
-  known gaps.
-- [Roadmap][roadmap]: what comes next, including the optional extras under
-  consideration.
-- [Project history][history]: the finished milestones.
-- [ScummVM differences][differences]: where MMModern behaves differently
-  from ScummVM, and why.
-- [Game rules reference][rules]: mechanics and formulas, with the evidence
-  from the original program.
+Check [your user folder][files] for `logs/mmodern.log`. After one more
+game launch, look for `mmodern-previous.log`. An early failure may leave
+no log. Review any log or affected save before sharing it publicly.
+Never upload original game files or ROMs.
 
 ## Building
 
-Development uses Fedora KDE x86-64 with Bash, GCC, CMake and Ninja. Windows
-uses MSYS2 UCRT64. Both builds use SDL2, zlib, libvorbis/libogg and separate
-ScummVM source and build trees. MMModern links selected ScummVM Xeen and support code, but it
-does not run ScummVM's engine or its SDL backend.
+Start with the [Fedora build][fedora] or [Windows UCRT64 build][windows].
+Both use CMake, SDL2, zlib, Vorbis/Ogg and a [pinned ScummVM checkout][pin].
+See [development][dev] for entry modes and tests.
 
-- [Dependencies][dependencies]: the toolchain, the pinned ScummVM revision
-  and release packaging.
-- [Development][development]: command-line entry modes, the test suite and
-  the developer test saves.
-- [Agent instructions][agents]: development, documentation and Git rules.
+MMModern reuses selected ScummVM code and follows DOS behavior where
+the two differ. See [ScummVM differences][differences], [game rules][rules],
+[project status and known gaps][status], [roadmap][roadmap] and [history][history].
+
+[![CI on main](https://github.com/carbiecarbie/MMModern/actions/workflows/ci.yml/badge.svg?branch=main)][ci]
+[![License: GPL-3.0-or-later](https://img.shields.io/github/license/carbiecarbie/MMModern)][license]
 
 ## Disclaimer and license
 
-MMModern is unofficial and is not affiliated with or endorsed by Ubisoft,
-New World Computing or the ScummVM project. Might and Magic names and assets
-belong to their respective copyright holders.
+MMModern is independent of Ubisoft, New World Computing and the ScummVM
+project. Might and Magic names and assets belong to their respective
+owners. MMModern and the reused ScummVM code are licensed under
+[GPL version 3 or later][license]. The Windows ZIP includes `LICENSE.txt`,
+`THIRD-PARTY.txt` and the bundled library licenses in `licenses/`.
 
-MMModern is distributed under the GNU General Public License version 3 or, at
-your option, any later version (GPL-3.0-or-later). Reused ScummVM code is
-copyright its respective contributors and licensed under GPLv3 or later. The
-release zip's `THIRD-PARTY.txt` lists the bundled libraries, including static
-libvorbisfile, libvorbis and libogg, their licenses and corresponding source.
-
-[releases]: https://github.com/carbiecarbie/MMModern/releases
-[bug]: https://github.com/carbiecarbie/MMModern/issues/new?template=bug_report.yml
+[release]: https://github.com/carbiecarbie/MMModern/releases/tag/v0.20.1
+[zip]: https://github.com/carbiecarbie/MMModern/releases/download/v0.20.1/MMModern-0.20.1-windows-x64.zip
+[appimage]: https://github.com/carbiecarbie/MMModern/releases/download/v0.20.1/MMModern-0.20.1-x86_64.AppImage
 [guide]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md
-[guide-deck]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#steam-deck
-[guide-russian]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#russian
-[guide-display]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#display
-[guide-filters]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#picture-filters
-[guide-sound]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#sound
-[guide-saves]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#saves
-[guide-files]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#where-mmmodern-keeps-its-files
+[upgrade]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#upgrading
+[files]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#where-mmmodern-keeps-its-files
+[saves]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#saves
+[deck]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#steam-deck
+[fuse]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#starting-without-the-launcher
+[display]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#display
+[sound]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#sound
+[russian]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#russian
+[pad]: https://github.com/carbiecarbie/MMModern/blob/main/docs/controls.md#game-controller
 [controls]: https://github.com/carbiecarbie/MMModern/blob/main/docs/controls.md
-[controller]: https://github.com/carbiecarbie/MMModern/blob/main/docs/controls.md#game-controller
+[title]: https://raw.githubusercontent.com/carbiecarbie/MMModern/main/docs/images/title.png
+[bug]: https://github.com/carbiecarbie/MMModern/issues/new?template=bug_report.yml
+[fedora]: https://github.com/carbiecarbie/MMModern/blob/main/docs/dependencies.md#native-fedora-development
+[windows]: https://github.com/carbiecarbie/MMModern/blob/main/docs/dependencies.md#mmmodern-configuration-and-validation
+[pin]: https://github.com/carbiecarbie/MMModern/blob/main/docs/dependencies.md#pinned-scummvm-revision
+[data]: https://github.com/carbiecarbie/MMModern/blob/main/docs/development.md#game-data-sources
+[dev]: https://github.com/carbiecarbie/MMModern/blob/main/docs/development.md
+[differences]: https://github.com/carbiecarbie/MMModern/blob/main/docs/scummvm-differences.md
+[rules]: https://github.com/carbiecarbie/MMModern/blob/main/docs/rules/README.md
 [status]: https://github.com/carbiecarbie/MMModern/blob/main/docs/project-status.md
 [roadmap]: https://github.com/carbiecarbie/MMModern/blob/main/docs/roadmap.md
 [history]: https://github.com/carbiecarbie/MMModern/blob/main/docs/project-history.md
-[differences]: https://github.com/carbiecarbie/MMModern/blob/main/docs/scummvm-differences.md
-[rules]: https://github.com/carbiecarbie/MMModern/blob/main/docs/rules/README.md
-[dependencies]: https://github.com/carbiecarbie/MMModern/blob/main/docs/dependencies.md
-[development]: https://github.com/carbiecarbie/MMModern/blob/main/docs/development.md
-[agents]: https://github.com/carbiecarbie/MMModern/blob/main/AGENTS.md
+[ci]: https://github.com/carbiecarbie/MMModern/actions/workflows/ci.yml?query=branch%3Amain
+[license]: https://github.com/carbiecarbie/MMModern/blob/main/LICENSE

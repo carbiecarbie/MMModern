@@ -6,7 +6,14 @@ body:
     id: version
     attributes:
       label: MMModern version
-      description: Shown in the launcher or by mmodern --version.
+      description: Give the download filename or version. For a source build, include the Git revision if known.
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: System and launch method
+      description: Include the OS version and how you started MMModern. On Steam Deck include Desktop or Game Mode and native AppImage or Proton.
     validations:
       required: true
   - type: textarea
@@ -19,25 +26,29 @@ body:
     id: steps
     attributes:
       label: Steps to reproduce
-      description: Include the map name, number, coordinates and facing when known (M shows them).
+      description: Include the last screen or error if startup failed. In game, include the map, coordinates and facing when known (M shows them).
     validations:
       required: true
   - type: textarea
     id: diagnostics
     attributes:
       label: Diagnostics report
-      description: Click Copy diagnostics in the launcher and paste here. Profile paths are abbreviated.
+      description: >-
+        Use Copy diagnostics in the Windows launcher or Linux setup screen.
+        On Proton, look near the start of mmodern.log. If you cannot get
+        diagnostics, include the error or last visible step above.
+        Review paths and remove personal details before posting.
       render: text
-    validations:
-      required: true
   - type: textarea
     id: attachments
     attributes:
-      label: Log and save attachments
-      description: >-
-        Attach mmodern.log from %LOCALAPPDATA%\MMModern\logs (Open log folder
-        in the launcher), and mmodern-previous.log after a crash. Attach the
-        affected slot-0.mmsave through slot-9.mmsave from Open saves folder
-        (%LOCALAPPDATA%\MMModern\Saves\<game data id>, also in diagnostics).
-        Drag the files here; zip them if GitHub requires it. Never attach
-        original game files or MT-32 ROMs.
+      label: Log and affected save, if available
+      description: |
+        Open log folder and Open saves folder are in the Windows launcher and Linux setup.
+        For manual access, see the [user folder guide](https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#where-mmmodern-keeps-its-files).
+        Windows uses `%LOCALAPPDATA%\MMModern`. Linux uses `~/.local/share/MMModern` or `$XDG_DATA_HOME/MMModern`.
+        Proton uses `AppData/Local/MMModern` in the shortcut's prefix.
+        Look for `logs/mmodern.log` or, after one more game launch, `logs/mmodern-previous.log`.
+        Early failures may leave no new log. Affected slots are under `Saves/<game-data-id>/slot-0.mmsave` through `slot-9.mmsave`.
+        Attach only files you are comfortable sharing publicly. Zip them if necessary.
+        Never upload an entire profile, original game files or ROMs.

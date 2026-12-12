@@ -806,8 +806,10 @@ Teleport or Etherealize destination beyond the border enters the neighbouring
 map as walking does. Beacon stores map/X/Y/side on the caster's mutable roster record.
 Cross-map Return and every Town Portal selection load through the existing
 world transition, retaining per-map changes and rebuilding live monsters.
-Ordinary maps on either side can be destinations; missing resources and
-deferred mixed Darkside maps 113..128 refuse before payment. M77 Part A admits Town Portal items in combat
+Beacon can return to mixed Darkside maps 113..128. Town Portal from
+a mixed map uses its own [side selection](world-events.md#mixed-map-side-changes).
+Missing destination resources cause refusal before payment.
+M77 Part A admits Town Portal items in combat
 after the original notice; combat ends at the first attacker re-evaluation after
 the load, with its ordinary minute (maintainer decision, 2026-10-19).
 Travel dialogs hold payment until the chosen

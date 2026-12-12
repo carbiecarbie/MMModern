@@ -606,8 +606,7 @@ For valid neighbors, normalization adjusts Y/South-or-North first, then
 X/West-or-East through that selected map, by 16 per flagged axis, preserving
 facing. See [integration offsets and limits](evidence.md#fall-and-outdoor-edge-integration).
 
-Darkside surface falls retain the original generic mapping even though its
-maps are not admitted to play. Sources 89-112 fall to map minus 88 with their
+Darkside surface falls use the original generic mapping. Sources 89-112 fall to map minus 88 with their
 coordinates and facing retained (`0x0cb70..0x0cb86`). The remaining special
 dispatch only covers 25-129 (`0x0cb93..0x0cb98`, table `0x0cd22`); sources
 outside it use Darkside 29 `(25,21)` North. The pin additionally includes 113

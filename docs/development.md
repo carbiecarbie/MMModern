@@ -19,9 +19,8 @@ for every game entry mode, including the title and its intros and ending. A
 missing selected file fails startup instead of falling back to the installed CFG. Loose game
 resources still come from the directory containing the installed UI module.
 `WORLD/XEEN.EXE` beside it is
-read, never run, for the Clouds and Darkside intros and the Clouds ending; if
-it is missing or different, they do not play and the game continues.
-Reading Darkside metadata does not enable Darkside gameplay.
+read, never run, for both intros and all three endings. If the file is
+missing or unsupported, the game can continue without those scenes.
 
 Russian ([M110](milestone-110-plan.md), an
 [approved deviation](original-quirks.md#dev-russian-layer)) layers the
@@ -69,7 +68,7 @@ both. Linux refuses save targets on network file systems (NFS, SMB, 9P such as
 WSL's `/mnt` drives, and network FUSE mounts), so a home folder on one needs
 `XDG_DATA_HOME` pointed at a local disk.
 
-Linux builds and runs natively ([setup](dependencies.md#linux-toolchain));
+Linux builds and runs natively ([setup](dependencies.md#native-fedora-development));
 `build-linux-rel/mmodern <game-directory>` takes the same options as
 `mmodern.exe`. Since M114, `mmodern` with no arguments opens the setup
 screen, the counterpart of the Windows launcher: game folder, sound setup,
@@ -125,8 +124,8 @@ mmodern --inspect-map|--inspect-party|--inspect-events <game-directory> ...
   questions and current answers. Supply both row keys and exactly the answers
   their questions require; numeric port answers accept `0x` hexadecimal.
   Setup preserves unasked fields and the base CFG's length of 28, 29 or 30
-  bytes. It writes the owned CFG atomically. `--reset` removes it even if
-  malformed.
+  bytes on `main`. The 0.20.1 setup accepts 29 or 30. Both write the owned
+  CFG atomically. `--reset` removes it even if malformed.
   `--xeen-cfg` does not select a sound-setup base: setup always edits the owned
   CFG, based on it or the installed CFG.
   `MMODERN_PLAYER_DIR` is an absolute test override for the owned CFG and
@@ -173,16 +172,18 @@ mmodern --inspect-map|--inspect-party|--inspect-events <game-directory> ...
   The position must resolve to original geometry without immediate monster
   contact. Resource identity, actor binding, ownership and mutation checks still
   run. Unsupported operations refuse through the normal Event flow. Travel to
-  an unavailable map discards unpublished changes; already displayed and
-  published script rewards or damage remain. Saving, Save As and Load are
+  an unavailable map [discards the entire Event](original-quirks.md#dev-event-presentation-abandon),
+  including rewards or damage already shown. Saving, Save As and Load are
   disabled, including direct snapshot capture. This entry is absent from the
   title menu and does not admit maps to ordinary play.
 - `--inspect-*` are developer tools.
 
 Developer save files must be outside all original source directories, including
 separately supplied disc-image and DAT directories. Relative paths use the
-working directory. Saves from older builds are rejected with a clear message
-(and may be overwritten by F9), and saves from newer builds are protected.
+working directory. Compatibility depends on the format and CD archive
+fingerprints. [Matching v26 saves](milestone-120-plan.md) can load across
+releases. A recognized older format cannot load but F9 can overwrite it.
+Newer formats and damaged files are protected.
 Floppy-bound saves are rejected before restoration with a data-edition diagnostic.
 
 ## Tests
@@ -230,49 +231,23 @@ With the Russian translation,
 also writes the last frame of every segment of the two intros, the three
 endings and their score pages in Russian, as PPM.
 
-The `m102-playtest` preset starts in Castleview, Darkside map 29 `(14,4)`
-facing North. Its six members are level 29/49/99/199/29/29, with one billion
-XP each, partial caster books including Town Portal, Guild awards 83-87 on
-members 1/3/5 only, half HP, a cursed weapon on member 1 and broken armor on
-member 2. It has five million gold, 50,000 gems, one food, and scene keys
-35/41/48 only. The starting map's monsters are defeated for an uninterrupted
-service check; a scene refusal still performs the ordinary map reload.
-
-`m102-bank`, `m102-smithy`, `m102-tavern`, `m102-temple`, `m102-training`
-and `m102-inn` start on Castleview's corresponding original Event cell;
-`m102-guild` starts at the Olympus Guild. `m102-tower-refused` / `-keyed`,
-`m102-dungeon-refused` / `-keyed` and `m102-town-refused` / `-keyed` start
-at the original entrances on Darkside maps 3, 12 and 4. Each pair changes
-only its site's key, except that refused Tower is at 21:00, and keyed town
-is at 21:00 with Efx off to show its caption. Other variants start at 10:00.
-The generator prints each exact coordinate and facing.
-
-`m103-choice` and `m103-fall` use the same party and start on the cells of
-Darkside map 31 `EVT @2362` (an NPC's numbered choice) and map 8 `EVT @503`
-(a scripted fall to map 40). `m103-fall` empties every member's spell points,
-which sends that Event to its fall. `m103-enter-vertigo`, `m103-dragon-cave`
-and `m103-dwarf-mine` use the level-30 `m78-playtest` party on the cells of
-Clouds map 23 `EVT @1207`, map 17 `@39` and map 34 `@0`, Events whose
-question stays open when answered N; the starting map's monsters are defeated.
-
-```sh
-build-linux-rel/mmodern_test_save m102-playtest "$GAME" "$SESSION/m102/m102-playtest.mmsave"
-```
-
 ## DOS save export
 
-Build `mmodern_dos_export` on request. It projects a current MMModern Clouds
-save onto a DOS World of Xeen slot pair; the [DOS save rules](rules/dos-saves.md)
-describe the projection and its refusals.
+Build `mmodern_dos_export` on request. It projects a current MMModern save
+from either side onto a DOS World of Xeen slot pair. The [DOS save rules](rules/dos-saves.md)
+describe the projection and its refusals. In Windows PowerShell, set
+`$GameDir` to the installation, `$SaveFile` to a private copy of the save
+and `$OutputFolder` to a fresh export directory.
 
 ```powershell
 cmake --build build-rel --target mmodern_dos_export
-.\build-rel\mmodern_dos_export.exe <game-dir> <save.mmsave> <output-folder> --slot 1 --name "MMModern Export"
+.\build-rel\mmodern_dos_export.exe "$GameDir" "$SaveFile" "$OutputFolder" --slot 1 --name "MMModern Export"
 ```
 
 `--overwrite` permits replacing an existing slot. `--place clouds|darkside
 <map> <x> <y> north|east|south|west` changes only the destination side and
-position. Darkside progress remains New Game. In the maintainer's DOSBox
+position. The export carries both sides' map changes and all three
+completion flags. In the maintainer's DOSBox
 play-test (2026-10-29), a party placed at Castleview `(14,4)` loaded there and
 could walk, talk and fight.
 
@@ -286,10 +261,11 @@ setup. Otherwise the seed has no CFG and DOS reads the installation's own
 and `GAME2.INS` as D: and an overlay over C:. Run `start.cmd`; before each
 reset it backs up a non-empty `overlay/WORLD` under `runs/<timestamp>/`.
 
-Compare numbered pairs or `cur` in two folders:
+Set `$FolderA` and `$FolderB` to the two folders to compare. Use slot
+numbers or `cur`.
 
 ```powershell
-.\build-rel\mmodern_dos_export.exe --diff <folderA> 1 <folderB> 2 --resave-check
+.\build-rel\mmodern_dos_export.exe --diff "$FolderA" 1 "$FolderB" 2 --resave-check
 ```
 
 The comparison lists every changed offset and flags invalid pair markers.
@@ -300,11 +276,19 @@ immediate DOS Load and Save As can be checked without a separate script.
 
 Build the opt-in tool with `cmake --build build-linux-rel --target mmodern_test_save`.
 In the Bash examples, set `GAME` to the game directory and `SESSION` to a
-new private play-test folder. Generate a preset once. The
+new private play-test folder outside the checkout. Create it first.
+
+```bash
+umask 077
+mkdir -p "$SESSION"
+```
+
+Generate a preset once. The
 [play-test launcher](playtests.md#fedora-kde-sessions) copies it for each run.
 Generated saves use the current save format, including the full roster.
-Regenerate older preset files with the rebuilt tool; the game refuses them.
-It starts from the normal fresh Regional Journey and writes a validated current
+Regenerate presets after a format or fixture change so the starting
+state matches the scenario.
+The tool starts from the normal fresh Regional Journey and writes a validated current
 save for `broken-armor`, `train-ready`, `injured-dead` or `poisoned`. The party
 stays at map 23 `(9,11)` facing West; world, calendar and RNG retain fresh
 Journey values (explicit seed 7). The presets provide equipped broken armor,
@@ -790,6 +774,35 @@ services use Darkside resources. Mixed World maps load their separate resource
 families and save in the current save format. The four Darkside-key Clouds
 entrances and their FlipWorld returns work. The [ending presets](#m106-ending-evidence-presets)
 start just before the Darkside and World victories or at a mirror.
+
+The `m102-playtest` preset starts in Castleview, Darkside map 29 `(14,4)`
+facing North. Its six members are level 29/49/99/199/29/29, with one billion
+XP each, partial caster books including Town Portal, Guild awards 83-87 on
+members 1/3/5 only, half HP, a cursed weapon on member 1 and broken armor on
+member 2. It has five million gold, 50,000 gems, one food, and scene keys
+35/41/48 only. The starting map's monsters are defeated for an uninterrupted
+service check; a scene refusal still performs the ordinary map reload.
+
+`m102-bank`, `m102-smithy`, `m102-tavern`, `m102-temple`, `m102-training`
+and `m102-inn` start on Castleview's corresponding original Event cell;
+`m102-guild` starts at the Olympus Guild. `m102-tower-refused` / `-keyed`,
+`m102-dungeon-refused` / `-keyed` and `m102-town-refused` / `-keyed` start
+at the original entrances on Darkside maps 3, 12 and 4. Each pair changes
+only its site's key, except that refused Tower is at 21:00, and keyed town
+is at 21:00 with Efx off to show its caption. Other variants start at 10:00.
+The generator prints each exact coordinate and facing.
+
+`m103-choice` and `m103-fall` use the same party and start on the cells of
+Darkside map 31 `EVT @2362` (an NPC's numbered choice) and map 8 `EVT @503`
+(a scripted fall to map 40). `m103-fall` empties every member's spell points,
+which sends that Event to its fall. `m103-enter-vertigo`, `m103-dragon-cave`
+and `m103-dwarf-mine` use the level-30 `m78-playtest` party on the cells of
+Clouds map 23 `EVT @1207`, map 17 `@39` and map 34 `@0`, Events whose
+question stays open when answered N; the starting map's monsters are defeated.
+
+```sh
+build-linux-rel/mmodern_test_save m102-playtest "$GAME" "$SESSION/m102-playtest.mmsave"
+```
 
 `m104-map-113` through `m104-map-128` start the prepared party on an empty
 original cell of that Darkside map, with its actors and selected music intact

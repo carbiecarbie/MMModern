@@ -2,8 +2,8 @@
 
 Offsets below are zero-based within decoded members. The exporter targets the
 CD World of Xeen pair, not ScummVM's save framing. It projects the current
-MMModern Clouds state onto the installation's New Game members; it does not
-reconstruct a DOS history.
+MMModern state from either side onto the installation's New Game members.
+It cannot reconstruct a DOS history.
 
 ## Container and pair
 
@@ -61,11 +61,11 @@ light and resistances at 620..631, purse and bank at 638..653, play time at
 Darkside wares at 832..1407 and text/speech options at 1528..1529. Flags use
 DOS MSB-first order (DOS static `0x24f07`, `0x24fb3`). The active ID prefix,
 both flag banks, all 85 counters and the shared 30 x 32 character flags
-are projected.
+are projected. The exporter writes completion words for Clouds, Darkside
+and World at PTY 604, 606 and 608 respectively.
 
 The following retain New Game values in the current exporter:
-the unused party-ID suffix, PTY 16, prior map PTY 17, Darkside and World
-completion PTY 606..609, DOS counters PTY 632..637, the final four
+the unused party-ID suffix, PTY 16, prior map PTY 17, DOS counters PTY 632..637, the final four
 quest-flag padding bits and the XEEN party replica. PTY 16's meaning is unknown. The independent XEEN and DARK New Game
 members are retained; they are not historical copies of the exported party.
 
@@ -86,7 +86,7 @@ randomness after loading.
 ## Refusals
 
 Export refuses an Inn/map-0 party, an invalid
-or older save or any state the existing restore rejects. It also refuses a
+or older-format save or any state the existing restore rejects. It also refuses a
 slot outside 1..10, a name outside 1..15 printable ASCII characters or with a
 leading space, an output inside the resolved game installation, and an
 existing slot without `--overwrite`. Character attributes exceeding one byte,
@@ -119,8 +119,9 @@ the selected Darkside table entry plus one). Restore checks the song's row
 against the camera map. The added fields occupy 1447 bytes relative to v22.
 The following Journey block keeps its exact layout, schema 9 and content 14;
 profile 0 is the shared World of Xeen profile. Current restore replays no
-Event, reward, time or RNG. Older saves, including v22, are rejected with the
-existing older-build message; no legacy reader is retained.
+Event, reward, time or RNG. Older formats, including v22, are rejected.
+[Earlier releases with matching v26 saves](../milestone-120-plan.md)
+can be compatible.
 
 The DOSBox preparation also refuses a missing executable, a non-CD profile or
 missing `GAME1.INS`, `GAME2.INS`, `WORLD/XEEN.EXE` or selected CFG. Its

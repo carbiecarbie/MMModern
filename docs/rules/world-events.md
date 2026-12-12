@@ -445,7 +445,7 @@ DOSBox observation.
 | TakeOrGive_2/_4 (28, 38) | Test pair 1 with `==` (28) or `<=` (38) for each selected member; on success give pair 2 with no take; stop after a give of mode 82 (`0x27602..0x276f2`). TakeOrGive_3 (29) tests pairs 1 and 2 and gives pair 3 (`0x2770d..0x277f3`); the reference gives pair 2's mode with pair 3's value. |
 | GiveMulti (20) | A locked chest is picked first (below). Then three pairs through giveExt: 34/35 add treasure gold/gems, 100/101 add a random amount of treasure gold/gems and 106 a random amount of food straight to the party (the operand's low word, below), 66 generates an item, anything else is `giveTake(0,0,mode,value)` for the selected member (or the first when the whole party is selected, `0x27e71`). A failed give ends the Event. |
 | SetVar (27) | setValue for the selected member or every member, same widths as If. Plain stores of the original byte, word or dword; modes 95 and above do nothing. |
-| SetChar (15) | Signed selector (`0x279ef`): 0 selects the whole party; 1..6 only name the combat target used by selection 8; 7 draws `1..party size` and selects that member; 8..127 open WhoWill (not supported yet). Member selection 8 (every member except the combat target) is not implemented generically either: no Clouds script produces it, so both wait for the Darkside arc. |
+| SetChar (15) | Signed selector (`0x279ef`): 0 selects the whole party; 1..6 only name the combat target used by selection 8; 7 draws `1..party size` and selects that member; 8..127 open WhoWill (not supported yet). Member selection 8 (every member except the combat target) is not implemented generically either: no Clouds script produces it, and MMModern still refuses that selector. |
 | SelectRandomChar (43) | One `1..party size` draw selects that member; no reroll for a disabled member (`0x287d8..0x287eb`). |
 | JumpRnd (23) | Signed range, match and line. One `1..range` draw; jump only when it equals the match (`0x28131..0x2815d`). |
 | RndDamage (33) | One `1..maximum` draw, then ordinary typed damage of that amount to the selection, with its own draws (`0x285cc..0x2860b`). The third operand byte is not read. |
@@ -647,8 +647,9 @@ HowMuch (a take of value 0), take 8 and give 82 (damage), an HP grant through
 GiveMulti, take 25/76 and give 25 (time going back), SetVar 3..5, SetVar
 25, 74, 76 or 84 with an out-of-range value, Misc item grants by give 21, a
 non-caster's spell test, grant or removal (DOS uses whichever book the
-program selected last, global `0xf604`), SetChar 8..127 (WhoWill), Darkside
-character flags (107) and GiveMulti 67. Every skill grant and removal is
+program selected last, global `0xf604`), SetChar 8..127 (WhoWill) and
+GiveMulti 67. See [mode 107](#two-sided-world-state-and-ordinary-darkside-maps)
+for the supported character flags. Every skill grant and removal is
 supported: it only writes the skill byte, which the save keeps. Arms Master,
 Direction Sense, Merchant, Mountaineer, Swimmer, Tracker, Spot Secret Doors
 and Danger Sense are granted and saved. Direction Sense, Spot Secret Doors
@@ -785,17 +786,17 @@ CD's `darkmirr.txt` has 36 records (0..35); the existing approved
 stale index 36. A name match requests FM 51 on both sides
 (`0x240fc..0x24103`), then mirror travel separately requests 51
 (`0x270a8`). The pin instead uses match FX 35 on Darkside and 61 on Clouds.
-[Evidence](evidence.md#darkside-maintenance-checks). Ending mirror words
-remain deferred; no ending behavior is inferred from stale scratch.
+[Evidence](evidence.md#darkside-maintenance-checks). The [ending mirror results](cutscenes.md#ending-mirror-results)
+use the original records within these bounds.
 
 Clouds mirror result 59 (`i lost it`) puts weapon 34, material/state zero, in
 the first free ten-slot treasure-weapon entry and exits (`0x28076..0x280ca`).
 A full category instead follows ordinary success. The existing reward owner
-delivers the sword. Results 40 (`showtime`) and 62 (`bloopers`) and opcode 30,
-which ends Clouds, follow the
-[ending entry rules](cutscenes.md#clouds-ending-entry-and-save). Results 60 and
-61 (the Darkside and World endings) refuse with a
-not-supported notice. Action 12 follows the Pyramid crossing below.
+delivers the sword. Opcode 30 [wins Clouds](cutscenes.md#clouds-ending-entry-and-save).
+Clouds results 40, 60 and 61 (Darkside 35, 33 and 34) play the Clouds,
+Darkside and World endings respectively. Each saves once without a win.
+Clouds 62 and Darkside 36 (`bloopers`) end the Event without saving.
+Action 12 follows the Pyramid crossing below.
 
 The shared text input uses original window 6, length 30 and width 200
 (`0x24008..0x24014`, `0x1e00f..0x1e179`). Width is formatting, not a character
@@ -847,25 +848,24 @@ stack. A shared table selects the scene, quest counter and destination:
 | Action | Site map | Quest counter | Destination and facing |
 | --- | --- | --- | --- |
 | 8 Reaper | 12 / 15 / 24 | 3 / 2 / 1 | 55 `(3,8)` E / 59 `(11,8)` W / 51 `(7,12)` S |
-| 8 Reaper | 7 / 13 | 46 / 45 | Darkside 113 / 117 `(7,4)` N; always keyless in Clouds |
+| 8 Reaper | 7 / 13 | 46 / 45 | Darkside 113 / 117 `(7,4)` N |
 | 9 Golem | 8 / 12 / 20 | 6 / 5 / 7 | 81 `(1,17)` E / 80 `(29,16)` W / 79 `(5,16)` E |
-| 9 Golem | 19 | 50 | Darkside 121 `(18,0)` N; always keyless in Clouds |
+| 9 Golem | 19 | 50 | Darkside 121 `(18,0)` N |
 | 10 Dwarf Mine | 14 | none | 37 `(1,4)` E |
 | 10 Dwarf Mine | 18, x=9 / other x | none | 35 `(1,12)` E / 36 `(7,1)` N |
 | 10 Dwarf Mine | 23, x=5 / other x | none | 33 `(7,1)` N / 34 `(7,30)` S |
 | 11 Sphinx | 5 | 4 | 82 `(7,5)` N |
-| 11 Sphinx | 2 | 51 | Darkside 125 `(7,6)` N; always keyless in Clouds |
+| 11 Sphinx | 2 | 51 | Darkside 125 `(7,6)` N |
 
 A key is held when its party quest counter is nonzero. The four entrances
-using counters 45, 46, 50 and 51 remain deferred: a held key gives a
-"not supported yet" notice before presentation or publication. Without
-those keys the original Clouds refusal scene still plays. An admitted keyed
-entrance loads its destination; an ordinary key refusal plays its full
-scene, then reloads the current map at the party's own position and facing.
+using counters 45, 46, 50 and 51 lead from Clouds to the mixed maps
+with keys acquired on Darkside. A keyed entrance loads its destination.
+Without the key, the refusal scene plays in full and the current map
+reloads at the party's own position and facing.
 Both use the Event map-load owner: monsters are rebuilt, defeated monsters
 stay defeated, and stepped is set. There is no service time charge.
 Action 6 is the Battle Master described above; action 12 is the Pyramid
-crossing below, while action 13 refuses before effects.
+crossing below. Action 13 is a [Darkside entrance](#darkside-entrance-rules).
 
 One presenter uses Clouds `tower.vga`/`freap.vga`,
 `golmback.vga`/`golem.vga`, `dwarf1.vga`/`dwarf3.vga`/`dwarf2.vga`
@@ -999,8 +999,9 @@ flag 0 on either side, which the Auto Notes show as note 128; operands
 **Calibrated DOS static, high confidence (2026-10-30):** ordinary Darkside
 maps select `dark.dat`, `dark.mon` and `darkpic.dat` at `WORLD/XEEN.DAT`
 `0xf6fd..0xf778`. The installed New Game archive has 113 ordinary main-map
-DAT/MOB/EVT triples (maps 1..112 and 129); maps 113..128 use mixed resources
-and are refused. Object/picture and monster art follow the loaded side;
+DAT/MOB/EVT triples (maps 1..112 and 129). Maps 113..128 use
+[mixed resources](evidence.md#mixed-world-of-xeen-maps-m104-part-0).
+On ordinary maps, object, picture and monster art follow the loaded side.
 World species 91 uses Clouds art, with Darkside statistics
 (`0xffeb..0x10010`). `darkpic.dat` is a sprite resource; the pin loads it
 but does not consume it. Picture animation uses the actual picture's frames.
@@ -1036,9 +1037,9 @@ handoff preconditions. It publishes once, retains visited history, marks
 arrival stepped and clears input once. Darkside arrival selects one map
 song; Clouds arrival selects none. Failure before publication retains the
 committed source. No disc-change prompt or wait is shown (approved
-[deviation](../original-quirks.md#dev-no-disc-prompt)). M102 Part A admits Darkside town services 0-5 through the existing live
-service owners, including Sign In. Actions 8, 9 and 13 remain refused for
-Part B.
+[deviation](../original-quirks.md#dev-no-disc-prompt)). Darkside actions 0-5 use the town
+services, including Sign In. Actions 8, 9 and 13 use the
+[Darkside entrance rules](#darkside-entrance-rules).
 
 ## Mixed-map side changes
 

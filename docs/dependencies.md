@@ -26,14 +26,17 @@ Use separate source and build directories. Their names and locations are not
 fixed; pass them to MMModern through `SCUMMVM_SOURCE_DIR` and
 `SCUMMVM_BUILD_DIR`. Do not build inside the ScummVM source checkout.
 
-For example:
+From the MMModern checkout, set `DEPS` to an absolute directory outside
+it. The following Bash example uses new directories under your home folder.
 
-```sh
-git clone https://github.com/scummvm/scummvm.git <scummvm-source>
-git -C <scummvm-source> checkout --detach 6814ee9ba54582f5b5adcffab49efbbd8f589edd
-git -C <scummvm-source> status --porcelain
-mkdir <scummvm-build>
-cd <scummvm-build>
+```bash
+export DEPS="$HOME/mmmodern-deps"
+export SCUMMVM_SOURCE_DIR="$DEPS/scummvm"
+export SCUMMVM_BUILD_DIR="$DEPS/scummvm-build"
+mkdir -p "$DEPS"
+git clone https://github.com/scummvm/scummvm.git "$SCUMMVM_SOURCE_DIR"
+git -C "$SCUMMVM_SOURCE_DIR" checkout --detach 6814ee9ba54582f5b5adcffab49efbbd8f589edd
+git -C "$SCUMMVM_SOURCE_DIR" status --porcelain
 ```
 
 The final status command must produce no output before validation begins.
@@ -122,16 +125,31 @@ directory to retry. The CMake bridge independently checks every `-D` in
 file, CMake's SDL2 package directory and the runtime library in the same
 private prefix. MMModern uses the system zlib ABI and shared Vorbis/Ogg.
 
-Set `GAME`, `AUDIO`, `PROMUS`, `M94` and `ROMS` to verified private inputs.
+### Build without private test data
+
+After the SDL2 and ScummVM steps above, define the common options in
+the same Bash session. This first build runs the public tests without
+game files, ROMs or captures. Playing still requires the CD installation.
+
+```bash
+common=(-G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O2 -g"
+        "-DSDL2_DIR=$SDL2_DIR" "-DCMAKE_PREFIX_PATH=$CMAKE_PREFIX_PATH"
+        "-DSCUMMVM_SOURCE_DIR=$SCUMMVM_SOURCE_DIR" "-DSCUMMVM_BUILD_DIR=$SCUMMVM_BUILD_DIR")
+cmake -S . -B build-linux-data-free "${common[@]}" -DMMODERN_ORIGINAL_DATA_TESTS=OFF
+cmake --build build-linux-data-free
+ctest --test-dir build-linux-data-free --no-tests=error -j 8 --output-on-failure
+python3 -B -m unittest discover -s tools
+```
+
+### Full Fedora validation
+
+Use the same `common` array. Set `GAME`, `AUDIO`, `PROMUS`, `M94` and `ROMS` to verified private inputs.
 Set `RU` to the identified translation when available and `UI` to the
 uncompressed English XEEN.DAT when discovery needs it. The full suite reads
 these sources. Save tests write under the build and the local temporary
 directory. Keep captures, ROMs, game files, saves and machine paths out of Git.
 
-```sh
-common=(-G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O2 -g"
-        "-DSDL2_DIR=$SDL2_DIR" "-DCMAKE_PREFIX_PATH=$CMAKE_PREFIX_PATH"
-        "-DSCUMMVM_SOURCE_DIR=$SCUMMVM_SOURCE_DIR" "-DSCUMMVM_BUILD_DIR=$SCUMMVM_BUILD_DIR")
+```bash
 cmake -S . -B build-linux-rel "${common[@]}" -DMMODERN_ORIGINAL_DATA_TESTS=ON \
   "-DMMODERN_XEEN_DATA_DIR=$GAME" "-DMMODERN_XEEN_AUDIO_DIR=$AUDIO" \
   "-DMMODERN_PROMUS_CAPTURES_DIR=$PROMUS" "-DMMODERN_M94_CAPTURES_DIR=$M94" \
@@ -143,10 +161,6 @@ readelf -d build-linux-rel/mmodern
 nm -uC build-linux-rel/mmodern
 ctest --test-dir build-linux-rel -L fast -j 8 --output-on-failure
 bash tools/run-full-ctest.sh --build-dir build-linux-rel
-cmake -S . -B build-linux-data-free "${common[@]}" -DMMODERN_ORIGINAL_DATA_TESTS=OFF
-cmake --build build-linux-data-free
-ctest --test-dir build-linux-data-free --no-tests=error -j 8 --output-on-failure
-python3 -B -m unittest discover -s tools
 ```
 
 Inspect `ldd` with `LD_LIBRARY_PATH` unset. SDL2 must resolve inside the
@@ -249,7 +263,7 @@ Linux with the [Linux toolchain](#linux-toolchain):
 
 CD audio tests require `MMODERN_XEEN_AUDIO_DIR` (defaulting to
 `MMODERN_XEEN_DATA_DIR`) with `GAME1.INS`, `GAME2.INS` and `MUSIC/`.
-Configuration rejects an absent source. Validation decodes every audio track;
+With original-data tests enabled, configuration rejects an absent source. Validation decodes every audio track;
 missing or malformed tracks fail rather than skip. Runtime still accepts a
 plain CD `GAME` copy, with timed speech and visible text when tracks are absent.
 
@@ -385,21 +399,27 @@ zlib1g-dev:amd64 1:1.3.dfsg+really1.3.1-1ubuntu3.2
 
 ## ScummVM configuration and required artifacts
 
-For the secondary Windows platform, from MSYS2 UCRT64 in the separate build directory, configure
-with:
+For the secondary Windows platform, use MSYS2 UCRT64 Bash and the paths from
+[the pinned checkout](#pinned-scummvm-revision). Create the separate
+build directory and run configure there.
 
 ```sh
+mkdir "$SCUMMVM_BUILD_DIR"
+cd "$SCUMMVM_BUILD_DIR"
 SDL_CONFIG=/ucrt64/bin/sdl2-config \
-  <scummvm-source>/configure \
+  "$SCUMMVM_SOURCE_DIR/configure" \
   --backend=sdl \
   --disable-all-engines \
   --disable-detection-full
 ```
 
-On Linux, from any shell in the build directory, configure with:
+On Ubuntu, use the following in Bash. Fedora needs the
+[additional configure options](#native-fedora-development) above.
 
 ```sh
-<scummvm-source>/configure \
+mkdir "$SCUMMVM_BUILD_DIR"
+cd "$SCUMMVM_BUILD_DIR"
+"$SCUMMVM_SOURCE_DIR/configure" \
   --backend=sdl \
   --disable-all-engines \
   --disable-detection-full \
@@ -457,7 +477,8 @@ and Graphics headers.
 ### Nuked OPL3 core
 
 `cmake/ScummVmXeen.cmake` compiles the pinned `nuked.cpp` with GNU++11,
-`-O2 -ffunction-sections -fdata-sections`, then objcopy removes sections
+`-O2 -ffunction-sections -fdata-sections`. Linux discards unused sections
+at link time with `--gc-sections`. On Windows, objcopy removes sections
 matching `*3OPL5NUKED3OPL*` (the class adapter and thunks), `*5Audio*`,
 `*_ZT*` (RTTI/vtables) and `*refptr*`. The generated `nuked.core.o` retains
 the plain core functions and tables. No source patch, ScummVM mixer, backend
@@ -579,7 +600,8 @@ pinned checkout clean.
 ## Revision-sensitive sprite filtering
 
 `cmake/ScummVmXeen.cmake` compiles `sprites.cpp` with
-`-ffunction-sections -fdata-sections`, then uses GNU `objcopy` to remove only
+`-ffunction-sections -fdata-sections`. Linux uses `--gc-sections` at link
+time. On Windows the build uses GNU `objcopy` to remove only
 the unused engine-specific `Common::Path` constructor/loader and associated
 `MM::Shared::Xeen::File` destructor, thunk, VTT, and vtable-reference sections.
 The stream decoder and sprite drawing implementation remain intact.
@@ -597,9 +619,10 @@ No file in the pinned ScummVM source checkout is modified by this process.
 
 The English World of Xeen two-CD edition supplies the runtime data. Set
 `MMODERN_XEEN_DATA_DIR` to its GOG installation root, a CD `GAME` directory,
-or a parent containing `GAME`. Original-data tests are required when
-`BUILD_TESTING` is enabled: a missing configured source fails configuration,
-and an incomplete or malformed source fails validation rather than removing tests.
+or a parent containing `GAME`. CMake requires the CD source when
+both `BUILD_TESTING` and `MMODERN_ORIGINAL_DATA_TESTS` are on. An incomplete
+source fails validation. For [public tests](#build-without-private-test-data)
+and [CI](#continuous-integration), set `MMODERN_ORIGINAL_DATA_TESTS=OFF`.
 `MMODERN_XEEN_UI_DATA` optionally supplies the installed uncompressed English
 `XEEN.DAT` for tests using a CD copy. The application receives that path through
 `--ui-data <path>`; build settings do not supply runtime paths.
@@ -616,9 +639,8 @@ The ISO does not contain the UI module. GOG discovery uses `WORLD/XEEN.DAT`;
 a plain CD copy needs an unambiguous `WORLD` sibling or explicit `--ui-data`.
 The installed `XEEN.CFG` must sit beside the UI module, or startup fails;
 MMModern reads it and never creates or writes it. `XEEN.EXE` in the same folder
-is read, never executed, for the Clouds and Darkside intros and the Clouds
-ending; when it is missing or different, those do not play and the game
-continues.
+is read, never executed, for both intros and all three endings. An absent
+or unsupported executable prevents those scenes from playing.
 The bounded DOS reader validates the MZ load image, relocations, named field
 bounds, far-pointer tables, terminators, format arguments and control streams.
 Packed root DATs and unsupported layouts fail clearly. Dialogs, item/service
@@ -627,8 +649,9 @@ Charges. The title, credits, control panel and save/load chooser also read
 their fields from the module.
 
 `generated/XeenDialogDrawing.inc` retains only the pinned numeric window
-symbols and four-shade text palettes. `-DialogDrawing` generates this private
-build include from the verified constants blob; text is read at runtime from DAT.
+symbols and four-shade text palettes. The generator uses `-DDialogDrawing=ON`
+to produce this build include from the verified constants blob. The
+program reads text at runtime from DAT.
 The separate item catalog keeps its existing pinned provenance below. No DOS
 strings or original-data fixtures are distributed.
 
@@ -701,17 +724,15 @@ decodes the requested outer payload exactly once. A missing optional member is
 extents or read failures are `ReadError`. Sprite reconstruction compares admitted
 bytes under physical source, role and resource ID, including DARK and INTRO.
 
-The normal configure/build commands below reproduce the adapter. Its focused
-validation is:
+From the MMModern checkout in UCRT64 Bash, set `GAME` to the installation
+and use the configured original-data build for the focused check.
 
-```sh
-cmake --build <mmodern-build> --parallel 4 --target \
+```bash
+cmake --build build-rel --parallel 4 --target \
   mmodern_item_catalog_data mmodern_item_catalog_smoke
-ctest --test-dir <mmodern-build> --output-on-failure \
-  -R '^xeen_item_catalog($|_)'
-<mmodern-build>/mmodern_item_catalog_smoke.exe <game-directory>
-<mmodern-build>/mmodern_item_catalog_smoke.exe --verify-reference \
-  <game-directory> <scummvm-source>
+ctest --test-dir build-rel --output-on-failure -R '^xeen_item_catalog($|_)'
+build-rel/mmodern_item_catalog_smoke.exe "$GAME"
+build-rel/mmodern_item_catalog_smoke.exe --verify-reference "$GAME" "$SCUMMVM_SOURCE_DIR"
 ```
 
 The pinned blob and generated text remain ScummVM GPLv3-or-later-derived material.
@@ -793,46 +814,56 @@ remain distinct. Actor admission/context/persistence contracts belong in
 ## MMModern configuration and validation
 
 Use the [native Fedora build](#native-fedora-development) for development.
-For a Windows debugging build, use a new directory and explicit dependency paths:
+For Windows use UCRT64 Bash in the MMModern checkout after building the
+[pinned ScummVM artifacts](#scummvm-configuration-and-required-artifacts).
+Set `GIT_EXECUTABLE` to the absolute path of Git for Windows'
+`cmd/git.exe`. For the full tests set
+`GAME`, `AUDIO`, `PROMUS`, `M94` and `ROMS` as in
+[full Fedora validation](#full-fedora-validation). Define `win` for all
+builds. For a public build you can stop after the first block.
 
-```sh
-cmake -S <mmodern-source> -B <mmodern-build> \
-  -G "MSYS Makefiles" \
-  -DCMAKE_BUILD_TYPE=Debug \
-  -DSCUMMVM_SOURCE_DIR=<scummvm-source> \
-  -DSCUMMVM_BUILD_DIR=<scummvm-build> \
-  -DMMODERN_XEEN_DATA_DIR=<game-directory> \
-  -DMMODERN_PROMUS_CAPTURES_DIR=<capture-directory> \
-  -DMMODERN_M94_CAPTURES_DIR=<m94-capture-directory> \
-  -DMMODERN_MT32_ROM_DIR=<mt32-rom-directory>
-cmake --build <mmodern-build> --parallel 4
-ctest --test-dir <mmodern-build> --output-on-failure
+```bash
+win=(-G Ninja "-DSCUMMVM_SOURCE_DIR=$SCUMMVM_SOURCE_DIR"
+     "-DSCUMMVM_BUILD_DIR=$SCUMMVM_BUILD_DIR"
+     "-DGIT_EXECUTABLE=$GIT_EXECUTABLE")
+cmake -S . -B build-public "${win[@]}" -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+  "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O2 -g" -DMMODERN_ORIGINAL_DATA_TESTS=OFF
+cmake --build build-public
+ctest --test-dir build-public --no-tests=error --output-on-failure
+```
+
+For builds with original data, also define `data` in the same shell.
+
+```bash
+data=("-DMMODERN_XEEN_DATA_DIR=$GAME" "-DMMODERN_XEEN_AUDIO_DIR=$AUDIO"
+      "-DMMODERN_PROMUS_CAPTURES_DIR=$PROMUS" "-DMMODERN_M94_CAPTURES_DIR=$M94"
+      "-DMMODERN_MT32_ROM_DIR=$ROMS" "-DMMODERN_RU_DATA_DIR=${RU:-}"
+      "-DMMODERN_XEEN_UI_DATA=${UI:-}")
+```
+
+For debugging only, use a separate directory.
+
+```bash
+cmake -S . -B build-m44 -DCMAKE_BUILD_TYPE=Debug "${win[@]}" "${data[@]}"
+cmake --build build-m44 --parallel 4
 ```
 
 ### Optimized test build (`build-rel`)
 
-On Windows, iteration and the complete suite use `build-rel`, an optimized build with debug information and assertions kept.
-CMake's default RelWithDebInfo flags add `-DNDEBUG`, so override them. From the
-MMModern source directory, with `C:\msys64\ucrt64\bin` on `PATH` (it provides
-the compiler, Ninja, `objcopy` and `SDL2.dll`):
+For the Windows command below, define the [Bash arrays](#mmmodern-configuration-and-validation)
+above and put `C:\msys64\ucrt64\bin` first on PATH. Keep assertions enabled.
 
-```sh
-cmake -S . -B build-rel -G Ninja \
+```bash
+cmake -S . -B build-rel "${win[@]}" "${data[@]}" \
   -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-  "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O2 -g" \
-  -DSCUMMVM_SOURCE_DIR=<scummvm-source> \
-  -DSCUMMVM_BUILD_DIR=<scummvm-build> \
-  -DMMODERN_XEEN_DATA_DIR=<game-directory> \
-  -DMMODERN_PROMUS_CAPTURES_DIR=<capture-directory> \
-  -DMMODERN_M94_CAPTURES_DIR=<m94-capture-directory> \
-  -DMMODERN_MT32_ROM_DIR=<mt32-rom-directory>
+  "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O2 -g"
 cmake --build build-rel
 cmake --build build-rel --target mmodern_test_save   # optional tool, not built by default
 ctest --test-dir build-rel -L fast -j 8 --output-on-failure
 ```
 
-Add `-DGIT_EXECUTABLE=<path-to-Git-for-Windows>/cmd/git.exe` when another
-`git` comes first on `PATH`, as described under the toolchain above.
+Use [Windows verification](#validating-the-same-snapshot-on-windows)
+for the complete suite and its identity checks.
 
 `build-rel/build.ninja` must not contain `NDEBUG`. Outside Debug builds, test
 and tool executables are linked with `-Wl,--strip-debug`: debug information is
@@ -873,13 +904,11 @@ flags and data options, from a shell where the
 cmake -S . -B build-linux-rel -G Ninja \
   -DCMAKE_BUILD_TYPE=RelWithDebInfo \
   "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O2 -g" \
-  -DSCUMMVM_SOURCE_DIR=<scummvm-source> \
-  -DSCUMMVM_BUILD_DIR=<scummvm-build> \
-  -DMMODERN_XEEN_DATA_DIR=<game-directory> \
-  -DMMODERN_PROMUS_CAPTURES_DIR=<capture-directory> \
-  -DMMODERN_M94_CAPTURES_DIR=<m94-capture-directory> \
-  -DMMODERN_MT32_ROM_DIR=<mt32-rom-directory> \
-  -DMMODERN_RU_DATA_DIR=<russian-folder>
+  "-DSCUMMVM_SOURCE_DIR=$SCUMMVM_SOURCE_DIR" \
+  "-DSCUMMVM_BUILD_DIR=$SCUMMVM_BUILD_DIR" \
+  "-DMMODERN_XEEN_DATA_DIR=$GAME" "-DMMODERN_XEEN_AUDIO_DIR=$AUDIO" \
+  "-DMMODERN_PROMUS_CAPTURES_DIR=$PROMUS" "-DMMODERN_M94_CAPTURES_DIR=$M94" \
+  "-DMMODERN_MT32_ROM_DIR=$ROMS" "-DMMODERN_RU_DATA_DIR=${RU:-}"
 cmake --build build-linux-rel
 ```
 
@@ -1159,16 +1188,30 @@ newest requested run per branch.
 
 ## Release packaging
 
-A release zip is built from the tested `build-rel` executable after the complete
-suites pass:
+Use PowerShell at the checkout root after both complete suites pass.
+`-BuildDir` is relative to that root. Use the exact tested build. Set
+`$ReleaseDirectory` to an absolute output path outside the checkout.
+Check that UCRT64 `strip.exe`, DLLs, static libraries and license files
+match the compiler and packages in the local MSYS2 database. The script
+uses MSYS2 `ldd.exe` and the adjacent `pacman.exe`. For a nonstandard
+installation pass `-Ucrt64` (the UCRT64 bin directory) and `-Ldd` (the
+full path to MSYS2 ldd) from the same installation.
+
+Check `ldd` on the tested `mmodern.exe` before staging. The packager
+expects Windows DLLs under `/c/WINDOWS/` and bundled DLLs under
+`/ucrt64/bin/`. If a copied MSYS2 tree reports `/cygdrive/c/` instead,
+check that its `etc/fstab` includes the installation's standard cygdrive
+mapping at `/`. Keep the dependency check in place. Retry with a fresh
+output directory if the first run already created a staging folder.
 
 ```powershell
 ./tools/package-release.ps1 -BuildDir build-rel -OutputDir $ReleaseDirectory
 ```
 
-The script strips debug information into a staging copy (`build-rel` keeps its
-unstripped binary), copies exactly the non-system DLLs that `ldd` resolves, and
-only from `C:\msys64\ucrt64\bin`, and adds `LICENSE.txt`, `README.md`,
+The script strips a staging copy and keeps the unstripped executable
+in `build-rel`. It copies the non-system DLLs that `ldd` resolved from
+the selected UCRT64 bin directory (default `C:\msys64\ucrt64\bin`).
+The ZIP includes `LICENSE.txt`, `README.md`,
 `THIRD-PARTY.txt` (bundled libraries, the GCC runtime exception, the `v<version>`
 tag and the pinned ScummVM revision), static Vorbis/Ogg notices and package
 versions, license texts under `licenses` (Vorbis COPYING is retained from
