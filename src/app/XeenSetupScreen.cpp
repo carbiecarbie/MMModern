@@ -42,13 +42,19 @@ constexpr std::size_t pageSize = 7;
 struct RowBox {
     int x, y, w, h;
 };
-RowBox rowBox(bool main, int i) {
-    return main ? RowBox{164, 43 + i * 19, 146, 17} : RowBox{8, 41 + i * 15, 304, 14};
-}
 // Rows one window holds before it pages with Previous and More: the main
 // page's large buttons fit eight in the frame, the lists nine.
 constexpr std::size_t rowCapacity(bool main) {
     return main ? 8 : 9;
+}
+RowBox rowBox(const XeenSetupScreen &screen, int i) {
+    if (screen.page() != XeenSetupScreen::Page::Main)
+        return {8, 41 + i * 15, 304, 14};
+    // Eight buttons including More fit beside the panel (y=41..175).
+    // Keep the same spacing on Previous and leave y=177..194 for notices.
+    if (screen.rows().size() >= rowCapacity(true))
+        return {164, 41 + i * 17, 146, 16};
+    return {164, 43 + i * 19, 146, 17};
 }
 // Stone and gold palette, drawn without any original game resource: the
 // setup screen runs before the game folder is known.
@@ -370,7 +376,7 @@ void XeenSetupScreen::refresh() {
         // M115: the window.ini option; the Windows launcher has its own box.
         add(SdlWindow::controllerSetting() ? "Game controller: on" : "Game controller: off", "controller");
         // M116: the window.ini picture filter, cycled in F11's order.
-        add("Picture filter: " + std::string(pictureFilterLabel(SdlWindow::pictureFilterSetting())), "filter");
+        add("Filter: " + std::string(pictureFilterLabel(SdlWindow::pictureFilterSetting())), "filter");
 #endif
         add("Copy diagnostics", "copy");
 #ifndef _WIN32
@@ -863,9 +869,10 @@ DialogInput XeenSetupScreen::input() const {
     input.freeText = input.textEntry;
     if (!input.textEntry)
         input.keys.push_back(InputKey::Space);
-    for (unsigned i = 0; i < visibleIndices().size(); ++i)
-        if (rowAt(visibleIndices()[i]).action != "noop") {
-            const auto box = rowBox(_page == Page::Main, int(i));
+    const auto visible = visibleIndices();
+    for (unsigned i = 0; i < visible.size(); ++i)
+        if (rowAt(visible[i]).action != "noop") {
+            const auto box = rowBox(*this, int(i));
             input.hits.push_back({box.x, box.y, box.x + box.w, box.y + box.h, 1000 + i, {}});
         }
     return input;
@@ -1046,26 +1053,28 @@ IndexedFrame XeenSetupScreen::frame() const {
         const bool absent = fact("roms.control") == "missing" && fact("roms.pcm") == "missing";
         line(106, "MT-32 ROMs:", roms ? "Found" : absent ? "Not found" : "Unrecognized", Value);
         const bool refused = !fact("language.error").empty();
-        line(120, "Language:", fact("language") + (refused ? " (refused)" : ""),
-             refused ? Warning : Value);
-        line(134, "Saves:", fact("saves.used-slots") + " of 10", Value);
-        text(small, 11, 148, "Saves folder:", Label);
-        below(160, fact("saves.folder"), Value);
+        line(refused ? 117 : 120, "Language:", fact("language"), Value);
+        if (refused)
+            below(128, "Russian unavailable", Warning);
+        line(refused ? 139 : 134, "Saves:", fact("saves.used-slots") + " of 10", Value);
+        text(small, 11, refused ? 151 : 148, "Saves folder:", Label);
+        below(refused ? 163 : 160, fact("saves.folder"), Value);
         for (std::size_t i = 0; i < visible.size(); ++i) {
-            const auto box = rowBox(true, int(i));
+            const auto box = rowBox(*this, int(i));
             const bool selected = visible[i] == _focus;
             if (selected) {
                 bevel(box.x, box.y, box.w, box.h, SelectedFill, GoldLight, GoldDeep);
                 diamond(box.x + 6, box.y + 8, 3, SelectedText);
             } else
                 bevel(box.x, box.y, box.w, box.h, ButtonFill, ButtonLight, ButtonDark);
-            shadowed(bold, box.x + 13, box.y + 2, fit(bold, rowAt(visible[i]).label, box.w - 16),
+            const int textY = box.y + (box.h - bold.getFontHeight() - 1) / 2;
+            shadowed(bold, box.x + 13, textY, fit(bold, rowAt(visible[i]).label, box.w - 16),
                      selected ? SelectedText : Value);
         }
     } else {
         bevel(7, 40, 306, 137, PanelFill, PanelShadow, PanelLight);
         for (std::size_t i = 0; i < visible.size(); ++i) {
-            const auto box = rowBox(false, int(i));
+            const auto box = rowBox(*this, int(i));
             const auto row = rowAt(visible[i]);
             const bool selected = visible[i] == _focus;
             if (selected)

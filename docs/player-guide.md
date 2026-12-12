@@ -178,7 +178,7 @@ fine scanlines and keeps text crisp. **CRT Phosphor** gives the monitor
 texture more contrast, particularly in the sky. Both profiles use the
 included OpenGL shader and work with either picture shape.
 
-Use **Picture filter** in the Windows launcher or Linux setup screen.
+Use **Picture filter** in the Windows launcher or **Filter** in Linux setup.
 During play, F11 cycles through Off, CRT VGA and CRT Phosphor. The name
 appears for about two seconds and the player entry remembers the choice.
 In `window.ini` the corresponding values are `off`, `crt-vga` and

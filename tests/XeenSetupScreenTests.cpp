@@ -73,6 +73,10 @@ struct XeenSetupScreenTestAccess {
                     s.dispatch(DialogKeyAction{unsigned(1000 + i)});
         }
     }
+    static void notice(XeenSetupScreen &s, const std::string &message) { s._notice = message; }
+    static void unavailableRussian(XeenSetupScreen &s) {
+        s._facts["language.error"] = "Translation folder not found";
+    }
     static bool played(const XeenSetupScreen &s) { return s._play; }
     static const std::string &path(const XeenSetupScreen &s) { return s._path; }
 };
@@ -116,6 +120,34 @@ std::uint64_t pageDigest(IndexedFrame f, XeenSetupScreen::Page page) {
         std::fill(f.pixels.begin(), f.pixels.begin() + 25 * f.width, std::uint8_t(0));
     return digest(f);
 }
+#ifndef _WIN32
+// The eighth button and both notice lines must have independent pixels.
+void mainPageNotices(XeenSetupScreen &screen) {
+    XeenSetupScreenTestAccess::fixture(screen, XeenSetupScreen::Page::Main);
+    const auto rows = screen.displayRows();
+    const auto hits = screen.input().hits;
+    check(rows.size() == 8 && rows.back().action == "more" && hits.size() == rows.size(),
+          "main page must include More");
+    const auto plain = screen.frame();
+    constexpr int footerY = 177;
+    for (const auto &hit : hits)
+        check(hit.bottom <= footerY, "main button extends into notice area");
+    for (const auto &msg : {std::string("Diagnostics copied."), std::string(90, 'W')}) {
+        XeenSetupScreenTestAccess::notice(screen, msg);
+        const auto shown = screen.frame();
+        const int footer = footerY * plain.width;
+        check(std::equal(plain.pixels.begin(), plain.pixels.begin() + footer, shown.pixels.begin()),
+              "notice painted above the footer");
+        check(!std::equal(plain.pixels.begin() + footer, plain.pixels.end(), shown.pixels.begin() + footer),
+              "notice missing from the footer");
+    }
+    const auto &more = hits.back();
+    const auto click = screen.input().click(more.left + 5, more.bottom - 1);
+    check(bool(click), "More not clickable above notice");
+    screen.dispatch(*click);
+    check(screen.displayRows().front().action == "previous", "More did not advance");
+}
+#endif
 // One native-window step: a sender thread finds the setup window and repeats
 // its input until the screen answers. A fixed handful of tries gave up while
 // the display stalled (WSLg, 2026-11-10), so the step waits up to a minute;
@@ -222,12 +254,12 @@ void nativeControllerRow(XeenSetupScreen &screen, const fs::path &scratch) {
         // Early clicks can precede the frame that accepts input, as for Play.
         while (window && step.waiting() && !SdlWindow::controllerSetting()) {
             std::this_thread::sleep_for(std::chrono::milliseconds(150));
-            if (!SdlWindow::controllerSetting()) click(180, 47 + 19 * 4); // Game controller.
+            if (!SdlWindow::controllerSetting()) click(180, 49 + 17 * 4); // Game controller.
         }
         // M116: one click on the Picture filter row selects the first filter.
         while (window && step.waiting() && SdlWindow::pictureFilterSetting() == PictureFilter::Off) {
             std::this_thread::sleep_for(std::chrono::milliseconds(150));
-            if (SdlWindow::pictureFilterSetting() == PictureFilter::Off) click(180, 47 + 19 * 5);
+            if (SdlWindow::pictureFilterSetting() == PictureFilter::Off) click(180, 49 + 17 * 5);
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(300));
         while (window && step.waiting()) {
@@ -342,10 +374,18 @@ int main(int argc, char **argv) {
         check(bool(click), "Play mouse hit");
         s.dispatch(*click);
         check(XeenSetupScreenTestAccess::played(s), "mouse Play");
+#ifndef _WIN32
+        mainPageNotices(s);
+#endif
         // Walk every visible window using click actions only. Read-only rows have no hit.
-        // The main page's buttons are 19 pixels apart, the other pages' rows 15.
         const auto rowY = [](XeenSetupScreen::Page page, int i) {
-            return page == XeenSetupScreen::Page::Main ? 50 + 19 * i : 47 + 15 * i;
+            if (page != XeenSetupScreen::Page::Main)
+                return 47 + 15 * i;
+#ifdef _WIN32
+            return 50 + 19 * i;
+#else
+            return 49 + 17 * i;
+#endif
         };
         for (auto page : {XeenSetupScreen::Page::Main, XeenSetupScreen::Page::Browser,
                           XeenSetupScreen::Page::BrowserOptions, XeenSetupScreen::Page::Sound,
@@ -429,9 +469,21 @@ int main(int argc, char **argv) {
             {"browser", XeenSetupScreen::Page::Browser},
             {"failed-start", XeenSetupScreen::Page::Failure},
             {"paged-music", XeenSetupScreen::Page::Music}};
+#ifndef _WIN32
+        // The longest filter name and the language fallback used to lose their prefixes.
+        SdlWindow::usePictureFilter(PictureFilter::CrtPhosphor);
+        XeenSetupScreenTestAccess::fixture(s, XeenSetupScreen::Page::Main);
+        XeenSetupScreenTestAccess::unavailableRussian(s);
+        XeenSetupScreenTestAccess::notice(s, "Diagnostics copied.");
+        const auto fallback = s.frame();
+        SdlWindow::usePictureFilter(PictureFilter::Off);
+#endif
         if (argc > 1 && std::string(argv[1]) == "--frames") {
             const auto dir = outputDir;
             fs::create_directories(dir);
+#ifndef _WIN32
+            ppm(dir / "main-fallback.ppm", fallback);
+#endif
             for (const auto &p : pages) {
                 XeenSetupScreenTestAccess::fixture(s, p.second);
                 ppm(dir / (std::string(p.first) + ".ppm"), s.frame());
@@ -439,17 +491,22 @@ int main(int argc, char **argv) {
             return 0;
         }
         if (argc > 1 && std::string(argv[1]) == "--digests") {
+#ifndef _WIN32
+            std::cout << "main-fallback " << pageDigest(fallback, XeenSetupScreen::Page::Main) << '\n';
+#endif
             for (const auto &p : pages) {
                 XeenSetupScreenTestAccess::fixture(s, p.second);
                 std::cout << p.first << " " << pageDigest(s.frame(), p.second) << '\n';
             }
             return 0;
         }
-        #ifdef _WIN32
+#ifdef _WIN32
         const std::uint64_t mainDigest = 7728170877540825945ULL;
 #else
-        // M115: the controller row. M116: the picture filter row; the page now ends in More.
-        const std::uint64_t mainDigest = 11881435348102119593ULL;
+        // M121: eight buttons above the notice area, including More.
+        const std::uint64_t mainDigest = 5660768709751269590ULL;
+        check(pageDigest(fallback, XeenSetupScreen::Page::Main) == 2702299318346056718ULL,
+              "setup filter, language fallback or notice changed");
 #endif
         const std::uint64_t expected[] = {mainDigest, 16505137804929558265ULL,
             8930215273459613646ULL, 12098287078506398707ULL,
@@ -504,18 +561,21 @@ int main(int argc, char **argv) {
             check(!SdlWindow::controllerSetting() && s.rows().at(hit - 1000).label == "Game controller: off", "controller row turns it off");
             // M116: the picture filter row cycles F11's list and wraps to off.
             const auto filterRow = std::find_if(rows.begin(), rows.end(), [](const auto &r) { return r.action == "filter"; });
-            check(filterRow != rows.end() && filterRow->label == "Picture filter: off" &&
+            check(filterRow != rows.end() && filterRow->label == "Filter: off" &&
                       SdlWindow::pictureFilterSetting() == PictureFilter::Off,
                   "filter row, off by default");
             const unsigned filterHit = 1000 + unsigned(filterRow - rows.begin());
             s.dispatch(DialogKeyAction{filterHit});
             check(SdlWindow::pictureFilterSetting() == PictureFilter::CrtVga &&
-                      s.rows().at(filterHit - 1000).label == "Picture filter: CRT VGA",
+                      s.rows().at(filterHit - 1000).label == "Filter: CRT VGA",
                   "filter row selects the first filter");
-            for (int i = 0; i < 2; ++i)
-                s.dispatch(DialogKeyAction{filterHit});
+            s.dispatch(DialogKeyAction{filterHit});
+            check(SdlWindow::pictureFilterSetting() == PictureFilter::CrtPhosphor &&
+                      s.rows().at(filterHit - 1000).label == "Filter: CRT Phosphor",
+                  "filter row shows the full second profile name");
+            s.dispatch(DialogKeyAction{filterHit});
             check(SdlWindow::pictureFilterSetting() == PictureFilter::Off &&
-                      s.rows().at(filterHit - 1000).label == "Picture filter: off",
+                      s.rows().at(filterHit - 1000).label == "Filter: off",
                   "filter row wraps to off");
         }
 #endif
