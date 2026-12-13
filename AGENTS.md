@@ -19,9 +19,7 @@ recorded as an approved deviation.
 
 ## Specialized instruction files
 
-This file holds the rules for every task. Not every agent loads the files
-below automatically, so read each one whose trigger applies before acting.
-The root `CLAUDE.md` imports this file for Claude Code.
+Read the applicable instructions before starting the work below.
 
 | File | Read it before |
 | --- | --- |
@@ -32,16 +30,14 @@ The root `CLAUDE.md` imports this file for Claude Code.
 ## Source of truth
 
 - Repository: https://github.com/carbiecarbie/MMModern
-- Actual Git state, the working tree and current code/tests establish implemented
-  behavior. Inspect them before changing interfaces or relying on prose.
-- `docs/roadmap.md` sets direction; the active milestone plan sets scope. Older
-  plans and history are background, not current authority. Ignore
-  `docs/archive/` unless the maintainer explicitly asks for it.
-- Agents without local access must use a verified commit SHA as their baseline
-  and report when it cannot be retrieved; do not invent local state.
-- At session start or resumption, read `docs/handoff.md` if present and check
-  it against the working tree. This file is private to the checkout. Keep it
-  out of Git and update it as described in `docs/AGENTS.md`.
+- Check Git state, working files, code and tests before changing interfaces or
+  relying on documentation. Without local access, use a verified commit SHA
+  and report if you cannot obtain it.
+- Follow `docs/roadmap.md` for direction and the active milestone plan for scope.
+  Older plans are background. Ignore `docs/archive/` unless explicitly requested.
+- At start or resumption, check the private `docs/handoff.md`, if present,
+  against the working tree. Keep it out of Git. Follow `docs/AGENTS.md` to
+  replace outdated state with a current snapshot instead of appending a diary.
 
 ## Development principles
 
@@ -100,8 +96,8 @@ release's notes state this.
 
 ## Milestone workflow
 
-Each milestone is classified in its plan as Tier A or Tier B. Acceptance for
-both is tests plus a maintainer play-test. Plan formats are in `docs/AGENTS.md`.
+The maintainer starts each milestone explicitly. Roadmap approval does not
+authorize implementation. State the tier in the plan per `docs/AGENTS.md`.
 - **Tier A - core** (save format, RNG, timing/scheduling,
   ownership/architecture, ScummVM integration): an independent review of the
   plan and of the implementation is mandatory. These scheduled reviews are part
@@ -111,22 +107,15 @@ both is tests plus a maintainer play-test. Plan formats are in `docs/AGENTS.md`.
   significant risk appears, ask the maintainer to authorize one.
 - Any other, unplanned mid-task review needs the maintainer's authorization.
 
-Steps:
+Read `docs/project-status.md`, the plan and the relevant code and tests.
+Planning and implementation may share a Tier B task. Stop and report any
+scope mismatch. Cover changed rules with unit tests and real gameplay with
+a few original-data end-to-end tests. Do not add a separate process-continuation
+witness per feature.
 
-1. Read `docs/project-status.md` and the milestone plan; inspect relevant code/tests.
-2. Implement within the milestone scope. Planning and implementation may be
-   one task for Tier B. If the scope proves wrong, stop and say so instead of
-   silently widening or narrowing it.
-3. Add or update tests for changed behavior: unit tests for rules, and a few
-   original-data end-to-end tests where they prove real gameplay. Do not add a
-   separate process-continuation witness per feature.
-4. Build and run the complete CTest suite as `tools/AGENTS.md` requires. Do not
-   declare completion with failing tests.
-5. The maintainer plays the result and accepts it. Only after that acceptance,
-   record it in the plan's status line (see `docs/AGENTS.md`).
-
-Roadmap approval does not authorize implementation; the maintainer starts each
-milestone explicitly.
+Build and pass the complete suites below. The maintainer then play-tests
+and accepts the result. Only then record acceptance in the plan's status
+line as specified in `docs/AGENTS.md`.
 
 **Play-tests.** Maintainer play-time is the scarcest resource; spend it only
 where nothing cheaper settles a change, without lowering the evidence bar.
@@ -143,19 +132,16 @@ where nothing cheaper settles a change, without lowering the evidence bar.
   saves with one double-click launcher per item, and a short numbered guide
   that gives moves as coordinates.
 
-**Maintenance tasks.** Small fixes (a defect, a flaky test, a doc correction)
-may be done without a milestone plan: a scoped prompt, tests for a code or test
-fix, the complete suites if production code, tests, CMake or the test tools
-change (`tools/AGENTS.md`), and the mandatory independent review when the fix
-touches Tier A areas. Documentation-only fixes use the documentation check
-below. If a fix turns out to be larger or recurring, stop and propose a
-milestone instead.
+**Maintenance tasks.** Small defects, flaky tests and documentation fixes
+need only a scoped request. Run targeted checks for code or test fixes
+and the checks below. Tier A fixes require independent review.
+If the issue grows or recurs, stop and propose a milestone.
 
 ## Building and testing
 
-- **Completion requirement.** A production-code change is never complete
-  without a passing complete CTest suite, run through the test-runner protocol
-  in `tools/AGENTS.md` (which also says when and on which builds).
+- Changes to production code, tests, CMake or test tools require passing
+  complete suites on Fedora and Windows under `tools/AGENTS.md`. Follow its
+  rules for batching, reruns and pending platforms.
 - Develop, test and play on native Fedora KDE with Bash, GCC, Ninja and
   `build-linux-rel`. Use RelWithDebInfo with `-O2 -g` and assertions. The
   game retains debug information; `MMODERN_TEST_DEBUG_INFO=ON` also keeps it
@@ -171,8 +157,10 @@ milestone instead.
 - Register a test that needs original data, DOSBox captures, MT-32 ROMs or CD
   audio through `mmodern_data_test()`, and its named property calls through
   `mmodern_test_properties()`, or the run fails without that material.
-- **Documentation-only changes** (no production code or tests changed): check
-  the diff and links and run `git diff --check`; do not build or run CTest.
+- For documentation-only changes, including agent instructions and handoffs,
+  review the diff, verify links and run `git diff --check`. Skip builds and
+  test suites. If code, tests, build scripts or CI also change, follow the
+  usual validation rules for those changes.
 
 ## Documentation
 
@@ -204,24 +192,11 @@ tag and an item in `docs/scummvm-differences.md`.
 
 ## Efficiency
 
-Prioritize correctness, then credit use, then speed.
-- Batch related reads and commands. Prefer completion notifications for long
-  commands. Where unavailable, space status checks by expected runtime.
-  Complete-suite execution follows `tools/AGENTS.md`.
-- Inspect large outputs selectively. Retain required evidence in the project's
-  designated locations and report the result with enough detail to verify it.
-- Compact or hand off at a meaningful scope boundary when context pressure
-  warrants it. Carry forward the plan, evidence and open work so the task
-  continues to completion.
-- When delegation saves work on disassembly sweeps, inventories, mutation runs
-  or digest field explanations, give one lightweight subagent the context it
-  needs and ask for a short summary. Choose a model suited to the task.
-  The main agent keeps design decisions and code edits.
-- When sandbox escalation is required, request it once per validation phase.
-- Revisit settled ScummVM or original-data findings when new evidence warrants
-  it. Cite the plan and report what the maintainer needs to decide or verify.
-- Use other parallel work only when it materially improves correctness.
-  Suspend it during complete suites as required by `tools/AGENTS.md`.
+Prioritize correctness, then credit use, then speed. Keep design and edits
+with the lead. Delegate independent analysis when it saves work. Use parallel
+work only when it materially improves correctness. Suspend it during full
+suites as required by `tools/AGENTS.md`. Preserve evidence for verification.
+Revisit settled findings when new evidence warrants it.
 
 ## Dependencies
 
