@@ -10,13 +10,14 @@ MMModern includes no game data and leaves your files unchanged.
 
 ## Download and play
 
-Choose your [0.20.1 download][release].
+| Version | Windows | Linux |
+| --- | --- | --- |
+| [0.20.1 stable][release] | [ZIP][zip] | [AppImage][appimage] |
+| [0.21.0 preview][preview] | [ZIP][preview-zip] | [AppImage][preview-appimage] |
 
-- **[Windows x64 ZIP][zip]** for Windows 10 or 11 and Proton
-- **[Linux x86-64 AppImage][appimage]** for Linux and Steam Deck
-
-The 0.21.0 preview is in development. The source on `main` includes
-[save recovery fixes][saves] missing from the public 0.20.1 packages.
+Use the x64 ZIP for Windows 10 or 11 and Proton, or the x86-64 AppImage
+for Linux and Steam Deck. The preview adds [save recovery fixes][saves]
+and accepts 28-byte `XEEN.CFG` files.
 
 **Updating?** Close the game and back up your [user folder][files],
 including `Saves`. On Windows, open `%LOCALAPPDATA%\MMModern`.
@@ -38,7 +39,7 @@ saving. See [how to upgrade or restore a backup][upgrade].
 Install the GOG game with a launcher such as Heroic or copy your full
 installation to Linux. Allow the AppImage to run as a program in its
 file properties and open it. Or run these commands in the download folder.
-Set `v` to the version in the filename.
+Set `v` to `0.20.1` for the stable release or `0.21.0` for the preview.
 
 ```bash
 v=0.20.1
@@ -106,9 +107,10 @@ We tested successive wins and reloads with a prepared party. A full
 campaign from New Game through all three endings with one party remains
 unverified.
 
-With matching CD data, Windows and Fedora builds from `main` resumed
-one v26 save from each of the six Windows releases from 0.16.0 through
-0.20.1. DOS and ScummVM saves are incompatible.
+The preview keeps the same save format as 0.20.1 (v26). With matching
+CD data, we resumed one save from each of the six Windows releases from
+0.16.0 through 0.20.1 on both Windows and Fedora. DOS and ScummVM saves
+are incompatible.
 
 ![World of Xeen title screen in MMModern][title]
 
@@ -126,8 +128,10 @@ Never upload original game files or ROMs.
 
 ## Building
 
-Start with the [Fedora build][fedora] or [Windows UCRT64 build][windows].
-Both use CMake, SDL2, zlib, Vorbis/Ogg and a [pinned ScummVM checkout][pin].
+To build the preview, use the `v0.21.0` tag. The `main` branch may contain
+newer changes. Follow the [Fedora][fedora] or [Windows UCRT64][windows]
+build instructions. Both use CMake, SDL2, zlib, Vorbis/Ogg and a
+[pinned ScummVM checkout][pin].
 See [development][dev] for entry modes and tests.
 
 MMModern reuses selected ScummVM code and follows DOS behavior where
@@ -148,10 +152,13 @@ owners. MMModern and the reused ScummVM code are licensed under
 [release]: https://github.com/carbiecarbie/MMModern/releases/tag/v0.20.1
 [zip]: https://github.com/carbiecarbie/MMModern/releases/download/v0.20.1/MMModern-0.20.1-windows-x64.zip
 [appimage]: https://github.com/carbiecarbie/MMModern/releases/download/v0.20.1/MMModern-0.20.1-x86_64.AppImage
+[preview]: https://github.com/carbiecarbie/MMModern/releases/tag/v0.21.0
+[preview-zip]: https://github.com/carbiecarbie/MMModern/releases/download/v0.21.0/MMModern-0.21.0-windows-x64.zip
+[preview-appimage]: https://github.com/carbiecarbie/MMModern/releases/download/v0.21.0/MMModern-0.21.0-x86_64.AppImage
 [guide]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md
 [upgrade]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#upgrading
 [files]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#where-mmmodern-keeps-its-files
-[saves]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#saves
+[saves]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#if-saving-or-loading-fails
 [deck]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#steam-deck
 [fuse]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#starting-without-the-launcher
 [display]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#display

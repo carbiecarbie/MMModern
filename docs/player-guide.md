@@ -1,6 +1,8 @@
 # Player guide
 
-Start with [Download and play](../README.md#download-and-play).
+Choose the [0.20.1 stable release](https://github.com/carbiecarbie/MMModern/releases/tag/v0.20.1)
+or the [0.21.0 preview](https://github.com/carbiecarbie/MMModern/releases/tag/v0.21.0).
+[Download and play](../README.md#download-and-play) covers both versions.
 If you already play, [back up your profile before upgrading](#upgrading).
 See [controls](controls.md) for the full keyboard and controller layouts.
 
@@ -68,11 +70,11 @@ Steam's **Gamepad** template, or keep the option off and use the
 
 Unpack the Windows zip outside the game folder. In Steam, add the unpacked
 `mmodern.exe` as a non-Steam game and select Proton under **Compatibility**
-in its Properties. Set the launch options to your game folder, quotes
-included. For example:
+in its Properties. Enter the game folder in the launch options, including
+the quotes. If the game is in `/home/deck/Games/MM 4-5`, use
 
 ```text
-"Z:\home\deck\Games\Might and Magic 4-5"
+"Z:\home\deck\Games\MM 4-5"
 ```
 
 Start the shortcut from Game Mode. The launcher's **Sound setup** and
@@ -178,7 +180,8 @@ fine scanlines and keeps text crisp. **CRT Phosphor** gives the monitor
 texture more contrast, particularly in the sky. Both profiles use the
 included OpenGL shader and work with either picture shape.
 
-Use **Picture filter** in the Windows launcher or **Filter** in Linux setup.
+The Windows launcher calls this option **Picture filter**. In Linux setup,
+look for **Picture filter** in 0.20.1 or **Filter** in the 0.21.0 preview.
 During play, F11 cycles through Off, CRT VGA and CRT Phosphor. The name
 appears for about two seconds and the player entry remembers the choice.
 In `window.ini` the corresponding values are `off`, `crt-vga` and
@@ -213,10 +216,9 @@ and goes back to the installed devices, which are Sound Blaster Pro music and
 Sound Blaster 16 speech in GOG's installation. Starting the game from a
 command prompt uses the same choice.
 
-The public 0.20.1 sound setup and cutscenes expect a 29- or 30-byte
-`XEEN.CFG`. Builds from `main` also accept a 28-byte file. If you run
-into this error, keep the installed file intact and include the message
-in your report.
+In 0.20.1, sound setup and cutscenes expect a 29- or 30-byte `XEEN.CFG`.
+If your copy has a 28-byte file, leave it intact and try the 0.21.0
+preview, which accepts all three sizes.
 
 For MT-32 music, put your MT-32 1.07 control ROM and MT-32 PCM ROM, under
 any file names, in the `roms` folder of
@@ -241,10 +243,11 @@ the Inn returns to that menu, so leaving it can overwrite the loaded slot.
 ### Which saves work?
 
 MMModern 0.x reads one current format and may reject older formats.
-Releases 0.16.0 through 0.20.1 use v26. With matching CD archives, builds
-from `main` on Windows and Fedora [resumed one named slot from each of
-those six Windows releases](milestone-120-plan.md). Each party could
-save to a different slot and resume. DOS and ScummVM saves cannot be loaded.
+The 0.21.0 preview keeps v26, the format used by 0.16.0 through 0.20.1.
+With matching CD archives, we [resumed one named slot from each of those
+six Windows releases](milestone-120-plan.md) on both Windows and Fedora.
+Each party could save to a different slot and resume. DOS and ScummVM
+saves cannot be loaded.
 
 An older format appears as **Unavailable**. **Start a New Game** and **Save As** can
 replace a recognized older format after confirmation. Avoid overwriting a
@@ -256,12 +259,13 @@ Check free space and write access to your [user folder](#where-mmmodern-keeps-it
 For a failed Load, check that you have the same CD data. If the game
 still responds, dismiss the notice and close the panel to return to play.
 
-- **Public 0.20.1.** A long error message or loss of folder access during
-  Save As can end the session. Keep a copy of the log before restarting.
-- **Development builds from `main`.** The [recovery fixes](milestone-120-plan.md)
-  keep a failed panel Load from replacing your party. If a diagnostic is
-  too long, a short notice points to `logs/mmodern.log`. Restore folder
-  access and try again. These fixes are planned for the 0.21.0 preview.
+- In the **0.20.1 stable release**, a long error message or loss of folder
+  access during **Save As** can end the session. Keep a copy of the log
+  before restarting.
+- In the **0.21.0 preview**, a failed **Load** from the panel leaves your
+  current party in place. If the error is too long to display, a short
+  notice points to `logs/mmodern.log`. If **Save As** loses access to
+  the folder, restore access and try again without quitting.
 
 [Report persistent problems](../README.md#reporting-a-problem). If the
 launcher or Linux setup screen opens, use **Copy diagnostics**. With
@@ -271,14 +275,14 @@ download name, system, launch method and exact error or last visible step.
 
 ## Where MMModern keeps its files
 
-MMModern never writes into the game folder. Everything goes into one user
-folder:
+MMModern leaves the game files untouched. Back up the entire user folder
+for your platform.
 
-| System | User folder |
-| --- | --- |
-| Windows | `%LOCALAPPDATA%\MMModern` |
-| Linux | `$XDG_DATA_HOME/MMModern` when set to an absolute path, otherwise `~/.local/share/MMModern` |
-| Proton | `AppData/Local/MMModern` inside the shortcut's prefix ([above](#with-the-windows-package-through-proton)) |
+- **Windows** — `%LOCALAPPDATA%\MMModern`
+- **Linux** — `~/.local/share/MMModern` by default. If `XDG_DATA_HOME` is
+  an absolute path, use `$XDG_DATA_HOME/MMModern` instead.
+- **Proton** — `AppData/Local/MMModern` inside the
+  [Steam shortcut's prefix](#with-the-windows-package-through-proton).
 
 | Inside it | Holds |
 | --- | --- |
@@ -300,16 +304,15 @@ a local disk.
 
 ### Starting without the launcher
 
-On Windows open Command Prompt in the extracted program folder and
-substitute your installation path in this example.
+On Windows, open Command Prompt in the extracted program folder.
+Replace `C:\Games\MM 4-5` with your game folder.
 
 ```text
-mmodern.exe "C:\GOG Games\Might and Magic 4-5"
+mmodern.exe "C:\Games\MM 4-5"
 ```
 
 On Linux, if FUSE is unavailable, open a terminal in the download folder.
-For the public 0.20.1 AppImage, run the following. For other releases,
-set `v` to the version in your download's filename.
+Set `v` to `0.20.1` for the stable release or `0.21.0` for the preview.
 
 ```bash
 v=0.20.1
