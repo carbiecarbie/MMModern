@@ -146,7 +146,9 @@ void sdlClickThenTransfer() {
    handle.beginCycle(cycle);
    const auto input=handle.inputContext(f.flow->frame().presentation());
    check(cycle<100,"SDL inventory transfer stalled");
-   if(!input.readyForAction)return;
+   // Exploration is ready only between draws, an instant this callback can miss
+   // for many cycles. Queue the first key as a player would; the loop delivers it.
+   if(!input.readyForAction && !(step==0 && input.acceptsQueuedInput))return;
    if(step==0){tap(SDLK_F1);++step;}
    else if(step==1 && input.dialog && input.dialog->key('i')){tap(SDLK_i);++step;}
    else if(step==2 && input.dialog && input.dialog->key('w')){
