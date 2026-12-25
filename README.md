@@ -12,12 +12,12 @@ MMModern includes no game data and leaves your files unchanged.
 
 | Version | Windows | Linux |
 | --- | --- | --- |
-| [0.20.1 stable][release] | [ZIP][zip] | [AppImage][appimage] |
-| [0.21.0 preview][preview] | [ZIP][preview-zip] | [AppImage][preview-appimage] |
+| [0.21.1][release] | [ZIP][zip] | [AppImage][appimage] |
 
 Use the x64 ZIP for Windows 10 or 11 and Proton, or the x86-64 AppImage
-for Linux and Steam Deck. The preview adds [save recovery fixes][saves]
-and accepts 28-byte `XEEN.CFG` files.
+for Linux and Steam Deck. Version 0.21.1 fixes four problems that could
+end a game session. It also includes the [save recovery fixes][saves] and
+support for 28-byte `XEEN.CFG` files from the 0.21.0 preview.
 
 **Updating?** Close the game and back up your [user folder][files],
 including `Saves`. On Windows, open `%LOCALAPPDATA%\MMModern`.
@@ -39,10 +39,9 @@ saving. See [how to upgrade or restore a backup][upgrade].
 Install the GOG game with a launcher such as Heroic or copy your full
 installation to Linux. Allow the AppImage to run as a program in its
 file properties and open it. Or run these commands in the download folder.
-Set `v` to `0.20.1` for the stable release or `0.21.0` for the preview.
 
 ```bash
-v=0.20.1
+v=0.21.1
 app=MMModern-$v-x86_64.AppImage
 chmod +x "$app"
 ./"$app"
@@ -107,7 +106,7 @@ We tested successive wins and reloads with a prepared party. A full
 campaign from New Game through all three endings with one party remains
 unverified.
 
-The preview keeps the same save format as 0.20.1 (v26). With matching
+Version 0.21.1 keeps the same save format as 0.20.1 (v26). With matching
 CD data, we resumed one save from each of the six Windows releases from
 0.16.0 through 0.20.1 on both Windows and Fedora. DOS and ScummVM saves
 are incompatible.
@@ -128,7 +127,7 @@ Never upload original game files or ROMs.
 
 ## Building
 
-To build the preview, use the `v0.21.0` tag. The `main` branch may contain
+To build this release, use the `v0.21.1` tag. The `main` branch may contain
 newer changes. Follow the [Fedora][fedora] or [Windows UCRT64][windows]
 build instructions. Both use CMake, SDL2, zlib, Vorbis/Ogg and a
 [pinned ScummVM checkout][pin].
@@ -149,12 +148,9 @@ owners. MMModern and the reused ScummVM code are licensed under
 [GPL version 3 or later][license]. The Windows ZIP includes `LICENSE.txt`,
 `THIRD-PARTY.txt` and the bundled library licenses in `licenses/`.
 
-[release]: https://github.com/carbiecarbie/MMModern/releases/tag/v0.20.1
-[zip]: https://github.com/carbiecarbie/MMModern/releases/download/v0.20.1/MMModern-0.20.1-windows-x64.zip
-[appimage]: https://github.com/carbiecarbie/MMModern/releases/download/v0.20.1/MMModern-0.20.1-x86_64.AppImage
-[preview]: https://github.com/carbiecarbie/MMModern/releases/tag/v0.21.0
-[preview-zip]: https://github.com/carbiecarbie/MMModern/releases/download/v0.21.0/MMModern-0.21.0-windows-x64.zip
-[preview-appimage]: https://github.com/carbiecarbie/MMModern/releases/download/v0.21.0/MMModern-0.21.0-x86_64.AppImage
+[release]: https://github.com/carbiecarbie/MMModern/releases/tag/v0.21.1
+[zip]: https://github.com/carbiecarbie/MMModern/releases/download/v0.21.1/MMModern-0.21.1-windows-x64.zip
+[appimage]: https://github.com/carbiecarbie/MMModern/releases/download/v0.21.1/MMModern-0.21.1-x86_64.AppImage
 [guide]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md
 [upgrade]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#upgrading
 [files]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#where-mmmodern-keeps-its-files

@@ -124,7 +124,7 @@ mmodern --inspect-map|--inspect-party|--inspect-events <game-directory> ...
   questions and current answers. Supply both row keys and exactly the answers
   their questions require; numeric port answers accept `0x` hexadecimal.
   Setup preserves unasked fields and the base CFG's length of 28, 29 or 30
-  bytes on `main`. The 0.20.1 setup accepts 29 or 30. Both write the owned
+  bytes. The 0.20.1 setup accepts 29 or 30. Both write the owned
   CFG atomically. `--reset` removes it even if malformed.
   `--xeen-cfg` does not select a sound-setup base: setup always edits the owned
   CFG, based on it or the installed CFG.

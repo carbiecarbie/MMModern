@@ -1,8 +1,7 @@
 # Player guide
 
-Choose the [0.20.1 stable release](https://github.com/carbiecarbie/MMModern/releases/tag/v0.20.1)
-or the [0.21.0 preview](https://github.com/carbiecarbie/MMModern/releases/tag/v0.21.0).
-[Download and play](../README.md#download-and-play) covers both versions.
+Get the [0.21.1 release](https://github.com/carbiecarbie/MMModern/releases/tag/v0.21.1).
+[Download and play](../README.md#download-and-play) covers each platform.
 If you already play, [back up your profile before upgrading](#upgrading).
 See [controls](controls.md) for the full keyboard and controller layouts.
 
@@ -181,7 +180,7 @@ texture more contrast, particularly in the sky. Both profiles use the
 included OpenGL shader and work with either picture shape.
 
 The Windows launcher calls this option **Picture filter**. In Linux setup,
-look for **Picture filter** in 0.20.1 or **Filter** in the 0.21.0 preview.
+look for **Filter** (**Picture filter** in 0.20.1 and earlier).
 During play, F11 cycles through Off, CRT VGA and CRT Phosphor. The name
 appears for about two seconds and the player entry remembers the choice.
 In `window.ini` the corresponding values are `off`, `crt-vga` and
@@ -216,9 +215,9 @@ and goes back to the installed devices, which are Sound Blaster Pro music and
 Sound Blaster 16 speech in GOG's installation. Starting the game from a
 command prompt uses the same choice.
 
-In 0.20.1, sound setup and cutscenes expect a 29- or 30-byte `XEEN.CFG`.
-If your copy has a 28-byte file, leave it intact and try the 0.21.0
-preview, which accepts all three sizes.
+Sound setup and cutscenes accept a 28-, 29- or 30-byte `XEEN.CFG`.
+Version 0.20.1 and earlier expect 29 or 30 bytes. If your copy has a
+28-byte file, leave it intact and use 0.21.1.
 
 For MT-32 music, put your MT-32 1.07 control ROM and MT-32 PCM ROM, under
 any file names, in the `roms` folder of
@@ -243,10 +242,10 @@ the Inn returns to that menu, so leaving it can overwrite the loaded slot.
 ### Which saves work?
 
 MMModern 0.x reads one current format and may reject older formats.
-The 0.21.0 preview keeps v26, the format used by 0.16.0 through 0.20.1.
-With matching CD archives, we [resumed one named slot from each of those
-six Windows releases](milestone-120-plan.md) on both Windows and Fedora.
-Each party could save to a different slot and resume. DOS and ScummVM
+Version 0.21.1 keeps v26, the format used since 0.16.0.
+With matching CD archives, we [resumed one named slot from each of the
+six Windows releases](milestone-120-plan.md) from 0.16.0 through 0.20.1
+on both Windows and Fedora. Each party could save to a different slot and resume. DOS and ScummVM
 saves cannot be loaded.
 
 An older format appears as **Unavailable**. **Start a New Game** and **Save As** can
@@ -259,10 +258,10 @@ Check free space and write access to your [user folder](#where-mmmodern-keeps-it
 For a failed Load, check that you have the same CD data. If the game
 still responds, dismiss the notice and close the panel to return to play.
 
-- In the **0.20.1 stable release**, a long error message or loss of folder
+- In **0.20.1 and earlier**, a long error message or loss of folder
   access during **Save As** can end the session. Keep a copy of the log
   before restarting.
-- In the **0.21.0 preview**, a failed **Load** from the panel leaves your
+- In **0.21.0 and later**, a failed **Load** from the panel leaves your
   current party in place. If the error is too long to display, a short
   notice points to `logs/mmodern.log`. If **Save As** loses access to
   the folder, restore access and try again without quitting.
@@ -312,10 +311,9 @@ mmodern.exe "C:\Games\MM 4-5"
 ```
 
 On Linux, if FUSE is unavailable, open a terminal in the download folder.
-Set `v` to `0.20.1` for the stable release or `0.21.0` for the preview.
 
 ```bash
-v=0.20.1
+v=0.21.1
 app=MMModern-$v-x86_64.AppImage
 chmod +x "$app"
 ./"$app" \
