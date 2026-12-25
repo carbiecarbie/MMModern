@@ -10,6 +10,7 @@
 #include <winioctl.h>
 #include <shlobj.h>
 #endif
+#include <chrono>
 #include <cstring>
 #include <fstream>
 #include <iostream>
@@ -18,6 +19,16 @@
 using namespace mmodern;
 using namespace save_test;
 namespace fs = std::filesystem;
+// Windows security software can briefly add its own copy of a file it inspects
+// (SLOT-0.MMSAVE.tmp, gone within 30 ms, also for programs without MMModern
+// code). Only a name that stays is a leak. find returns a stray name or "".
+template <class Find> void checkNoStray(Find find,const char *message) {
+ const auto end=std::chrono::steady_clock::now()+std::chrono::seconds(2);
+ for(std::string stray=find();!stray.empty();stray=find()) {
+  if(std::chrono::steady_clock::now()>=end)throw std::runtime_error(std::string(message)+": "+stray);
+  std::this_thread::sleep_for(std::chrono::milliseconds(5));
+ }
+}
 #ifdef _WIN32
 Bytes raw(const fs::path &p) {
  HANDLE file=CreateFileW(p.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
@@ -141,15 +152,16 @@ void extendedIdentityTests(const fs::path &directory) {
  const auto checkProtected=[&] {
   check(raw(sentinel)==sentinelBytes,"protected preexisting bytes changed");
   check(GetFileAttributesW(forbidden.c_str())==INVALID_FILE_ATTRIBUTES && GetLastError()==ERROR_FILE_NOT_FOUND,"save appeared in normalized protected sibling");
-  unsigned count=0;
-  for(const auto &entry:fs::directory_iterator(protectedRoot)) {
-   ++count;check(entry.path().filename()=="keep.mmsave","unexpected protected sibling file/temp");
-  }
-  check(count==1,"protected sentinel disappeared");
+  checkNoStray([&]{
+   for(const auto &entry:fs::directory_iterator(protectedRoot))if(entry.path().filename()!="keep.mmsave")return entry.path().filename().u8string();
+   return std::string();
+  },"unexpected protected sibling file/temp");
  };
  const auto noTemps=[&] {
-  for(const auto &entry:nativeEntries(literal))
-   check(entry==L"identity-probe.mmsave","unexpected literal-directory temporary file");
+  checkNoStray([&]{
+   for(const auto &entry:nativeEntries(literal))if(entry!=L"identity-probe.mmsave")return fs::path(entry).u8string();
+   return std::string();
+  },"unexpected literal-directory temporary file");
   checkProtected();
  };
  auto first=sample(),next=first;next.questItems[17]=1234;
@@ -363,7 +375,15 @@ void managedStorage(const fs::path &directory) {
  put(target,wire);auto older=wire;older[8]=6;put(target,older);
  check(XeenSaveFile::inspectSlot(target,signature).state==XeenSaveFile::Slot::State::Older,"older replacement policy");
  XeenSaveFile::write(target,named,{},true);check(raw(target)==wire,"explicit older replacement");
- for(const auto &entry:fs::directory_iterator(slots))check(entry.path().extension()==".mmsave","managed temporary leaked");
+ const auto stray=[&](const std::string &allowed) {
+  return [&slots,allowed] {
+   for(const auto &entry:fs::directory_iterator(slots))if(entry.path().extension()!=".mmsave") {
+    const auto name=entry.path().filename().u8string();if(allowed.empty() || name.find(allowed)!=0)return name;
+   }
+   return std::string();
+  };
+ };
+ checkNoStray(stray(""),"managed temporary leaked");
  // Inject failures in the actual managed path, both on creation and on
  // replacement. Publish reports a failure *after* the atomic rename.
  using Op=XeenSaveFile::Operation;
@@ -384,9 +404,9 @@ void managedStorage(const fs::path &directory) {
    check(row.state==XeenSaveFile::Slot::State::Available && row.snapshot &&
     raw(target)==(published?replacement:wire),"partial or unexpected managed file");
   } else check(row.state==XeenSaveFile::Slot::State::Empty && !fs::exists(target),"failed creation left a slot");
+  checkNoStray(stray("slot-0.mmsave.tmp-"),"unexpected temporary");
   unsigned temps=0;
-  for(const auto &entry:fs::directory_iterator(slots))if(entry.path().extension()!=".mmsave") {
-   check(entry.path().filename().u8string().find("slot-0.mmsave.tmp-")==0,"unexpected temporary");
+  for(const auto &entry:fs::directory_iterator(slots))if(entry.path().filename().u8string().find("slot-0.mmsave.tmp-")==0) {
    ++temps;fs::remove(entry.path());
   }
   check(temps==unsigned(fault==Op::Cleanup),"temporary file cleanup");
