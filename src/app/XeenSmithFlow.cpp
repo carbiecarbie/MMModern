@@ -536,8 +536,8 @@ bool XeenEncounterFlow::serviceTempleHeal() {
 	auto &c=_party.roster.at(visit.owner);auto &i=*_party.roster._combatInputs[visit.owner];
 	c.intellect.temporary=0;c.personality.temporary=0;c.endurance.temporary=0;c.temporaryLevel=0;
 	i.might.temporary=0;i.speed.temporary=0;i.accuracy.temporary=0;i.temporaryAc=0;
-	i.luck->temporary=0;i.resistances->coldTemporary=0;i.resistances->electricalTemporary=0;
-	i.poisonResistance->temporary=0;
+	i.luck->temporary=0;i.resistances->fireTemporary=0;i.resistances->coldTemporary=0;i.resistances->electricalTemporary=0;
+	i.resistances->energyTemporary=0;i.resistances->magicTemporary=0;i.poisonResistance->temporary=0;
 	c.currentHp=delta.result.hpAfter;
 	for(unsigned condition=1;condition<=15;++condition)c.conditions[condition]=0;
 	_party.purse->gold=delta.result.goldAfter;

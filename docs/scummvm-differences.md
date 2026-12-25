@@ -729,6 +729,12 @@ Curse Item against the Xeen Slayer Sword ([Curse](original-quirks.md#sv-curse-it
 A map Run threshold of 128 or more, which no installed map uses
 ([Run](original-quirks.md#sv-run-threshold-unsigned)).
 
+In two Bash cases both programs run outside their party or map data. Pin:
+differs; master not rechecked.
+
+- **Bash with nobody able to act.** [The attempt runs without injury or Might](original-quirks.md#sv-bash-nobody-able); the pin reads outside its party array.
+- **Bash at an indoor map edge.** [A passable wall with nothing beyond it is refused](original-quirks.md#sv-bash-map-edge); the pin, like DOS, moves the party off the map.
+
 ## Approved deviations
 
 Deliberate differences from the original, approved by the maintainer and kept

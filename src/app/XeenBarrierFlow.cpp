@@ -143,7 +143,8 @@ bool XeenEventFlow::serviceBarrier() {
 	_encounter->publishBarrier(entry,*work.world,*work.guard,rule,work.context,now,work.dailyReset);
     if(rule.moved)_encounter->_doorTextUp=false; // Movement completion; stationary Bash retains it.
 
-	const bool pause=work.bash && !rule.moved && rule.portraitMask;
+	// Every blocked indoor Bash ends in the same two-tick wait (DOS 0x32f4f..0x32f63).
+	const bool pause=work.bash && !rule.moved && !work.world->map(work.camera.mapId).geometry.isOutdoors();
 	if(work.needsRest)_encounter->_needsRestNotice=true;
 	work.published=true;work.deadline=pause?PresentationClock::afterMilliseconds(now,2):now;
     if(work.bash && rule.moved)_encounter->fmStepEffect();

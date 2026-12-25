@@ -426,6 +426,18 @@ void templeOptions(Inputs &in) {
         "Uncurse v14 restore replayed removal, time, debit or RNG");
 }
 }
+// Every temporary resistance reaches the live roster cleared, as in the prepared Heal.
+void temporaryResistances(Inputs &in) {
+    auto source=injured(in);auto &i=source.journey->supplements[6].inputs;
+    i.resistances->fireTemporary=i.resistances->coldTemporary=i.resistances->electricalTemporary=5;
+    i.resistances->energyTemporary=i.resistances->magicTemporary=i.poisonResistance->temporary=5;
+    TempleFixture f(in,source);f.enter();f.heal(5);
+    const auto &live=*f.p.roster.combatInputs(6);const auto &r=*live.resistances;
+    check(!f.p.roster.at(6).conditions[13] && !r.fireTemporary && !r.coldTemporary && !r.electricalTemporary &&
+        !r.energyTemporary && !r.magicTemporary && !live.poisonResistance->temporary,
+        "Published Temple Heal must clear all six temporary resistances");
+    f.leave();const auto saved=f.snapshot();TempleFixture restored(in,saved);sameSnapshot(saved,restored.snapshot());
+}
 int main(int argc,char **argv) {
     try {
         check(argc==2 || argc==3,"usage: temple-flow <original-installation> [retries|revisions|preview|refused-date|refused-rng]");
@@ -442,7 +454,7 @@ int main(int argc,char **argv) {
             else throw std::invalid_argument("Unknown Temple regression");
             return 0;
         }
-        departureRetries(in);revisionLimits(in);quotePreview(in);templeOptions(in);
+        departureRetries(in);revisionLimits(in);quotePreview(in);templeOptions(in);temporaryResistances(in);
         refusedResult(in,false);refusedResult(in,true);
         auto source=injured(in);
         TempleFixture f(in,source);

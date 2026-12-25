@@ -38,7 +38,7 @@ struct XeenBarrierCandidate {
 				const auto next=world.sampleCell(c.mapId,c.x+dx[unsigned(c.direction)],c.y+dy[unsigned(c.direction)]);
 				if(!next || c.x+dx[unsigned(c.direction)]<0 || c.x+dx[unsigned(c.direction)]>=32 ||
 					c.y+dy[unsigned(c.direction)]<0 || c.y+dy[unsigned(c.direction)]>=32)
-					throw std::invalid_argument("Bash movement leaves logical map");
+					{handled=false;done=true;return;} // Refused, as ordinary movement is at the map edge.
 				// perform(B): a passable forward wall moves without checkMoveDirection's surface test.
 				camera.x+=dx[unsigned(c.direction)];camera.y+=dy[unsigned(c.direction)];moved=true;done=true;return;
 			}
@@ -50,7 +50,8 @@ struct XeenBarrierCandidate {
 				if(!count)target=n;
 				portraitMask|=1u<<n;++count;xeenApplyPhysicalInjury(characters[n],2,year,effect);
 			}
-			if(!count)throw std::invalid_argument("No member can Bash");
+			// DOS 0x32d6c..0x32dad never checks that it found a member. Its writes
+			// before the party array are not reproduced: nobody is hurt or adds Might.
 			constexpr int dx[]{0,1,0,-1},dy[]{1,0,-1,0};
 			const auto next=world.sampleCell(c.mapId,c.x+dx[unsigned(c.direction)],c.y+dy[unsigned(c.direction)]);
 			// DOS file 0x32e4f..0x32e5c compares mazeLookup's whole forward

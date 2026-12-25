@@ -253,6 +253,26 @@ void publishedEffects() {
 		});
 	}
 }
+// The monsters' answer to an item used outside combat can kill the whole party;
+// the session then continues to the death scene, as after any other action.
+void itemUseDefeat() {
+	Scenario scenario{statistics(),objects(Eradicate,false),waterMap};
+	{auto *item=scenario.chr.data()+kXeenCombatOwners[0]*354+274;item[0]=1;item[1]=2;item[2]=2;} // Awaken, two charges.
+	Harness h(std::move(scenario));
+	check(h.run([&](const auto &handler,const auto &idle) {
+		h.flow->drawDialogSprite=[](auto &,const char *,unsigned,int,int){};
+		h.press(handler,SelectMemberAction{0});
+		for (const char key:{'i','m','1','u'}) h.press(handler,DialogKeyAction{unsigned(key)});
+		check(h.flow->encounter()->itemUseActive() || h.flow->encounter()->state().pending(),"Item use admitted");
+		const auto defeated=[&] { return h.flow->encounter()->state().reason()==XeenEncounterStop::Defeat; };
+		for (unsigned n=0;n<600 && !defeated();++n) h.tick(handler,idle);
+		check(defeated() && h.flow->encounter()->state().phase()==XeenEncounterPhase::SupportStopped && !h.flow->encounter()->itemUseActive() &&
+			h.flow->encounter()->current(h.flow->encounter()->ticket()),"Defeat after an item use must keep the session");
+		for (unsigned i=0;i<6;++i) check(h.member(i).conditions[15]==1,"The volley eradicated the party");
+		for (unsigned n=0;n<400 && !h.flow->partyDeathComplete();++n) { check(!h.flow->canSave(),"No save after the defeat");h.tick(handler,idle); }
+		check(h.flow->partyDeathComplete(),"The death scene must play to its end");
+	})==0,"Item use defeat session");
+}
 void combatPublication() {
 	Harness h({statistics(true),contactObjects(),[](auto id){return regional_test::map(id);}});
 	check(h.run([&](const auto &handler,const auto &idle) {
@@ -564,7 +584,7 @@ int main(int argc,char **argv) {
 	try {
 		if (argc>1) { originalFixture(std::filesystem::u8path(argv[1]));return 0; }
 	} catch (const std::exception &e) { std::cerr<<"originalFixture: "<<e.what()<<'\n';return 1; }
-	const std::pair<const char *,void(*)()> sections[]{{"mixedVolleyDrainsSp",mixedVolleyDrainsSp},{"publishedEffects",publishedEffects},{"combatPublication",combatPublication},
+	const std::pair<const char *,void(*)()> sections[]{{"mixedVolleyDrainsSp",mixedVolleyDrainsSp},{"publishedEffects",publishedEffects},{"itemUseDefeat",itemUseDefeat},{"combatPublication",combatPublication},
 		{"combatVolley",combatVolley},{"restInterruption",restInterruption},{"survivingRoundTrips",survivingRoundTrips},
 		{"flightToContact",flightToContact},{"restActivation",restActivation}};
 	for (const auto &[name,run]:sections) {

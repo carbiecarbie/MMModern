@@ -593,9 +593,10 @@ bool XeenEncounterFlow::serviceItemUse() {
 			XeenRestoreGuard::Providers providers(*_journeyPreimage,_world);
 			result=XeenActorApproach::regionalTransition(_world,_party,_camera,_state,_journeyEvents,{},_regionalWork,_travelEventsProvider,[this](unsigned id){fmEffect(id);},{},{},_flags);
 		}
+		// The monsters' answer can defeat the party; that ending is published below.
 		if (!_journeyPreimage->ownersAlive() || _boundary.generation()!=boundaryGeneration ||
 			result.outcome==XeenEncounterOutcome::Stale || result.outcome==XeenEncounterOutcome::Refused ||
-			result.outcome==XeenEncounterOutcome::Stopped) { closeJourney();return false; }
+			(result.outcome==XeenEncounterOutcome::Stopped && result.reason!=XeenEncounterStop::Defeat)) { closeJourney();return false; }
 		_world._combatCheck={};_world._combatAuthorized={};
 		if(result.outcome==XeenEncounterOutcome::Pending) {
             // A staged response may already publish movement, injury and RNG.

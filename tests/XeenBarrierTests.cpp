@@ -79,6 +79,35 @@ void bash() {
 		check(c.done && !c.opened && c.animation==wall && empty.position()==0 && c.characters[2].currentHp==98,"Solid wall Bash pays HP without roll or free passage");
 	}
 }
+// DOS 0x32d6c..0x32dad never checks that it found a member: the wall, animation
+// and roll still follow, with nobody to injure or to add Might.
+void bashNobodyAble() {
+	Party p;for(auto &c:p.characters)c.conditions[8]=1;
+	for(unsigned roll:{1u,30u})for(int difficulty:{40,30}) {
+		XeenWorld world([&](auto id){auto m=tile(id);m.geometry.difficulties[5]=difficulty;return m;});
+		XeenBarrierCandidate c(world,{28,2,2,XeenDirection::North},p.characters,p.inputs,{1,77,0},p.context,true);
+		XeenCombatRandom rng(std::vector<XeenCombatRandom::Draw>{{1,30,roll}});finish(c,rng);
+		check(c.handled && c.done && !c.moved && !c.portraitMask && rng.position()==1 && c.opened==(int(roll)>=difficulty),
+			"Bash with nobody able to act must keep the one roll without a member's Might");
+		for(unsigned n=0;n<6;++n)check(c.characters[n].currentHp==100 && c.characters[n].conditions[8]==1,"Bash with nobody able to act must injure nobody");
+	}
+	XeenWorld solid([](auto id){auto m=tile(id);for(auto &cell:m.geometry.cells)xeenGet<XeenIndoorWalls>(cell.geometry).walls[0]=7;return m;});
+	XeenBarrierCandidate c(solid,{28,2,2,XeenDirection::North},p.characters,p.inputs,{1,77,0},p.context,true);
+	XeenCombatRandom empty(std::vector<XeenCombatRandom::Draw>{});finish(c,empty);
+	check(c.done && c.animation==7 && !c.opened && empty.position()==0,"Solid wall Bash with nobody able to act must not roll");
+}
+// A passable wall on the edge of the logical map leads nowhere: Bash is refused
+// there, as ordinary movement is.
+void bashMapEdge() {
+	Party p;XeenWorld w([](auto id){auto m=tile(id);for(auto &cell:m.geometry.cells)cell.geometry=XeenIndoorWalls{};return m;});
+	const std::array<XeenCamera,4> edges{{{28,5,31,XeenDirection::North},{28,31,5,XeenDirection::East},{28,5,0,XeenDirection::South},{28,0,5,XeenDirection::West}}};
+	for(const auto &edge:edges) {
+		auto ordinary=edge;check(XeenMovement().apply(w,ordinary,NavigationAction::MoveForward)==XeenMovementResult::BlockedByMapBoundary,"Map edge fixture");
+		XeenBarrierCandidate c(w,edge,p.characters,p.inputs,{1,77,0},p.context,true);
+		check(!c.handled && c.done && !c.moved && !c.opened && !c.portraitMask && c.camera.x==edge.x && c.camera.y==edge.y,
+			"Bash through a passable wall must not leave the logical map");
+	}
+}
 void bashForwardWord() {
 	Party p;
 	// High Might cannot bypass mazeLookup's INVALID_CELL value collision.
@@ -169,4 +198,4 @@ void overrides() {
 	}
 }
 }
-int main(){try{unlocks();bash();bashForwardWord();overrides();std::cout<<"Barrier rules, typed traps, seams and v5 overrides passed\n";return 0;}catch(const std::exception &e){std::cerr<<e.what()<<'\n';return 1;}}
+int main(){try{unlocks();bash();bashNobodyAble();bashMapEdge();bashForwardWord();overrides();std::cout<<"Barrier rules, typed traps, seams and v5 overrides passed\n";return 0;}catch(const std::exception &e){std::cerr<<e.what()<<'\n';return 1;}}

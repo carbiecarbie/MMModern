@@ -130,6 +130,51 @@ void torchWallBash(Inputs &in,const XeenSaveSnapshot &base) {
 	check(f.w.sessionState().barriers().empty() && wallAt(*f.w.sampleCell(28,8,4)->cell,XeenDirection::West)==12,
 		"Original Vertigo torch wall must remain intact after Bash settlement");
 }
+// The whole party is asleep, which the game accepts outside combat.
+void bashNobodyAble(Inputs &in,const XeenSaveSnapshot &base) {
+	auto start=base;start.camera={28,8,4,XeenDirection::West};
+	for(auto owner:start.activeRosterIds)start.characters[owner].conditions[8]=1;
+	Fixture f(in,start,true);const auto camera=f.c;const auto before=*f.p.encounterContext;
+	std::array<int,6> hp{};for(unsigned n=0;n<6;++n)hp[n]=f.p.roster.at(kXeenCombatOwners[n]).currentHp;
+	f.act(BashAction{});
+	for(unsigned n=0;n<20 && !XeenCityEventTestAccess::published(*f.flow);++n)pulse(f);
+	check(XeenCityEventTestAccess::published(*f.flow) && !f.flow->canSave() &&
+		XeenCityEventTestAccess::deadline(*f.flow)==PresentationClock::afterMilliseconds(f.now,2),
+		"Bash with nobody able to act must keep the original two-tick pause");
+	pulse(f,unsigned(XeenCityEventTestAccess::deadline(*f.flow)-f.now));settle(f);
+	check(f.c.x==camera.x && f.c.y==camera.y && f.p.encounterContext->minutes==before.minutes+1 && f.w.sessionState().barriers().empty(),
+		"Bash with nobody able to act must cost one minute without moving or opening the wall");
+	for(unsigned n=0;n<6;++n)check(f.p.roster.at(kXeenCombatOwners[n]).currentHp==hp[n],"Bash with nobody able to act injured a member");
+}
+void bashMapEdge(Inputs &in,const XeenSaveSnapshot &base) {
+	// Census of the original indoor maps the party can stand on (those with an
+	// Event file): faces with no cell beyond them. None is a door or grate.
+	unsigned maps=0,passable=0,doors=0;bool dragonClouds=false;
+	constexpr int dx[]{0,1,0,-1},dy[]{1,0,-1,0};
+	for(const auto side:{XeenSide::Clouds,XeenSide::Darkside})for(unsigned id=1;id<256;++id) {
+		const XeenMapIdentity map(side,std::uint16_t(id));XeenWorld world(in.mapLoader());
+		try {if(world.map(map).geometry.isOutdoors() || !in.events.load(map).resourcePresent)continue;} catch(const std::exception &) {continue;}
+		const auto pass=unsigned(world.map(map).geometry.difficulties[0]);++maps;
+		for(int y=0;y<32;++y)for(int x=0;x<32;++x)if(const auto cell=world.sampleCell(map,x,y))for(unsigned d=0;d<4;++d) {
+			const int nx=x+dx[d],ny=y+dy[d];
+			if(nx>=0 && nx<32 && ny>=0 && ny<32 && world.sampleCell(map,nx,ny))continue;
+			const auto wall=wallAt(*cell->cell,XeenDirection(d));
+			if(wall<pass) {++passable;dragonClouds=dragonClouds || (map==XeenMapIdentity(XeenSide::Darkside,128) && x==8 && y==0 && d==2);}
+			if(wall==1 || wall==6 || wall==9 || wall==13)++doors;
+		}
+	}
+	std::cout<<"Edge faces: maps="<<maps<<" passable="<<passable<<" doors="<<doors<<'\n';
+	check(dragonClouds && !doors,"Original map edge calibration changed");
+	auto start=base;start.camera={28,20,0,XeenDirection::South};
+	const auto geometry=[&](auto id){auto map=in.maps.loadGeometryMap(in.assets,id);
+		if(!map.geometry.isOutdoors())for(auto &cell:map.geometry.cells){cell.rawWord=0;cell.geometry=XeenIndoorWalls{};cell.surfaceIndex=1;cell.rawAttributes=1;cell.flags=0;}
+		return map;};
+	Fixture f(in,start,false,nullptr,geometry);const auto before=XeenSaveFormat::encode(f.snapshot());
+	f.act(BashAction{});settle(f);
+	check(XeenSaveFormat::encode(f.snapshot())==before,"Bash at the map edge must be refused without time, RNG or movement");
+	f.act(NavigationAction::TurnLeft);settle(f);
+	check(f.c.direction==XeenDirection::East,"The refused edge Bash must leave the session playable");
+}
 void pauses(Inputs &in,const XeenSaveSnapshot &initial) {
 	auto start=initial;
 	// Select a real cursor whose first two draws take the physical trap branch.
@@ -197,6 +242,8 @@ int main(int argc,char **argv) {
 		Inputs in(*installation);const auto initial=source(in);Fixture f(in,initial);
 		coverage(in);
 		torchWallBash(in,initial);
+		bashNobodyAble(in,initial);
+		bashMapEdge(in,initial);
 		pauses(in,initial);
 		automaticBash(in,initial);
 		Fixture outdoors(in,in.base());const auto outdoorContext=*outdoors.p.encounterContext;

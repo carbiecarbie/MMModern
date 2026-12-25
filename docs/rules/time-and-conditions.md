@@ -97,6 +97,11 @@ mapping](evidence.md#exact-baseline) apply; all locations below are file offsets
   party order, or one if only one is eligible. Asleep and Paralyzed through
   Eradicated are skipped (`0x32d6c..0x32daf`, table `0x32f71`). Each selected
   member loses 2 HP and gets the injury portrait (`0x32daf..0x32e2c`).
+- With nobody eligible, DOS continues with an index before the party array.
+  MMModern keeps the rest of the attempt with no injury and no Might added
+  ([quirk](../original-quirks.md#sv-bash-nobody-able)). A passable wall on the
+  map edge is refused, as ordinary movement is there
+  ([quirk](../original-quirks.md#sv-bash-map-edge)).
 - Next, `mazeLookup(forward, 0, 0xffff)` returns the **effective whole forward
   wall word**, not a boolean cell-presence result (`0x11edb..0x11ee4`). A return
   of `0x8888`, whether missing geometry or a real cell with that value, skips
