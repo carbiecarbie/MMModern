@@ -472,3 +472,11 @@ Windows and Fedora resumed v26 slots from all six Windows releases from
 A failed Load keeps the previous party playable. Long error messages and
 a missing save directory no longer prevent retries.
 [Plan](milestone-120-plan.md).
+
+**M121 - Release validation** (Tier B, accepted 2026-12-25).
+After the 0.21.0 preview, 0.21.1 fixed four defects that ended the game
+session: one in Temple Heal, one after a defeat caused by using an item and
+two in Bash. Both complete suites passed and both packages kept a party
+across a restart. The maintainer closed the preview window a day early and
+accepted the checks still open. Save v26 unchanged.
+[Plan](milestone-121-plan.md).

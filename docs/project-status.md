@@ -1,7 +1,8 @@
 # MMModern - Project Status
 
-The latest completed milestone is [M120 — Save compatibility](milestone-120-plan.md),
-accepted on 2026-12-12. Windows and Fedora both resumed one named v26
+The latest completed milestone is [M121 — Release validation](milestone-121-plan.md),
+accepted on 2026-12-25 with the [0.21.1 release](https://github.com/carbiecarbie/MMModern/releases/tag/v0.21.1).
+In [M120](milestone-120-plan.md) Windows and Fedora both resumed one named v26
 save from each of the six Windows releases from 0.16.0 through 0.20.1.
 Current saves also worked in both directions after a quest payment, a
 keyed entrance, an Inn roster change and [all three wins](milestone-119-plan.md).

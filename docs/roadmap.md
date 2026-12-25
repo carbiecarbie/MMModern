@@ -1,6 +1,6 @@
 # MMModern - Roadmap
 
-**[M120 — Save compatibility](milestone-120-plan.md) is the latest
+**[M121 — Release validation](milestone-121-plan.md) is the latest
 completed and accepted milestone.**
 [Project status](project-status.md) describes what is playable now;
 [project history](project-history.md) records each completed milestone.
@@ -14,7 +14,7 @@ Approved quality-of-life options are off unless the player enables them.
 
 <a id="current-planning-state"></a><a id="m28---durable-bounded-encounter-completion-and-revisit"></a><a id="approved-m33-m35-arc"></a>
 
-The latest public release is [0.20.1](https://github.com/carbiecarbie/MMModern/releases/tag/v0.20.1).
+The latest public release is [0.21.1](https://github.com/carbiecarbie/MMModern/releases/tag/v0.21.1).
 The English World of Xeen CD edition runs on Windows, Linux and Steam Deck.
 Players can opt into the old-games.ru Russian translation, a game controller
 or either CRT profile. All three endings work. The [campaign pilot](milestone-118-plan.md)
@@ -37,13 +37,9 @@ from 0.16.0 through 0.20.1 with matching CD archives. The 0.x policy still
 applies. The goal for 1.x is to keep reading these saves and those from
 earlier 1.x releases with matching game data.
 
-**[M121 — Release validation](milestone-121-plan.md) (Tier B).** Review
-the documentation with independent readers, especially the README and
-the project page on GitHub. Test the Windows zip and Linux AppImage on
-clean installations and upgrades, including Steam Deck. Check controls,
-audio, filters, Russian text, diagnostics and player instructions. Offer
-0.21.0 as a public preview for 14 days. Check reports and retest fixes.
-A lack of reports does not replace our checks or delay release by itself.
+[M121](milestone-121-plan.md) closed with checks still open for 1.0: test
+the released packages on a physical Steam Deck and through Proton, upgrade a
+0.20.1 profile, and review the documentation with independent readers.
 
 Release 1.0.0 after the maintainer accepts the campaign evidence and save
 compatibility, both native suites and CI pass, the distributed packages
