@@ -7,13 +7,14 @@ rerunning its failed tests, and when acting as its test runner. The root
 ## When
 
 - Changes to production code, tests, CMake or test tools require two complete
-  original-data suites after the final build. Run native Fedora KDE
-  (`build-linux-rel`) and native Windows UCRT64 (`build-rel`) **sequentially**.
+  original-data suites after the final build. Run native Windows UCRT64
+  (`build-rel`) and Linux in Ubuntu under WSL 2 (`build-linux-rel`) **sequentially**.
   Run the available platform first. Record an unavailable platform as pending.
   Real-clock tests require machine isolation even across boots, VMs and WSL.
-- Use the [native setup](../docs/dependencies.md#native-fedora-development)
-  and the [Windows procedure](../docs/dependencies.md#validating-the-same-snapshot-on-windows).
-  Ubuntu/WSL remains an alternative [Linux setup](../docs/dependencies.md#linux-build-under-wsl-build-linux-rel).
+- Use the [Windows procedure](../docs/dependencies.md#validating-the-same-snapshot-on-windows)
+  and the [WSL setup](../docs/dependencies.md#linux-build-under-wsl-build-linux-rel).
+  A [native Fedora](../docs/dependencies.md#native-fedora-development) host can
+  replace WSL for the Linux suite.
   Use original data, CD audio, captures, ROMs and the Russian translation
   where installed. One full run covers both languages. Debug builds are for
   diagnosis. A long run merits checking for a hang or competing work.
@@ -36,7 +37,7 @@ rerunning its failed tests, and when acting as its test runner. The root
   lightweight runner that remains alive until exit. A supported equivalent is
   suitable when it preserves the validated environment, isolation and exit
   evidence. A specific provider or model is optional.
-- Run as a normal user. On Fedora use
+- Run as a normal user. On Linux, WSL included, use
   `bash tools/run-full-ctest.sh --build-dir build-linux-rel`. The runner
   checks the CMake source, rebuilds, and checks identity before the build,
   after it and after CTest. Keep its `build.log`, `full.log` and `summary.txt`.
@@ -48,7 +49,7 @@ rerunning its failed tests, and when acting as its test runner. The root
   After importing a snapshot, use a fresh build directory: preserved source
   mtimes can otherwise hide changes from Ninja. Use
   `tools/validate-windows-suite.ps1 -BuildDir build-rel` for Windows evidence.
-  Only the legacy disposable WSL clone uses `--sync-from` or `--sync-only`.
+  Only the disposable WSL clone uses `--sync-from` or `--sync-only`.
 - The Windows suite runs `tools/run-full-ctest.ps1 -BuildDir <build>` using the local
   machine preference. Job-count precedence is explicit `-Jobs 1..256`, then
   `%LOCALAPPDATA%\MMModern\ctest-jobs.json` when its `computerName` matches

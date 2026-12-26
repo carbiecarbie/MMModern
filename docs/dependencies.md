@@ -43,8 +43,10 @@ The final status command must produce no output before validation begins.
 
 ## Native Fedora development
 
-Fedora KDE x86-64 is the primary development and play-test host. Use Bash,
-GCC, Ninja and a local Btrfs or ext4 checkout. Keep the build, temporary
+Development and play-tests use [Windows](#mmmodern-configuration-and-validation),
+with the Linux suite [under WSL](#linux-build-under-wsl-build-linux-rel). This
+section describes a native Fedora KDE x86-64 host, validated in 2026 and still
+supported. Use Bash, GCC, Ninja and a local Btrfs or ext4 checkout. Keep the build, temporary
 save targets and evidence on a filesystem with POSIX modes and locking.
 Start a new build directory on each host. A copied Windows cache still names
 its Windows source tree and toolchain.
@@ -813,8 +815,8 @@ remain distinct. Actor admission/context/persistence contracts belong in
 
 ## MMModern configuration and validation
 
-Use the [native Fedora build](#native-fedora-development) for development.
-For Windows use UCRT64 Bash in the MMModern checkout after building the
+Windows with MSYS2 UCRT64 is the primary development and play-test host.
+Use UCRT64 Bash in the MMModern checkout after building the
 [pinned ScummVM artifacts](#scummvm-configuration-and-required-artifacts).
 Set `GIT_EXECUTABLE` to the absolute path of Git for Windows'
 `cmd/git.exe`. For the full tests set
@@ -915,7 +917,8 @@ cmake --build build-linux-rel
 Test and tool executables are stripped as on Windows. The Windows-only tests
 (`xeen_launcher` and its witness, which run PowerShell) are not registered.
 
-For the legacy Windows-coordinated workflow, use Ubuntu 26.04 under WSL 2:
+The Linux suite that accompanies Windows development runs in Ubuntu 26.04
+under WSL 2:
 
 - The source is a clone on ext4, `~/mmodern-linux`, whose `origin` is the
   Windows checkout (as resolved by `wslpath`); ScummVM is checked out

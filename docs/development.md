@@ -194,15 +194,15 @@ installation, unless `-DMMODERN_ORIGINAL_DATA_TESTS=OFF` registers only the
 tests that need no original data, captures, ROMs or CD audio; the GitHub
 Actions run uses that switch and never replaces the complete local suite
 ([continuous integration](dependencies.md#continuous-integration)).
-On Fedora run `ctest --test-dir build-linux-rel -L fast -j 8` while iterating.
-Run the full suite with `bash tools/run-full-ctest.sh --build-dir build-linux-rel`.
-It rebuilds and checks the checkout identity. Keep serial and locked tests
-under CTest. Windows uses the UCRT64 build and its PowerShell runner. Run
-the two platforms sequentially against the same snapshot. See
-[native build](dependencies.md#native-fedora-development),
+On Windows run `ctest --test-dir build-rel -L fast -j 8` while iterating, and
+the full suite with `./tools/validate-windows-suite.ps1 -BuildDir build-rel`.
+On Linux use `bash tools/run-full-ctest.sh --build-dir build-linux-rel`, which
+rebuilds. Both check the checkout identity. Keep serial and locked tests
+under CTest. Run the two platforms sequentially against the same snapshot. See
+[Linux under WSL](dependencies.md#linux-build-under-wsl-build-linux-rel),
 [Windows verification](dependencies.md#validating-the-same-snapshot-on-windows)
-and [test protocol](../tools/AGENTS.md). Ubuntu/WSL can also use the
-[disposable clone workflow](dependencies.md#linux-build-under-wsl-build-linux-rel).
+and [test protocol](../tools/AGENTS.md). A
+[native Fedora host](dependencies.md#native-fedora-development) can replace WSL.
 Configure `MMODERN_XEEN_DATA_DIR` explicitly for required CD validation,
 `MMODERN_XEEN_AUDIO_DIR` when the CD audio tracks are elsewhere,
 `MMODERN_PROMUS_CAPTURES_DIR` for the six DOSBox music captures `xeen_promus`

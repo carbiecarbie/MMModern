@@ -140,16 +140,17 @@ If the issue grows or recurs, stop and propose a milestone.
 ## Building and testing
 
 - Changes to production code, tests, CMake or test tools require passing
-  complete suites on Fedora and Windows under `tools/AGENTS.md`. Follow its
+  complete suites on Windows and Linux under `tools/AGENTS.md`. Follow its
   rules for batching, reruns and pending platforms.
-- Develop, test and play on native Fedora KDE with Bash, GCC, Ninja and
-  `build-linux-rel`. Use RelWithDebInfo with `-O2 -g` and assertions. The
+- Develop, test and play on native Windows with MSYS2 UCRT64, Ninja and
+  `build-rel`. Use RelWithDebInfo with `-O2 -g` and assertions. The
   game retains debug information; `MMODERN_TEST_DEBUG_INFO=ON` also keeps it
-  for tools and tests. Windows uses MSYS2 UCRT64 and `build-rel`; Steam Deck
-  distribution uses the pinned Ubuntu AppImage build. See
-  [dependencies](docs/dependencies.md#native-fedora-development).
-- Build affected targets with `cmake --build build-linux-rel --target <name>`,
-  run affected tests, then `ctest --test-dir build-linux-rel -L fast -j 8`.
+  for tools and tests. Linux checks use Ubuntu under WSL 2 and
+  `build-linux-rel`; Steam Deck distribution uses the pinned Ubuntu AppImage
+  build. See [Windows](docs/dependencies.md#mmmodern-configuration-and-validation)
+  and [WSL](docs/dependencies.md#linux-build-under-wsl-build-linux-rel).
+- Build affected targets with `cmake --build build-rel --target <name>`,
+  run affected tests, then `ctest --test-dir build-rel -L fast -j 8`.
   Preserve `RUN_SERIAL`, `RESOURCE_LOCK` and timeouts. Keep helpers used by
   one test file in that file. Use a Debug build only for debugging.
 - The GitHub Actions run never replaces the complete local suite; a red run

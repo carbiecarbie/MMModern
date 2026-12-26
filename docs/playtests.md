@@ -4,6 +4,9 @@ Read this before preparing a maintainer play-test. The root `AGENTS.md` says
 when a play-test is worth holding and what to settle first. This file says how
 to package a play-test and how to write its guide.
 
+Sessions run on [native Windows](#native-windows-sessions) by default. Use the
+Fedora section only on a native Linux host.
+
 ## Fedora KDE sessions
 
 Keep one private, local directory per session and a subdirectory per item
@@ -62,7 +65,7 @@ Existing WSLg sessions can invoke the same Bash play-test helper with
 `wsl.exe --exec bash <script> <item-dir> <build-dir> <game-dir> <preset>`.
 Use absolute Linux paths and keep the working saves on the clone's local
 ext4 filesystem. The Windows folder holds the numbered launchers and guide.
-WSLg relays graphics and audio. Check native input feel and audio in KDE.
+WSLg relays graphics and audio. Check native input feel and audio on a native Linux host.
 For a DOS comparison transfer a copy of the preset privately to Windows.
 
 

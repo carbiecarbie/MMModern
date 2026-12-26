@@ -45,8 +45,8 @@ Tier scope, reviews and acceptance are defined in the root `AGENTS.md`.
 
 ## Writing rules
 
-- Use parameterized Bash examples for native Fedora development. Label
-  Windows, WSL and distribution procedures explicitly. Machine paths and
+- Use parameterized UCRT64 Bash or PowerShell examples for Windows development.
+  Label WSL, native Linux and distribution procedures explicitly. Machine paths and
   private test evidence belong in the local handoff.
 
 - In sessions authorized to write, create or refresh the local `docs/handoff.md`
