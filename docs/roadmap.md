@@ -28,9 +28,10 @@ survive. A full campaign from New Game with one party remains unverified.
 Keep the current games, editions and platforms fixed during stabilization.
 Prioritize failures that prevent starting, continuing or finishing a game.
 
-Before extending campaign coverage, decide with the maintainer whether to
-take one party through all three endings or focus on the remaining high-risk
-quest transitions.
+[M122](milestone-122-plan.md) is the active milestone (started 2026-12-26).
+It settles the known defects and tests the quest chain from the Soul Box to
+the World altar. The maintainer chose these high-risk transitions over one
+party's complete campaign, so the 1.0 notes will name that limitation.
 
 Windows and Fedora both resumed v26 saves from all six Windows releases
 from 0.16.0 through 0.20.1 with matching CD archives. The 0.x policy still
