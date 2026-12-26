@@ -800,25 +800,27 @@ SP/gems or the item charge. Escape from the travel dialogs does not refund.
 Super Shelter's dying-risk confirmation likewise has no spell-cost refund
 on decline; it cancels sleeping/time/recovery before those begin.
 
-MMModern implements these six travel handlers in `XeenLearnedSpellRules::travel`;
-the existing casting, combat and item owners publish the movement. Outdoors, a
-Teleport or Etherealize destination beyond the border enters the neighbouring
-map as walking does. Beacon stores map/X/Y/side on the caster's mutable roster record.
-Cross-map Return and every Town Portal selection load through the existing
-world transition, retaining per-map changes and rebuilding live monsters.
-Beacon can return to mixed Darkside maps 113..128. Town Portal from
-a mixed map uses its own [side selection](world-events.md#mixed-map-side-changes).
-Missing destination resources cause refusal before payment.
-M77 Part A admits Town Portal items in combat
-after the original notice; combat ends at the first attacker re-evaluation after
-the load, with its ordinary minute (maintainer decision, 2026-10-19).
-Travel dialogs hold payment until the chosen
-destination is admitted, so that refusal spends nothing.
-Empty/zero/Escape still commits the paid cancellation. Original-data automated
-checks in `XeenTravelSpellOriginalTests.cpp` cover same-map movement, map loads,
-per-character beacons and exact restore of the current save format. They are implementation evidence,
-not an additional DOS observation. Destination Event timing after item travel
-remains unconfirmed in DOS; see [the retained limit](../original-quirks.md).
+MMModern implements these six travel handlers in
+`XeenLearnedSpellRules::travel`; the existing casting, combat and item owners
+publish the movement. Outdoors, a Teleport or Etherealize destination beyond the
+border enters the neighbouring map as walking does. Beacon stores map/X/Y/side
+on the caster's mutable roster record. Cross-map Return and every Town Portal
+selection load through the existing world transition, retaining per-map changes
+and rebuilding live monsters. Beacon can return to mixed Darkside maps 113..128.
+Town Portal from a mixed map uses its own [side
+selection](world-events.md#mixed-map-side-changes). Missing destination
+resources cause refusal before payment. M77 Part A admits Town Portal items in
+combat after the original notice; combat ends at the first attacker
+re-evaluation after the load, with its ordinary minute (maintainer decision,
+2026-10-19). Travel dialogs hold payment until the chosen destination is
+admitted, so that refusal spends nothing. Empty/zero/Escape still commits the
+paid cancellation. Original-data automated checks in
+`XeenTravelSpellOriginalTests.cpp` cover same-map movement, map loads,
+per-character beacons and exact restore of the current save format. They are
+implementation evidence, not an additional DOS observation. M84 settled
+destination Event timing after item travel in exploration ([Event
+dispatch](world-events.md#event-dispatch)); the combat continuation after an
+item Town Portal is not confirmed in DOS.
 
 | Spell | Map flag, mutation and facing |
 | --- | --- |

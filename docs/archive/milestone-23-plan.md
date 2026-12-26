@@ -339,6 +339,6 @@ broader Nightshadow, town, dungeon, traversal or combat behavior.
 M23 delivers the accepted static indoor-object foundation without extending
 indoor animation, wall items, gameplay mutation categories or save state.
 [Project status](../project-status.md) owns the stable snapshot,
-[history](../project-history.md#m23---static-indoor-objects-and-first-visible-indoor-interaction)
+[history](../project-history.md#m1-m43-certified-slices)
 records the concise result, and [roadmap](../roadmap.md#current-planning-state)
 records that no successor milestone is currently promoted.

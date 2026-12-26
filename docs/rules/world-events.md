@@ -555,50 +555,48 @@ this pick; MMModern keeps the DOS lock. [Evidence](evidence.md#darkside-maintena
 [reference difference](../original-quirks.md#sv-ali-baba-lock).
 
 **Opened chests (M96).** Every Event run ends with the defeat check and the
-treasure delivery (`0x28d6b`, `0x28d70..0x28d8d`). Then, while a picked
-lock's counter `0x9755` is positive and an object is selected (`0x98d9`), the
-selected chest changes (`0x28d92..0x28e87`): sprite 16 (15 on Darkside) takes
-the first of the map's 16 picture-table slots that holds sprite 62 (57 on
-Darkside), and sprite 73 the first that holds 119. The table index and the
-sprite change together (`0x28e04`, `0x28e1f`, `0x28e69`, `0x28e77`); without
-such a slot nothing changes, and a 16 or 15 never falls through to the 73 test;
-sprite 58 is never changed. The counter then returns to zero (`0x28e87`),
-before the run's tail and "Nothing here". A pick increments it (`0x23673`); a
-failed pick ends the run with it at zero (`0x2371b`, `0x27eaf..0x27ebb`); each
-run starts with it at zero (`0x26a96`), and so does each TeleportAndContinue
-restart (`0x27127` to `0x26a8e`). GiveMulti mode 67 would set it to one
-(`0x27ed8`); no script uses that mode and it stays not supported yet. The rule
-draws nothing from the random stream. The index belongs to the record: the map
-writer saves it with x and y (`0x26698..0x266ce`), the loader rebuilds the
-sprite from it (`0xf989`, `0xf9b1`), and MoveObj and Remove write only x and y
-(Remove `0x27913..0x27937`), so a picked chest stays open through MoveObj,
-Remove, leaving the map, Save and Load; a later run on it sees the open sprite
-and picks no lock. DOS draws its picture from the index (indoor
-`0x1577e..0x1578c`, outdoor `0x17119..0x17127`) and its frames and flip from
-the sprite (`0x10d0e..0x10d21`, `0x10d87..0x10db6`); both name the open sprite.
-37 Clouds chests on 18 maps can be picked open; 12 trap chests never are.
-The selection is the lowest-index object on the party's own cell, rebuilt at
-every draw3d: the object builders clear it, then take the first object whose
-position is the party's while the near draw slot is still free (indoor
-`0x156f0`/`0x15836`, outdoor `0x170c3`/`0x171d1`; the position tables name the
-party's cell for every facing, and draw3d frees the slot first, `0x111e8`,
-`0x10dd9`). The object need not have a picture: on Clouds only map 47's
-record 0 at (8,0) has none, no Event record lies on its cell and no lock is
-picked there, so a search there shows "Nothing here"
-([picture-less selection](../original-quirks.md#sv-pictureless-selection)).
-MMModern selects once per run by the same rule.
-MMModern applies the rule once per run on its
+treasure delivery (`0x28d6b`, `0x28d70..0x28d8d`). Then, while a picked lock's
+counter `0x9755` is positive and an object is selected (`0x98d9`), the selected
+chest changes (`0x28d92..0x28e87`): sprite 16 (15 on Darkside) takes the first
+of the map's 16 picture-table slots that holds sprite 62 (57 on Darkside), and
+sprite 73 the first that holds 119. The table index and the sprite change
+together (`0x28e04`, `0x28e1f`, `0x28e69`, `0x28e77`); without such a slot
+nothing changes, and a 16 or 15 never falls through to the 73 test; sprite 58 is
+never changed. The counter then returns to zero (`0x28e87`), before the run's
+tail and "Nothing here". A pick increments it (`0x23673`); a failed pick ends
+the run with it at zero (`0x2371b`, `0x27eaf..0x27ebb`); each run starts with it
+at zero (`0x26a96`), and so does each TeleportAndContinue restart (`0x27127` to
+`0x26a8e`). GiveMulti mode 67 would set it to one (`0x27ed8`); no script uses
+that mode and it stays not supported yet. The rule draws nothing from the random
+stream. The index belongs to the record: the map writer saves it with x and y
+(`0x26698..0x266ce`), the loader rebuilds the sprite from it (`0xf989`,
+`0xf9b1`), and MoveObj and Remove write only x and y (Remove
+`0x27913..0x27937`), so a picked chest stays open through MoveObj, Remove,
+leaving the map, Save and Load; a later run on it sees the open sprite and picks
+no lock. DOS draws its picture from the index (indoor `0x1577e..0x1578c`,
+outdoor `0x17119..0x17127`) and its frames and flip from the sprite
+(`0x10d0e..0x10d21`, `0x10d87..0x10db6`); both name the open sprite. 37 Clouds
+chests on 18 maps can be picked open; 12 trap chests never are. The selection is
+the lowest-index object on the party's own cell, rebuilt at every draw3d: the
+object builders clear it, then take the first object whose position is the
+party's while the near draw slot is still free (indoor `0x156f0`/`0x15836`,
+outdoor `0x170c3`/`0x171d1`; the position tables name the party's cell for every
+facing, and draw3d frees the slot first, `0x111e8`, `0x10dd9`). The object need
+not have a picture: on Clouds only map 47's record 0 at (8,0) has none, no Event
+record lies on its cell and no lock is picked there, so a search there shows
+"Nothing here" ([picture-less
+selection](../original-quirks.md#sv-pictureless-selection)). MMModern selects
+once per run by the same rule. MMModern applies the rule once per run on its
 detached candidate, so a refused run changes nothing, and refuses a run as not
-supported yet when, with the counter positive, it reaches a teleport other
-than a same-map TeleportAndContinue, a map change, a Town service, a Remove of
-the selection or any MoveObj; ExchObj is outside the supported subset in every
-run. After any of these DOS's next draw3d could select another object. None
-can follow a pick in the 41 Clouds runs that can pick a lock (the 37 chests
-and map 80's four sprite-58 objects), no other object can stand on those
-cells, and a TeleportAndContinue draws before its restart (`0x27121`), so the
-restarted run's selection is the new cell's, as in MMModern. Witness: in the
-maintainer's DOS save, `maze0009.mob` object 1 at (15,11) went from index 3
-(sprite 16) to index 4 (sprite 62).
+supported yet when, with the counter positive, it reaches a teleport other than
+a same-map TeleportAndContinue, a map change, a Town service, a Remove of the
+selection or any MoveObj. ExchObj has no such refusal. After any of these DOS's
+next draw3d could select another object. None can follow a pick in the 41 Clouds
+runs that can pick a lock (the 37 chests and map 80's four sprite-58 objects),
+no other object can stand on those cells, and a TeleportAndContinue draws before
+its restart (`0x27121`), so the restarted run's selection is the new cell's, as
+in MMModern. Witness: in the maintainer's DOS save, `maze0009.mob` object 1 at
+(15,11) went from index 3 (sprite 16) to index 4 (sprite 62).
 
 **Lid frames.** draw3d updates every object's frame byte before it composes
 the scene (`0x10bc3`: interface `0x10bda..0x10bf4`, objects

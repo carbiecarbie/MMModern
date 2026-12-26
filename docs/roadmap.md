@@ -48,9 +48,9 @@ for 1.0: a documentation review by independent readers and the maintainer's
 acceptance of save compatibility.
 
 Release 1.0.0 after the maintainer accepts the campaign evidence and save
-compatibility, both native suites and CI pass, the distributed packages
-work and no known defect blocks launching, retaining progress or finishing.
-Document remaining limitations. After 1.0, prioritize maintenance.
+compatibility, both the Windows and Linux suites and CI pass, the distributed
+packages work and no known defect blocks launching, retaining progress or
+finishing. Document remaining limitations. After 1.0, prioritize maintenance.
 
 ## Completed arcs
 

@@ -46,27 +46,27 @@ cp -R -- "$WINDOWS_SAVES" "$stage/Saves"
 diff -qr -- "$WINDOWS_SAVES" "$stage/Saves"
 ```
 
-Inspect both slot lists before importing. Copy an entire data-ID directory
-only to a new name at the destination. In an existing directory copy missing
-slots individually with `cp --no-clobber`, retaining the same relative
-name. Check each copied file with `cmp`. Keep colliding slots separately
-for a manual decision and retain the originals. Preserve bytes exactly.
-Recreate game, ROM and translation paths in the Linux setup screen. Windows
-configuration, window placement and stored paths are separate from saves.
-Both hosts use the current 0.x format and its normal version and CRC checks.
+Inspect both slot lists before importing. Copy an entire data-ID directory only
+to a new name at the destination. In an existing directory copy missing slots
+individually with `cp --no-clobber`, retaining the same relative name. Check
+each copied file with `cmp`. Keep colliding slots separately for a manual
+decision and retain the originals. Preserve bytes exactly. Choose the game and
+translation folders again in the Linux setup screen, and copy MT-32 ROMs into
+`roms/` in the user folder. Windows configuration, window placement and stored
+paths are separate from saves. Both hosts use the current 0.x format and its
+normal version and CRC checks.
 
 ## Entry modes
 
 The per-user folder holds `Saves/`, `settings.ini`, the owned `XEEN.CFG`,
-`logs/`, `roms/`, `window.ini` (window placement, `aspect` and the
-`controller` switch of the [game controller](controls.md#game-controller)
-option) and the remembered `game-folder.txt`. It is `%LOCALAPPDATA%\MMModern` on Windows
-and, since M113, `$XDG_DATA_HOME/MMModern` on Linux, or
-`~/.local/share/MMModern` when `XDG_DATA_HOME` is unset or relative; a missing
-one is created with mode 0700. Below, `%LOCALAPPDATA%\MMModern` stands for
-both. Linux refuses save targets on network file systems (NFS, SMB, 9P such as
-WSL's `/mnt` drives, and network FUSE mounts), so a home folder on one needs
-`XDG_DATA_HOME` pointed at a local disk.
+`logs/`, `roms/`, `window.ini` and the remembered `game-folder.txt`
+([contents](player-guide.md#where-mmmodern-keeps-its-files)). It is
+`%LOCALAPPDATA%\MMModern` on Windows and, since M113, `$XDG_DATA_HOME/MMModern`
+on Linux, or `~/.local/share/MMModern` when `XDG_DATA_HOME` is unset or
+relative; a missing one is created with mode 0700. Below,
+`%LOCALAPPDATA%\MMModern` stands for both. Linux refuses save targets on network
+file systems (NFS, SMB, 9P such as WSL's `/mnt` drives, and network FUSE
+mounts), so a home folder on one needs `XDG_DATA_HOME` pointed at a local disk.
 
 Linux builds and runs natively ([setup](dependencies.md#native-fedora-development));
 `build-linux-rel/mmodern <game-directory>` takes the same options as
@@ -102,14 +102,16 @@ mmodern --version
 mmodern --diagnostics <game-directory>
 mmodern --sound-setup <game-directory> [--reset]
 mmodern --sound-setup <game-directory> --speech <key> --music <key> [--digital-port <n>] [--music-port <n>] [--irq <n>] [--dma <n>] [--volume 0|1]
-mmodern --language-setup [--language english|russian] [--translation <folder>]
+mmodern --language-setup [--language english|russian [--translation <folder>]]
 mmodern --new-game <game-directory> [--difficulty adventurer|warrior] [--save-file <path.mmsave>]
 mmodern --journey-region [--combat-seed <nonzero-u32>] <game-directory> [--save-file <path.mmsave>]
 mmodern --load-game <game-directory> <path.mmsave>
 mmodern --render-map <game-directory> [<map> <x> <y> <north|east|south|west>]
 mmodern --monster-fixture <species> <game-directory> [--record <n>] [--start <x>,<y>,<facing> | --water-edge] [--combat-seed <nonzero-u32>]
 mmodern --event-fixture <game-directory> <map> <x> <y> <north|east|south|west> [--combat-seed <nonzero-u32>]
-mmodern --inspect-map|--inspect-party|--inspect-events <game-directory> ...
+mmodern --inspect-map <game-directory> [<map-id>]
+mmodern --inspect-party <game-directory>
+mmodern --inspect-events <game-directory> <map-id> [<x> <y> [north|east|south|west|all]]
 ```
 
 - `mmodern` with no arguments opens the setup screen in the game's window,
@@ -134,9 +136,9 @@ mmodern --inspect-map|--inspect-party|--inspect-events <game-directory> ...
 - `--language-setup` prints the language setting; with `--language` it writes
   it, keeping the folder when `--translation` is omitted. Russian is written
   only for a folder the translation check accepts.
-- `mmodern <game-directory>` plays the Darkside intro (the full story the first
-  time, a shorter sequence on later launches), then opens the original title
-  screen (normal play).
+- `mmodern <game-directory>` plays the Darkside intro (the full story until it
+  has been watched to its end, then a shorter sequence), then opens the original
+  title screen (normal play).
 - `--new-game` is a developer shortcut that starts directly in Vertigo
   (`--difficulty`, default Adventurer). Without `--save-file`, F9 writes
   nothing.
@@ -188,29 +190,30 @@ Floppy-bound saves are rejected before restoration with a data-edition diagnosti
 
 ## Tests
 
-Every CTest entry is labelled `fast` or `process`. `process` tests take 30 seconds
-or more or drive child processes. Configuring the tests requires the original
-installation, unless `-DMMODERN_ORIGINAL_DATA_TESTS=OFF` registers only the
-tests that need no original data, captures, ROMs or CD audio; the GitHub
-Actions run uses that switch and never replaces the complete local suite
-([continuous integration](dependencies.md#continuous-integration)).
-On Windows run `ctest --test-dir build-rel -L fast -j 8` while iterating, and
-the full suite with `./tools/validate-windows-suite.ps1 -BuildDir build-rel`.
-On Linux use `bash tools/run-full-ctest.sh --build-dir build-linux-rel`, which
-rebuilds. Both check the checkout identity. Keep serial and locked tests
-under CTest. Run the two platforms sequentially against the same snapshot. See
-[Linux under WSL](dependencies.md#linux-build-under-wsl-build-linux-rel),
-[Windows verification](dependencies.md#validating-the-same-snapshot-on-windows)
-and [test protocol](../tools/AGENTS.md). A
-[native Fedora host](dependencies.md#native-fedora-development) can replace WSL.
-Configure `MMODERN_XEEN_DATA_DIR` explicitly for required CD validation,
+Every CTest entry is labelled `fast` or `process`. The list `xeen_process_tests`
+in `CMakeLists.txt` names the `process` tests, most of which take 30 seconds or
+more or drive child processes; the others are `fast`. Configuring the tests
+requires the original installation, unless `-DMMODERN_ORIGINAL_DATA_TESTS=OFF`
+registers only the tests that need no original data, captures, ROMs or CD audio;
+the GitHub Actions run uses that switch and never replaces the complete local
+suite ([continuous integration](dependencies.md#continuous-integration)). On
+Windows run `ctest --test-dir build-rel -L fast -j 8` while iterating, and the
+full suite with `./tools/validate-windows-suite.ps1 -BuildDir build-rel`. On
+Linux use `bash tools/run-full-ctest.sh --build-dir build-linux-rel`, which
+rebuilds. Both check the checkout identity. Keep serial and locked tests under
+CTest. Run the two platforms sequentially against the same snapshot. See [Linux
+under WSL](dependencies.md#linux-build-under-wsl-build-linux-rel), [Windows
+verification](dependencies.md#validating-the-same-snapshot-on-windows) and [test
+protocol](../tools/AGENTS.md). A [native Fedora
+host](dependencies.md#native-fedora-development) can replace WSL. Configure
+`MMODERN_XEEN_DATA_DIR` explicitly for required CD validation,
 `MMODERN_XEEN_AUDIO_DIR` when the CD audio tracks are elsewhere,
 `MMODERN_PROMUS_CAPTURES_DIR` for the six DOSBox music captures `xeen_promus`
 needs, `MMODERN_M94_CAPTURES_DIR` for the three mono OPL takes and the rolmus
 MIDI capture, `MMODERN_MT32_ROM_DIR` for the MT-32 test ROMs,
 `MMODERN_RU_DATA_DIR` for the Russian translation folder (its tests are left out
-when unset), and, when needed,
-`MMODERN_XEEN_UI_DATA` for its installed UI module. See the [MT-32 and capture
+when unset), and, when needed, `MMODERN_XEEN_UI_DATA` for its installed UI
+module. See the [MT-32 and capture
 requirements](dependencies.md#mt-32-core-and-player-roms) for details.
 
 With original data, `xeen_setup_to_game` drives Play and New Game to the
@@ -228,8 +231,9 @@ snapshots to the output directory and changes no saves or settings.
 `--score-pictures` writes the same snapshots without opening a window.
 With the Russian translation,
 `build-linux-rel/mmodern_russian_program_text_tests <game-directory> <russian-folder> <output-directory>`
-also writes the last frame of every segment of the two intros, the three
-endings and their score pages in Russian, as PPM.
+also writes the last frame of each segment of the two intros, the three
+endings and their score pages in Russian, as PPM, without the Clouds ending's
+parade and up to 300 frames per scene.
 
 ## DOS save export
 
@@ -312,12 +316,14 @@ and Poison Volley. Generate it with:
 build-linux-rel/mmodern_test_save monster-damage "$GAME" "$SESSION/monster-damage.mmsave"
 ```
 
+### Spells and travel spells
+
 The `m76-spells` preset starts at Vertigo `(18,4)` facing West. A level-7
 Cleric and Sorcerer know the seven M76 party buffs and Light, Levitate,
 Walk on Water, Clairvoyance, Detect Monster and Identify Monster between them;
-the Sorcerer also knows Enchant Item, Recharge Item, Item to Gold,
-Super Shelter, Etherealize, Time Distortion, Teleport, Lloyd's Beacon and Town Portal,
-with 1,000 SP each and 1,000 party gems. Their miscellaneous packs hold
+the Cleric also knows Town Portal, and the Sorcerer Enchant Item, Recharge Item,
+Item to Gold, Super Shelter, Etherealize, Time Distortion, Teleport and Lloyd's
+Beacon, with 1,000 SP each and 1,000 party gems. Their miscellaneous packs hold
 five-charge items for the first fifteen powers: the Cleric has the seven buff
 powers, Light and Levitate; the Sorcerer has Walk on Water, Clairvoyance,
 Detect Monster, Identify Monster, Enchant and Recharge. The Sorcerer's last
@@ -349,13 +355,15 @@ knows Lloyd's Beacon. Transfer the Beacon item to the Cleric to use his stored
 Vertigo destination. Set uses S/T or the original Set button; Return uses R
 or its button and keeps facing. Same-map Return keeps live monster HP and
 status; cross-map Return reloads. Town Portal accepts 1-5 followed by Enter;
-Vertigo always reloads, including from Vertigo. Darkside beacons refuse
-without spending resources. Escape keeps the
-spell or item cost; an unset beacon defaults to Vertigo even on cancel.
+Vertigo always reloads, including from Vertigo. A beacon can return
+to the other side. Escape keeps the spell or item cost; an unset beacon defaults
+to Vertigo on Clouds and Castleview on Darkside, even on cancel.
 
 ```sh
 build-linux-rel/mmodern_test_save m76-spells "$GAME" "$SESSION/m76-spells.mmsave"
 ```
+
+### Skull and chests
 
 The `m95-witch-skull` preset starts at Witch Tower Level 4, Clouds map 54
 `(10,6)` facing North, beside the skull. The level-30 party has equipped gear,
@@ -386,6 +394,8 @@ the chest already open. It is intended for the DOS export comparison.
 build-linux-rel/mmodern_test_save m96-chest "$GAME" "$SESSION/m96-chest.mmsave"
 bash tools/run-playtest.sh "$SESSION" build-linux-rel "$GAME" "$SESSION/m96-chest.mmsave"
 ```
+
+### Exploration and input
 
 The M84 input/Event presets use the current save format and a healthy travel
 party with 1,000 HP per member; monsters on retained maps are defeated so the
@@ -469,18 +479,20 @@ build-linux-rel/mmodern_test_save m85-playtest-trap "$GAME" "$SESSION/m85-playte
 bash tools/run-playtest.sh "$SESSION" build-linux-rel "$GAME" "$SESSION/m85-playtest-label.mmsave"
 ```
 
+### Entrances and the Warzone
+
 The `m80-playtest` preset starts at the Reaper entrance on Clouds map 24
-`(10,9)` facing North. It has the party's quest items 1-7, the M78 travel
-party and books, 10,000 SP per caster and 5,000 gems. The Sorcerer has
-Lloyd's Beacon and Jump in its book, plus a Town Portal item with 63 charges
-in its ninth miscellaneous slot. Town Portal is clerical; the Cleric also
-has it in its book. Space enters map 51 `(7,12)` facing South.
-Quest items belong to the party;
-Exchange does not change which keys it holds. For a keyless Clouds scene,
-use `--event-fixture` with the desired map, position and facing (for example
-`24 10 9 north`); its initial party has no entrance keys. Reaper sites on
-maps 7/13, Golem 19 and Sphinx 2 always play the keyless refusal: their
-Darkside keys are outside the Clouds quest counters.
+`(10,9)` facing North. It has the party's quest items 1-7, the M78 travel party
+and books, 10,000 SP per caster and 5,000 gems. The Sorcerer has Lloyd's Beacon
+and Jump in its book, plus a Town Portal item with 63 charges in its ninth
+miscellaneous slot. Town Portal is clerical; the Cleric also has it in its book.
+Space enters map 51 `(7,12)` facing South. Quest items belong to the party;
+Exchange does not change which keys it holds. For a keyless Clouds scene, use
+`--event-fixture` with the desired map, position and facing (for example `24 10
+9 north`); its initial party has no entrance keys. In this preset, Reaper sites
+on maps 7/13, Golem 19 and Sphinx 2 play the keyless refusal: they need the
+shared quest items 46, 45, 50 and 51, which it does not hold (`m104-entrance`
+holds 51).
 
 ```sh
 build-linux-rel/mmodern_test_save m80-playtest "$GAME" "$SESSION/m80-playtest.mmsave"
@@ -509,6 +521,8 @@ build-linux-rel/mmodern_test_save m80-arena "$GAME" "$SESSION/m80-arena.mmsave"
 build-linux-rel/mmodern_test_save m80-arena-maxed "$GAME" "$SESSION/m80-arena-maxed.mmsave"
 bash tools/run-playtest.sh "$SESSION" build-linux-rel "$GAME" "$SESSION/m80-arena.mmsave"
 ```
+
+### Monster treasure
 
 The `m81-drops` and `m81-fullpacks` presets start on Clouds map 3 at
 `(5,12)` facing West with the level-30 M78 party, equipped Obsidian gear,
@@ -545,7 +559,7 @@ time. Press Space at once and answer the Event: its treasure screen shows the
 roots and the Orc's item without the gold. Turn away to get the ordinary
 delivery: the same item again, with the 10 gold. The doubled item is an
 original bug kept on purpose ([quirk](original-quirks.md#sv-event-loot-stash)).
-For the dormant case, after the Shoot press `.` (wait) until the other Orc
+For the dormant case, after the Shoot press W (Wait) until the other Orc
 attacks, Run with the whole party (Run can fail; repeat it), walk back to
 `(8,2)` facing North and press Space: the item arrives once with the Event's
 own and the gold never.
@@ -555,19 +569,21 @@ build-linux-rel/mmodern_test_save m81-event "$GAME" "$SESSION/m81-event.mmsave"
 bash tools/run-playtest.sh "$SESSION" build-linux-rel "$GAME" "$SESSION/m81-event.mmsave"
 ```
 
-The `m79-playtest` preset starts at Rivercity Training, map 30 `(12,12)`
-facing North, with 100,000 gold, 5,000 gems and one ration. Permanent levels
-repeat 9, 14 and 19, with enough XP for the three Training caps. Members 1,
-3 and 5 have all six Clouds Guild memberships; the others have none. Books
-are partial, members are injured, member 1 carries a cursed weapon and member
-2 a broken armor item. Members 5 and 6 are Sorcerers with Town Portal and
-Lloyd's Beacon: their beacons reach Shangri-La Ironworks `(14,8)` on map 49
-and Newcastle Training `(11,7)` on map 73. Use Town Portal for the five towns;
-use the two beacons for Shangri-La and Newcastle, then the original stairs to
+### Town services and travel party
+
+The `m79-playtest` preset starts at Rivercity Training, map 30 `(12,12)` facing
+North, with 100,000 gold, 5,000 gems and one ration. Permanent levels repeat 9,
+14 and 19, with enough XP for the three Training caps. Members 1, 3 and 5 have
+all six Clouds Guild memberships; the others have none. Books are partial,
+members are injured, member 1 carries a cursed weapon and member 2 a broken
+armor item. Members 5 and 6 are Sorcerers with Lloyd's Beacon: their beacons
+reach Shangri-La Ironworks `(14,8)` on map 49 and Newcastle Training `(11,7)` on
+map 73. A member with a clerical book casts Town Portal for the five towns; use
+the two beacons for Shangri-La and Newcastle, then the original stairs to
 Newcastle Level 2's Bank and Temple. The Temple keeps the prices of the last
-Temple visited in the running program, including across New Game and Load;
-in a fresh program it has zero surcharges and no Donation charge. Interact
-with Space at a service, and use its original buttons or keys.
+Temple visited in the running program, including across New Game and Load; in a
+fresh program it has zero surcharges and no Donation charge. Interact with Space
+at a service, and use its original buttons or keys.
 
 ```sh
 build-linux-rel/mmodern_test_save m79-playtest "$GAME" "$SESSION/m79-playtest.mmsave"
@@ -586,6 +602,8 @@ second holder.
 ```sh
 build-linux-rel/mmodern_test_save m78-playtest "$GAME" "$SESSION/m78-playtest.mmsave"
 ```
+
+### Healing and items in combat
 
 The `party-healing` preset also starts at Vertigo (18,4). A Cleric and a
 Druid know the M75 spells allowed by their classes, with 1,000 SP per caster

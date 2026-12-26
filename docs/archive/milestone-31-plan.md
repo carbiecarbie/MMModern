@@ -36,7 +36,8 @@ neither general map-20 exploration nor travel from Vertigo.
 The accepted original-resource evidence is the
 [M18 Bone Whistle checkpoint](milestone-18-plan.md#10-exact-original-bone-whistle-checkpoint),
 implemented in `XeenEventInterpreter`/`XeenEventSystem` and exercised by
-[`WhoWillIntegrationTest.cpp`](../../tests/WhoWillIntegrationTest.cpp).
+`WhoWillIntegrationTest.cpp` (removed in M66;
+[`XeenWhoWillTests.cpp`](../../tests/XeenWhoWillTests.cpp) remains).
 M30 independently admits the same topology in
 [`XeenActorApproach::validateEnvironment`](../../src/games/xeen/XeenActorApproach.cpp).
 Do not extract or bundle original resources or replace their text with literals.

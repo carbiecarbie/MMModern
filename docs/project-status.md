@@ -68,9 +68,10 @@ gold, 10 gems, 90 food and an empty bank. Load continues a saved game.
 - The Pyramids join the two sides as on the CD, without its disc-change
   prompt ([approved deviation](original-quirks.md#dev-no-disc-prompt)). Game
   and quest flags are kept per side; quest items and character flags are
-  shared. Town Portal, Lloyd's Beacon and Mr Wizard follow the side, Town
+  shared. Town Portal and Lloyd's Beacon follow the side, Town
   Portal on Darkside with the CD's
-  [fixed arrivals](original-quirks.md#sv-darkside-town-portal-stride), and a
+  [fixed arrivals](original-quirks.md#sv-darkside-town-portal-stride), Mr Wizard
+  always returns the party to Vertigo and takes its gems, and a
   party defeated on Darkside hears Alamar laugh and returns to the title.
 - The mixed World of Xeen maps 113-128 (Darkstone Tower, Dragon Tower, the
   Dungeon of Death, the Southern Sphinx and the Dragon Clouds) open from the
@@ -144,11 +145,11 @@ and let the party equip, remove, transfer, discard and use items. Exchange
 swaps two members, Quick Reference opens the party summary, Quests shows
 quest items, quests and Auto Notes, and Awards lists a member's awards.
 
-The party holds one to six roster characters in any order. D dismisses a
-member, never the last. Sign In at the Vertigo, Rivercity or Shangri-La
-tavern adds a day, saves and opens the original Inn, where characters are
-added, removed, created and deleted on the original screens
-([party rules](rules/party.md)).
+The party holds one to six roster characters in any order. D dismisses a member,
+never the last. Sign In at any tavern on either side (Vertigo, Rivercity,
+Shangri-La, Castleview, Sandcaster or Olympus) adds a day, saves and opens the
+original Inn, where characters are added, removed, created and deleted on the
+original screens ([party rules](rules/party.md)).
 
 Teachers and Events grant skills, and each does what it does in DOS: Arms
 Master and Tracker do nothing there either. Thievery picks locks, and a
@@ -201,8 +202,8 @@ The sound devices follow `XEEN.CFG` as the original installer wrote it.
 Music can also come from the AdLib, Sound Blaster and Pro Audio Spectrum
 drivers on an OPL2 chip, or from the MT-32 driver on an emulated MT-32 with
 the player's own MT-32 1.07 control and PCM ROMs. The other installer
-choices are silent with one notice ([known gaps](#known-gaps)); the game's
-timing is the same either way.
+choices are silent with one notice ([known gaps](#known-gaps)) and skip the
+waits of their own drivers.
 
 ## Interface
 
@@ -293,8 +294,8 @@ Source is under `src/`: `core` (input, frame and installation types),
 `formats/xeen` (original resource and save formats), `games/xeen` (rules and
 state), `app` (coordination and presentation), `platform` (SDL window, audio
 output, the user folder, save file I/O, `settings.ini` and the system clock,
-the only code with Windows and POSIX implementations besides `main.cpp`) and
-`compat` (the linked ScummVM components).
+with most of the Windows and POSIX code) and `compat` (the linked ScummVM
+components).
 
 - Party and roster (`XeenParty`, `XeenRoster`): all thirty roster
   characters, the active party, inventory, quest items, purse and books.
@@ -329,15 +330,15 @@ before the input loop sees them.
 
 CTest covers rules and synthetic fixtures, and original-data integration and
 process tests that need a legally obtained installation. Tests are labelled
-`fast` or `process`: use `ctest -L fast` while iterating and the complete
-suite before closing a milestone. Complete local validation requires
-Windows and native Linux. The [offline save audit](../tools/save_compatibility.py)
-compares historical loads and current saves separately from the
-[M113 check](dependencies.md#offline-m113-save-audit). The
-generated [coverage report](coverage.md) counts every mechanic the original
-data uses. Every push also builds on GitHub Actions and runs the tests that
-need no original data
-([continuous integration](dependencies.md#continuous-integration)).
+`fast` or `process`: use `ctest -L fast` while iterating and the complete suite
+before closing a milestone. Complete local validation requires Windows and Linux
+([test hosts](../tools/AGENTS.md)). The [offline save
+audit](../tools/save_compatibility.py) compares historical loads and current
+saves separately from the [M113 check](dependencies.md#offline-m113-save-audit).
+The generated [coverage report](coverage.md) counts every mechanic the original
+data uses. Every push also builds on GitHub Actions and runs the tests that need
+no original data ([continuous
+integration](dependencies.md#continuous-integration)).
 
 ## Known gaps
 

@@ -585,6 +585,6 @@ M22 delivers bounded ordinary outdoor animation without extending indoor or
 scripted animation or persistent gameplay state. This is not full ScummVM
 host-loop timing emulation or certification of normal travel/playable regions.
 [Project status](../project-status.md) owns the stable snapshot,
-[history](../project-history.md#m22---ordinary-outdoor-object-animation) records the
+[history](../project-history.md#m1-m43-certified-slices) records the
 completed milestone, and [roadmap](../roadmap.md) retains M23 as the next planning
 candidate. Closure does not authorize M23 implementation.

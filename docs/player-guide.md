@@ -1,8 +1,8 @@
 # Player guide
 
 Get the [0.21.2 release](https://github.com/carbiecarbie/MMModern/releases/tag/v0.21.2).
-[Download and play](../README.md#download-and-play) covers each platform.
-If you already play, [back up your profile before upgrading](#upgrading).
+[Install and play](../README.md#install-and-play) covers each platform.
+If you already play, [back up your saves before upgrading](#upgrading).
 See [controls](controls.md) for the full keyboard and controller layouts.
 
 ## Upgrading
@@ -40,6 +40,21 @@ with your backup. To roll back, close the program, move the changed profile
 aside, restore a copy of the backup to its original location and reopen the
 previous version. Keep both copies until you've loaded the right party.
 
+## Which game files you need
+
+MMModern plays the English CD version of World of Xeen, not the floppy one.
+
+- **From GOG** (*Might and Magic 4-5*): install it and keep the whole folder,
+  including `WORLD`, the disc images, their `.INS` files and `MUSIC`.
+- **From the original CDs:** copy the CD's `GAME` folder, which holds `XEEN.CC`,
+  `DARK.CC` and `INTRO.CC`. The CD alone is not enough: put the `WORLD` folder
+  of an installed English copy next to `GAME`, with its `XEEN.DAT`, `XEEN.CFG`
+  and `XEEN.EXE`. Then choose the folder that contains both.
+  This is enough to play. The CD speech also needs the discs' audio tracks and
+  `.INS` files, which GOG's installation includes.
+
+[Game data sources](development.md#game-data-sources) has the exact rules.
+
 ## Steam Deck
 
 There are two ways to play on a Deck. The Linux AppImage has the setup screen
@@ -48,9 +63,8 @@ runs through Proton, but its launcher does not, so the game folder goes into
 the shortcut's launch options.
 
 First install the English CD edition with a launcher such as Heroic or
-copy the complete installation to the Deck. Keep `WORLD`, the disc images,
-their `.INS` files and `MUSIC` together. See [game data sources](development.md#game-data-sources)
-for a plain CD copy.
+copy the complete installation to the Deck. See
+[which game files you need](#which-game-files-you-need).
 
 ### With the Linux AppImage
 
@@ -80,12 +94,12 @@ Start the shortcut from Game Mode. The launcher's **Sound setup** and
 **Language** windows do not run under Proton, so the game uses the sound
 devices of the installed game.
 
-The Proton prefix is the Windows environment Steam keeps for this shortcut.
-In Desktop Mode, show hidden files. In the default Steam library, open
+The Proton prefix is the Windows environment Steam keeps for this shortcut. In
+Desktop Mode, show hidden files. In the default Steam library, open
 `~/.local/share/Steam/steamapps/compatdata/`. Inside the shortcut's numbered
-folder, follow `pfx/drive_c/users/steamuser/AppData/Local/MMModern/`.
-Identify the profile by its log date and the game path in `mmodern.log`.
-Check other Steam libraries if the folder is missing.
+folder, follow `pfx/drive_c/users/steamuser/AppData/Local/MMModern/`. Identify
+the profile by its log date and the game path in `logs/mmodern.log`. Check other
+Steam libraries if the folder is missing.
 
 Edit `window.ini` there while the game is closed. `aspect=square` fills the
 Deck's 1280x800 screen, where the default `aspect=4:3` leaves side borders,
@@ -127,9 +141,10 @@ you turn it on:
 - Proton, or by hand anywhere: set `controller=on` in `window.ini` while the
   game is closed.
 
-A controller then plays the whole game, including the title, shops and
-typing names. The [controller layout](controls.md#game-controller) lists
-every button.
+A controller then plays the game, including the title, shops and typing names.
+In Russian it types only lowercase letters, so use a keyboard with Shift for
+answers that need a capital letter, such as the mirrors' words. The [controller
+layout](controls.md#game-controller) lists every button.
 
 ## Russian
 
@@ -179,15 +194,15 @@ fine scanlines and keeps text crisp. **CRT Phosphor** gives the monitor
 texture more contrast, particularly in the sky. Both profiles use the
 included OpenGL shader and work with either picture shape.
 
-The Windows launcher calls this option **Picture filter**. In Linux setup,
-look for **Filter** (**Picture filter** in 0.20.1 and earlier).
-During play, F11 cycles through Off, CRT VGA and CRT Phosphor. The name
-appears for about two seconds and the player entry remembers the choice.
-In `window.ini` the corresponding values are `off`, `crt-vga` and
-`crt-phosphor`. A name from an older build or an unknown value selects
-Off. If you see **CRT unavailable: filter off**, you can keep playing
-with the unfiltered picture. Check `logs/mmodern.log` for the reason.
-One possible cause is missing desktop OpenGL support.
+The Windows launcher calls this option **Picture filter**. In Linux setup, look
+for **Filter** (**Picture filter** in 0.20.1 and earlier). During play, F11
+cycles through Off, CRT VGA and CRT Phosphor. The name appears for about two
+seconds and MMModern remembers your choice the next time you play. In
+`window.ini` the corresponding values are `off`, `crt-vga` and `crt-phosphor`. A
+name from an older build or an unknown value selects Off. If you see **CRT
+unavailable: filter off**, you can keep playing with the unfiltered picture.
+Check `logs/mmodern.log` for the reason. One possible cause is missing desktop
+OpenGL support.
 
 ## Sound
 
@@ -200,20 +215,21 @@ device is removed, MMModern reopens the default one.
 
 Use **Sound setup** in the launcher or the Linux setup screen to choose the
 music and speech devices from the original installer's lists. The devices
-MMModern can play come first, with Sound Blaster Pro music and Sound Blaster
-16 speech recommended, as the CD installs them. The others are listed under
-"No sound in MMModern yet": you can still choose one, and the game then
-stays silent and shows a notice. AdLib, Sound Blaster, Pro Audio Spectrum
-and MT-32 music play.
+MMModern can play come first, with Sound Blaster Pro music and Sound Blaster 16
+speech recommended, as the CD installs them. The others are listed under "No
+sound in MMModern yet": you can still choose one, but MMModern
+shows a notice and that device plays nothing. Avoid **Covox Sound Master 2** for
+speech: it also keeps the intros and endings from playing. AdLib, Sound Blaster, Pro Audio Spectrum and
+MT-32 music play.
 
-The installer's port, IRQ, DMA and volume questions are under **Advanced**.
-Leave the defaults unless you want to reproduce a particular setup.
-The volume setting and some port choices can affect the [balance of music
-and effects](rules/audio.md#card-mixer). Your choice is saved in MMModern's own `XEEN.CFG`, and the installed
-`WORLD/XEEN.CFG` is never changed. **Reset to installed** removes your choice
-and goes back to the installed devices, which are Sound Blaster Pro music and
-Sound Blaster 16 speech in GOG's installation. Starting the game from a
-command prompt uses the same choice.
+**Advanced** holds the original sound card settings (port, IRQ, DMA and volume).
+Most players can leave them alone. The volume setting and some port choices can
+affect the [balance of music and effects](rules/audio.md#card-mixer). Your
+choice is saved in MMModern's own `XEEN.CFG`, and the installed `WORLD/XEEN.CFG`
+is never changed. **Reset to installed** removes your choice and goes back to
+the installed devices, which are Sound Blaster Pro music and Sound Blaster 16
+speech in GOG's installation. Starting the game from a command prompt uses the
+same choice.
 
 Sound setup and cutscenes accept a 28-, 29- or 30-byte `XEEN.CFG`.
 Version 0.20.1 and earlier expect 29 or 30 bytes. If your copy has a
@@ -241,12 +257,11 @@ the Inn returns to that menu, so leaving it can overwrite the loaded slot.
 
 ### Which saves work?
 
-MMModern 0.x reads one current format and may reject older formats.
-Version 0.21.2 keeps v26, the format used since 0.16.0.
-With matching CD archives, we [resumed one named slot from each of the
-six Windows releases](milestone-120-plan.md) from 0.16.0 through 0.20.1
-on both Windows and Fedora. Each party could save to a different slot and resume. DOS and ScummVM
-saves cannot be loaded.
+MMModern 0.x reads one current format and may reject older formats. Version
+0.21.2 uses the same format as every release since 0.16.0. With the same game
+files, we loaded a save from each of the six Windows releases from 0.16.0
+through 0.20.1 on both Windows and Linux, saved to a different slot and loaded
+that one too. DOS and ScummVM saves cannot be loaded.
 
 An older format appears as **Unavailable**. **Start a New Game** and **Save As** can
 replace a recognized older format after confirmation. Avoid overwriting a
@@ -266,7 +281,7 @@ still responds, dismiss the notice and close the panel to return to play.
   notice points to `logs/mmodern.log`. If **Save As** loses access to
   the folder, restore access and try again without quitting.
 
-[Report persistent problems](../README.md#reporting-a-problem). If the
+[Report persistent problems](../README.md#found-a-problem). If the
 launcher or Linux setup screen opens, use **Copy diagnostics**. With
 Proton, look for the diagnostic lines near the start of the game's log.
 A failure before the game starts can leave no new log. Include the
@@ -285,7 +300,7 @@ for your platform.
 
 | Inside it | Holds |
 | --- | --- |
-| `Saves/<game-data-id>/` | The ten slots, `slot-0.mmsave` to `slot-9.mmsave` |
+| `Saves/` | One subfolder for each different version of the game data, with its ten slots, `slot-0.mmsave` to `slot-9.mmsave`. Identical copies of the game share the same slots |
 | `window.ini` | Window mode and size, `aspect`, `controller` and `filter` |
 | `settings.ini` | The language choice, whether the Darkside intro was watched, and the wins |
 | `XEEN.CFG` | Your **Sound setup** choice |
@@ -310,14 +325,16 @@ Replace `C:\Games\MM 4-5` with your game folder.
 mmodern.exe "C:\Games\MM 4-5"
 ```
 
-On Linux, if FUSE is unavailable, open a terminal in the download folder.
+On Linux, give the AppImage your game folder in the same way.
+
+### If the AppImage doesn't open
+
+AppImages normally use a Linux feature called FUSE, which some systems lack.
+This command starts MMModern without it. Open a terminal in the download folder.
 
 ```bash
-v=0.21.2
-app=MMModern-$v-x86_64.AppImage
-chmod +x "$app"
-./"$app" \
-  --appimage-extract-and-run
+chmod +x MMModern-0.21.2-x86_64.AppImage
+./MMModern-0.21.2-x86_64.AppImage --appimage-extract-and-run
 ```
 
 The AppImage bundles its own FUSE library, so it does not need `libfuse2`

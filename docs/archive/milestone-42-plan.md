@@ -410,5 +410,5 @@ Numeric side-1 stock is inherited generation/persistence only. M42 completion
 authorizes neither M43 implementation nor a roadmap reassessment. Commercial
 game data remains external and unmodified; original-data checks require a legally
 obtained installation. See [stable status](../project-status.md),
-[history](../project-history.md#m42---bounded-ironworks-equipment-purchase) and
+[history](../project-history.md#m1-m43-certified-slices) and
 [future direction](../roadmap.md#near-term).

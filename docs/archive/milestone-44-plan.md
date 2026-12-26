@@ -6,7 +6,7 @@
 
 Remove the legacy machinery that made every change expensive, without changing
 what the game does. Applies the pre-release policy in
-[AGENTS.md](../../AGENTS.md#save-compatibility-pre-release-policy).
+[AGENTS.md](../../AGENTS.md#save-compatibility-0x-policy).
 
 ## Final scope and decisions
 

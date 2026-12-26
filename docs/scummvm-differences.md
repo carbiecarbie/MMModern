@@ -702,8 +702,8 @@ against the pin; master was not rechecked.
 - **Clouds ending randomness.** [The EXE's private time-mixed source and inclusive modulo](original-quirks.md#sv-clouds-ending-rng) supply presentation randomness independently of Journey. Pin: engine random helper; master not rechecked.
 - **Clouds ending parade.** [The power hold draws attack frame 3](original-quirks.md#sv-clouds-ending-parade-power), after the three attack frames 0..2. Pin: keeps frame 2; master not rechecked.
 
-The Darkside items below concern the intro that M93 plays at startup;
-Darkside gameplay is not supported:
+The Darkside items below concern the intro played at startup and from
+Other Options:
 
 - **Darkside repeat startup.** [The short path includes JVC and saves seen before the World logo](original-quirks.md#sv-darkside-startup-seen); D clears seen first, so an early Escape leaves the full story due. MMModern stores it in `settings.ini`; the pin omits short-path JVC and stores `seen_intro` after the World logo; master not rechecked.
 - **Darkside sequencing.** [BIOS/retrace holds, measured pan strides and reset points](original-quirks.md#sv-darkside-sequencing) govern the pyramid, room and terminal holds. Pin: different wait timing, pan/zoom behavior, room counter and voice/draw ordering; master not rechecked.
@@ -723,15 +723,24 @@ These follow the original too, but are rarely or never visible in play; all
 still differ in master. Event values: award removal, Walk on Water and Wizard
 Eye values, Levitate and day tests, negative HP/SP tests, TakeOrGive's third
 pair, and AlterEvent operands above 127 or after a CD cue
-([1](original-quirks.md#sv-award-removal), [2](original-quirks.md#sv-script-values),
-[3](original-quirks.md#sv-hp-sp-unsigned), [4](original-quirks.md#sv-takeorgive3),
-[5](original-quirks.md#sv-alter-event-operand), [6](original-quirks.md#sv-alter-event-playcd)).
-Wrapping counters: skills past 255 ([skills](original-quirks.md#sv-skill-byte-wrap)),
-age after 255 Aging hits ([aging](original-quirks.md#sv-aging-wrap)) and a
-Temple Eradicated counter above 65 ([Temple](original-quirks.md#sv-temple-eradicated-wrap)).
-Curse Item against the Xeen Slayer Sword ([Curse](original-quirks.md#sv-curse-item-slayer)).
-A map Run threshold of 128 or more, which no installed map uses
-([Run](original-quirks.md#sv-run-threshold-unsigned)).
+([1](original-quirks.md#sv-award-removal),
+[2](original-quirks.md#sv-script-values),
+[3](original-quirks.md#sv-hp-sp-unsigned),
+[4](original-quirks.md#sv-takeorgive3),
+[5](original-quirks.md#sv-alter-event-operand),
+[6](original-quirks.md#sv-alter-event-playcd)). Wrapping counters: skills past
+255 ([skills](original-quirks.md#sv-skill-byte-wrap)), age after 255 Aging hits
+([aging](original-quirks.md#sv-aging-wrap)) and a Temple Eradicated counter
+above 65 ([Temple](original-quirks.md#sv-temple-eradicated-wrap)). Curse Item
+against the Xeen Slayer Sword
+([Curse](original-quirks.md#sv-curse-item-slayer)). A map Run threshold of 128
+or more, which no installed map uses
+([Run](original-quirks.md#sv-run-threshold-unsigned)), and Bash difficulty bytes
+in the same range, which DOS reads as unsigned and the pin as signed
+([Bash](original-quirks.md#sv-bash-difficulty-unsigned)). A failed skill, award,
+condition or spell test in an Event, whose value DOS leaves uninitialized: the
+pin starts from a fixed value and MMModern refuses only when the unknown value
+would decide the result ([If](original-quirks.md#sv-if-uninitialized)).
 
 In two Bash cases both programs run outside their party or map data. Pin:
 differs; master not rechecked.
@@ -780,6 +789,9 @@ apart from the fidelity differences above.
   could rarely pick another. [Details](original-quirks.md#dev-confirmword-alternate)
 - **No "Please Wait..." box.** Maps load without the original loading box,
   as in ScummVM. [Details](original-quirks.md#dev-no-please-wait)
+- **No disc-change prompt.** MMModern reads both discs without the original's
+  "Press CTRL+F4" prompt, as ScummVM does.
+  [Details](original-quirks.md#dev-no-disc-prompt)
 - **"Oops..." while falling.** A fall shows the original "Oops..." box for
   four retraces before the scream; the pin shows it only during its instant
   load. [Details](original-quirks.md#dev-fall-oops)

@@ -206,7 +206,7 @@ path; pending treasure lives in the running program, shared with Event
 treasure, as in DOS; save v17. [Plan](milestone-81-plan.md).
 
 **M82 - FM music and effects** (`3e9838a`). MMModern's reproduction of the
-CD's Pro Audio Spectrum driver on an emulated OPL3, songs and 127 effect
+CD's Sound Blaster Pro driver on an emulated OPL3, songs and 127 effect
 calls, the sound buttons saved with the party (save v18).
 [Plan](milestone-82-plan.md).
 
@@ -436,7 +436,7 @@ Desktop Mode, also beside the M112 keyboard layout) and on Windows with a
 physical controller passed without fixes. Save v26 unchanged.
 [Plan](milestone-115-plan.md).
 
-**M116 - Picture filters** (Tier B, the closure commit). The second opt-in
+**M116 - Picture filters** (Tier B, `679d698`). The second opt-in
 extra: with `filter=` in `window.ini`, set by a list in the Windows launcher
 or a row on the Linux setup screen and off by default, the enlarged picture
 is softened by one of eleven of the pinned ScummVM's classic scalers
@@ -447,33 +447,33 @@ leaves clicks and the pointer unchanged; the original has no filter, so this
 is an approved deviation. The play-test on Windows and the Linux setup screen
 passed without fixes; the Steam Deck check of the heaviest filters was deferred at closure. Save v26 unchanged. [Plan](milestone-116-plan.md).
 
-**M117 - Optional CRT picture filters** (Tier B, accepted 2026-11-14).
+**M117 - Optional CRT picture filters** (Tier B, accepted 2026-11-14, `d4b2e96`).
 CRT VGA and CRT Phosphor replaced the eleven classic scalers. Both ship with
 the game. On the Steam Deck at 1280x800 the maintainer found walking and
 combat as fluid with either profile as with filtering off.
 [Plan](milestone-117-plan.md).
 
-**M118 - Campaign pilot** (Tier B, accepted 2026-12-12).
+**M118 - Campaign pilot** (Tier B, accepted 2026-12-12, `61431d2`).
 One party travels from New Game in Vertigo to Castleview and brings
 Jethro's quest back to Clouds. Continuous play and a title-screen reload
 in a fresh process produce the same party and world state on return.
 [Plan](milestone-118-plan.md).
 
-**M119 - Review by player impact** (Tier B, accepted 2026-12-12).
+**M119 - Review by player impact** (Tier B, accepted 2026-12-12, `830b51e`).
 The ending tests carry an existing party through all three wins with
 prepared travel and quest prerequisites. Earlier wins and rewards survive
 automatic saves and Load. The review also checked quest payments, mixed-map
 travel and the first playable step from setup and the Windows launcher.
 [Plan](milestone-119-plan.md).
 
-**M120 - Save compatibility** (Tier A, accepted 2026-12-12).
+**M120 - Save compatibility** (Tier A, accepted 2026-12-12, `da0610c`).
 Windows and Fedora resumed v26 slots from all six Windows releases from
 0.16.0 through 0.20.1 and exchanged current saves in both directions.
 A failed Load keeps the previous party playable. Long error messages and
 a missing save directory no longer prevent retries.
 [Plan](milestone-120-plan.md).
 
-**M121 - Release validation** (Tier B, accepted 2026-12-25).
+**M121 - Release validation** (Tier B, accepted 2026-12-25, `6a873c3`).
 After the 0.21.0 preview, 0.21.1 fixed four defects that ended the game
 session: one in Temple Heal, one after a defeat caused by using an item and
 two in Bash. Both complete suites passed and both packages kept a party

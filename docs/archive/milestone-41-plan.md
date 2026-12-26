@@ -693,5 +693,6 @@ Inherited M38/M39/M40 consumer and restart regressions remain required.
 
 M41 closes the accepted M39-M41 arc. The scheduled post-M41 broad roadmap
 reassessment is now due as a separate task; no successor milestone is selected
-or authorized here. See the [roadmap](../roadmap.md#near-term),
-[stable status](../project-status.md) and [concise history](../project-history.md#m41---vertigo-training-and-progression).
+or authorized here. See the [roadmap](../roadmap.md#near-term), [stable
+status](../project-status.md) and [concise
+history](../project-history.md#m1-m43-certified-slices).

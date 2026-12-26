@@ -249,7 +249,7 @@ pre-existing bits remain. Without Cartographer no new entry mark is promised.
 MMModern's `XeenActorApproach.cpp` publishes the pending step;
 `XeenEventFlow::prepareExplorationPass` applies the same automatic-flag gate,
 and `renderEncounter` checks the scene and publishes its exploration before
-later manual service input. `XeenInnFlow::signIn` sets `insideInn` with the
+later manual service input. `XeenEncounterFlow::signIn` sets `insideInn` with the
 return camera; `finishSignIn` saves before opening the Inn, whose frame path
 skips scene lighting. No Event/save-versus-check ordering gap was found for
 these original door chains.
@@ -853,18 +853,17 @@ confidence and comparison boundaries for the requested questions.
 | 26 | `0x2fc9f..0x2fd0b`, key table `0x2ffb3`, Return/Set `0x2feaa..0x2ffaf`. High: character map/X/Y/side, Clouds default 28 (18,4), same-map/side Return skips load. Same as pin. |
 | 27 | `0x30659..0x30819`, town table `0x54054..0x54059`, run helper `0x1691f`. High: restriction 0x100, dialog 1..5, maps 28..32 and their original run positions. Same as pin apart from item-combat entry. |
 
-The map check used existing `build-rel/mmodern.exe --inspect-map` for maps
-23 and 28, then reconstructed the same read-only initial container as
-`ScummVmXeenBridge::initial` to inspect all 256 attribute bytes per component.
-The source was CD `GAME1.GOG`, MODE1/2352, ISO `GAME/XEEN.CC`, extent 11620,
-13,438,429 bytes, SHA-256
-`8c0ac4c0650080cc85e96af3e9d5cd9968dad16bfd2ed0785d77d21893cc155c`.
-No resources were extracted into the repository. Internal reconstructed
-container offsets for DAT 23/28/109/110/111 are
-`0x2ec05/0x2fd71/0x3e6e5/0x3ea61/0x3eddd`; attributes occupy each DAT's
-`[0x200,0x300)`. No drain cells occur. Ordinary Rest cell bit 0x40 does
-occur on map 23; the external ledger lists every coordinate. Town run X/Y
-are DAT offsets `0x32f/0x338`, not inferred town-entry coordinates.
+The map check used existing `build-rel/mmodern.exe --inspect-map` for maps 23
+and 28, then reconstructed the same read-only initial container as
+`ScummVmXeenBridge::Impl::initial` to inspect all 256 attribute bytes per
+component. The source was CD `GAME1.GOG`, MODE1/2352, ISO `GAME/XEEN.CC`, extent
+11620, 13,438,429 bytes, SHA-256
+`8c0ac4c0650080cc85e96af3e9d5cd9968dad16bfd2ed0785d77d21893cc155c`. No resources
+were extracted into the repository. Internal reconstructed container offsets for
+DAT 23/28/109/110/111 are `0x2ec05/0x2fd71/0x3e6e5/0x3ea61/0x3eddd`; attributes
+occupy each DAT's `[0x200,0x300)`. No drain cells occur. Ordinary Rest cell bit
+0x40 does occur on map 23; the external ledger lists every coordinate. Town run
+X/Y are DAT offsets `0x32f/0x338`, not inferred town-entry coordinates.
 
 The dawn mode/latch control flow retains its **Reference only** label;
 the already confirmed temporary-reset field selection is cited, not

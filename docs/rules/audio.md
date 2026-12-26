@@ -1205,10 +1205,11 @@ consults the device and no playback state enters saves.
 | `0x34881` | guild11.voc | Efx | XeenSmithFlow | implemented |
 | `0x34d32` | guild12.voc | Efx | XeenSmithFlow | implemented |
 
-Three further physical starts are Darkside-only (`0x1c500` spit1.voc,
-`0x1d6fe` come1.voc, `0x319f2` choice2.voc). The 35-call physical census
-therefore comprises 31 implemented starts and four excluded starts: the
-unreachable title lightning and the three Darkside-only starts.
+Three further physical starts are Darkside-only and implemented since M102:
+`0x1c500` spit1.voc (`XeenEventFlow`), `0x1d6fe` come1.voc and `0x319f2`
+choice2.voc (`XeenServiceAnimation::voice`). The 35-call physical census
+therefore comprises 34 implemented starts and one excluded start, the
+unreachable title lightning.
 
 Opcode 40 reads the six far pointers at DAT `0x508cc`, publishes once and
 continues immediately. Its Clouds members use XEEN; the final `laff1.voc`
@@ -1545,7 +1546,7 @@ transport timestamps; it is not an additional game delay.
 
 This matches the existing OPL boundary: DOS helper I/O delays space chip
 writes, and `XeenOpl3::write` uses buffered writes, but neither mutates
-`XeenAudio::advanceClock`'s supplied time. There is no asymmetric MIDI-only
+`XeenAudio::Impl::advanceClock`'s supplied time. There is no asymmetric MIDI-only
 addition to game-visible time. Installed 3/10 does not use rolmus transport
 and retains its timing, output, gains and traces **byte for byte**. See the
 [known approximation](../original-quirks.md#dev-audio-io-cost-clock).
@@ -1735,15 +1736,16 @@ DAT wrapper/trampoline addresses; that is not a full analysis of its own
 intro drivers or indirect dispatch. EXE SHA-256:
 `c5ade865b4d1f63201ce3a421df5182cf1d2923f3343deb82a5a06be22eea235`.
 
-All effect IDs below are decimal. Expressions denote runtime IDs. The Efx
-Off panel branch's ID 0 is gated out. The function column identifies the
-existing action owner, including shared helpers reached by spells, Events or
-ordinary actions. C1 has 46 non-spell or shared gameplay sites; C2 has 86
-casting/spell-handler sites. One site is not reachable yet: the Darkside smith
-animation. M86 wires the two terrain fall cues and the full opening-door
-redraw; M87 wires the Inn's full-party refusal and M88 character creation's
-unrecognized-key refusal. No scanned call was discarded as a non-effect. Confidence refers
-to the stated original action and argument paths, not implementation coverage.
+All effect IDs below are decimal. Expressions denote runtime IDs. The Efx Off
+panel branch's ID 0 is gated out. The function column identifies the existing
+action owner, including shared helpers reached by spells, Events or ordinary
+actions. C1 has 46 non-spell or shared gameplay sites; C2 has 86
+casting/spell-handler sites. One more site, the Darkside smith animation, is
+implemented since M102. M86 wires the two terrain fall cues and the full
+opening-door redraw; M87 wires the Inn's full-party refusal and M88 character
+creation's unrecognized-key refusal. No scanned call was discarded as a
+non-effect. Confidence refers to the stated original action and argument paths,
+not implementation coverage.
 
 **DOS static, high (C1 reconciliation, 2026-10-21):** incoming branches matter:
 `0xcf6a/0xcf6c` feed effect 46 to call `0xcf48`, bypassing the push of 21 at
@@ -1791,7 +1793,7 @@ and healing presentation per member. C2 keeps that preparation unchanged
 | `0x11716` | 31 | `XeenEventFlow::advanceFall` | after sample stop/unnh, before four impact images | C1 | High: DAT 0x11706..0x1171b; retrace-paced landing |
 | `0x1b1a1` | 28 | `XeenEncounterFlow::simpleService` | Drink result below 26 increments Drunk; redraw then burp | C1 | High: DAT 0x1b18f..0x1b1a6; pinned Tavern |
 | `0x1c4b5` | 45 | `XeenEventFlow::pulseServiceArt` | Clouds smith background frames 3 and 9 | C1 | High: DAT 0x1c46e..0x1c4bb; pinned BaseLocation::drawAnim |
-| `0x1c4d3` | 45 | `none; Darkside services` | Darkside smith background frames 4 and 13 | Not reachable yet: roadmap long-term 3 (Darkside) | High: DAT 0x1c4bd..0x1c4d8 |
+| `0x1c4d3` | 45 | `XeenEventFlow::pulseServiceArt` | Darkside smith background frames 4 and 13 | Darkside services (M102) | High: DAT 0x1c4bd..0x1c4d8 |
 | `0x1d918` | 49 | `XeenEncounterFlow::beginShoot` | arrow projectile start after at least one shooting lane is selected | C1 | High: DAT 0x1d8c0..0x1d91e; pinned rangedAttack(POW_ARROW) |
 | `0x1d922` | 21 | `XeenEncounterFlow::beginShoot` | arrow projectile refused when no shooting lane can be selected | C1 | High: DAT 0x1d912..0x1d927; pinned rangedAttack(POW_ARROW) |
 | `0x1db60` | 46 | `XeenEncounterFlow::serviceShoot` | projectile hits an outdoor blocking wall or indoor no-pass wall; shared with spell projectiles | C1 | High: DAT 0x1db3e..0x1db84; M74 projectile evidence |

@@ -401,7 +401,7 @@ zlib1g-dev:amd64 1:1.3.dfsg+really1.3.1-1ubuntu3.2
 
 ## ScummVM configuration and required artifacts
 
-For the secondary Windows platform, use MSYS2 UCRT64 Bash and the paths from
+On Windows, use MSYS2 UCRT64 Bash and the paths from
 [the pinned checkout](#pinned-scummvm-revision). Create the separate
 build directory and run configure there.
 
@@ -637,13 +637,15 @@ and conflicting or ambiguous candidates refuse startup. Co-located root floppy
 archives are never used. A pre-existing plain `GAME` copy must contain all three
 archives; MMModern never creates a copy, mounts an image or executes a game module.
 
-The ISO does not contain the UI module. GOG discovery uses `WORLD/XEEN.DAT`;
-a plain CD copy needs an unambiguous `WORLD` sibling or explicit `--ui-data`.
-The installed `XEEN.CFG` must sit beside the UI module, or startup fails;
-MMModern reads it and never creates or writes it. `XEEN.EXE` in the same folder
-is read, never executed, for both intros and all three endings. An absent
-or unsupported executable prevents those scenes from playing.
-The bounded DOS reader validates the MZ load image, relocations, named field
+The ISO does not contain the UI module. GOG discovery uses `WORLD/XEEN.DAT`; a
+plain CD copy needs an unambiguous `WORLD` sibling or explicit `--ui-data`. The
+Windows launcher and the Linux setup screen require the installed `XEEN.CFG`
+beside the UI module. A direct launch can replace it with `--xeen-cfg`, and
+`mmodern <game-directory>` also with the `XEEN.CFG` in the user folder.
+MMModern reads the installed file and never creates or writes it. `XEEN.EXE` in
+the same folder is read, never executed, for both intros and all three endings.
+An absent or unsupported executable prevents those scenes from playing. The
+bounded DOS reader validates the MZ load image, relocations, named field
 bounds, far-pointer tables, terminators, format arguments and control streams.
 Packed root DATs and unsupported layouts fail clearly. Dialogs, item/service
 screens and Rest retain the DOS bytes, including the single alignment `r` in
@@ -731,7 +733,8 @@ and use the configured original-data build for the focused check.
 
 ```bash
 cmake --build build-rel --parallel 4 --target \
-  mmodern_item_catalog_data mmodern_item_catalog_smoke
+  mmodern_item_catalog_tests mmodern_item_catalog_asset_tests \
+  mmodern_item_catalog_fixture mmodern_item_catalog_smoke
 ctest --test-dir build-rel --output-on-failure -R '^xeen_item_catalog($|_)'
 build-rel/mmodern_item_catalog_smoke.exe "$GAME"
 build-rel/mmodern_item_catalog_smoke.exe --verify-reference "$GAME" "$SCUMMVM_SOURCE_DIR"
@@ -805,13 +808,14 @@ This adapted logic remains GPL-3.0-or-later material attributed to the ScummVM
 developers in upstream `COPYRIGHT`; distributions must preserve corresponding
 source/provenance. It adds no engine linkage or copied commercial resource.
 
-`readCloudsMonsterStatisticsFromDarkArchive` extends the existing lazy Dark
-archive owner with a checked, explicitly named `xeen.mon` read. Its private
-extent/read helper is shared only with `mae.xen`; the material size limit and
+`ScummVmXeenBridge::readMonsterStatistics` reads the Clouds statistics from the
+lazy Dark archive owner with a checked, explicitly named `xeen.mon` read, and
+the Darkside ones from `dark.mon`. The owner's private extent/read helper is
+shared with `mae.xen` and `spells.xen`; the material size limit and
 availability semantics remain unchanged. The 60-byte parser enforces the CC
-65535-byte member bound separately. Missing data, malformed bytes and I/O failures
-remain distinct. Actor admission/context/persistence contracts belong in
-[M26](archive/milestone-26-plan.md#final-ownership-and-lifecycle).
+65535-byte member bound separately. Missing data, malformed bytes and I/O
+failures remain distinct. Actor admission/context/persistence contracts belong
+in [M26](archive/milestone-26-plan.md#final-ownership-and-lifecycle).
 
 ## MMModern configuration and validation
 
@@ -994,7 +998,7 @@ python -B tools/cross_platform_save_check.py --windows-build build-rel `
 ```
 
 Its evidence holds original-data saves and stays in new directories under
-both build trees (`xplat-save-check/<timestamp>/`).
+both build trees (`xplat-save-check/<random-id>/`).
 
 The original-data checks that used to be opt-in smoke targets run with the
 suite since M66 (`xeen_regional_original`, `xeen_party_original`,

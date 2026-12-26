@@ -739,7 +739,7 @@ program. Combat count can be smaller than active count after Run.
 | Training/Temple | F-key selection rejects inactive indexes at `0x1ad0b..0x1ad36` / `0x1b020..0x1b04e`. |
 | Town Portal | `0x30654..0x30819` enumerates five destinations, not party members; selected-caster admission belongs to the casting path. |
 | Lloyd's Beacon | `0x2fc9a..0x2ffb1` uses the selected caster pointer and its beacon fields, not a fixed party loop. |
-| Mr Wizard | `0x1f23e..0x1f296` relocates the party and clears pooled gold; no character iteration. |
+| Mr Wizard | `0x1f23e..0x1f296` relocates the party and clears pooled gems; no character iteration. |
 | Everyone dead | `0x24f29..0x24f8f` uses combat/active count and condition helper `0x20256`. |
 
 The Dismiss-to-Save tail read above is the established inactive-character
