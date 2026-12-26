@@ -55,7 +55,10 @@ Path xeenLogFile() {
  auto path=xeenEnvironment("MMODERN_LOG_FILE");
  return path.empty()?xeenPlayerDirectory()/"logs"/"mmodern.log":path;
 }
-std::string xeenPrivatePaths(std::string text,const Path &local,const Path &profile) {
+std::string xeenPrivatePaths(std::string text,const Path &localFolder,const Path &profileFolder) {
+ // HOME may end in a separator; the paths under it then never match it whole.
+ const auto trimmed=[](const Path &path){return path.has_filename()?path:path.parent_path();};
+ const auto local=trimmed(localFolder),profile=trimmed(profileFolder);
  #ifdef _WIN32
  replacePath(text,local,"%LOCALAPPDATA%");replacePath(text,profile,"%USERPROFILE%");
 #else

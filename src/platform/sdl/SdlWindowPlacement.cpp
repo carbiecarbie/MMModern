@@ -106,8 +106,11 @@ bool writeWindowPlacement(const std::filesystem::path &file, const WindowPlaceme
 			if (!output.flush()) return false;
 		}
 		std::filesystem::rename(temporary, file, error);
-		if (error) std::filesystem::remove(temporary, error);
-		return !error;
+		if (!error) return true;
+		// The cleanup has its own result; it must not turn this failure into success.
+		std::error_code cleanup;
+		std::filesystem::remove(temporary, cleanup);
+		return false;
 	} catch (...) {
 		return false;
 	}

@@ -109,6 +109,12 @@ void placementFile() {
 	// A file in the parent directory's place: failure is reported, not thrown.
 	{ std::ofstream blocker(directory / "blocker", std::ios::binary); }
 	check(!writeWindowPlacement(directory / "blocker" / "window.ini", {true, 640, 400}), "unwritable target reports failure");
+	// A target that cannot be replaced is a failure too, even though the
+	// temporary file is then removed.
+	const auto occupied = directory / "occupied" / "window.ini";
+	std::filesystem::create_directories(occupied / "child");
+	check(!writeWindowPlacement(occupied, {true, 640, 400}), "irreplaceable target reports failure");
+	check(!std::filesystem::exists(directory / "occupied" / "window.ini.tmp"), "temporary file left after a failed replacement");
 	removeScratch(directory);
 	const auto settings = windowPlacementFile();
 	check(settings && settings->filename() == "window.ini" && settings->parent_path().filename() == "MMModern" &&

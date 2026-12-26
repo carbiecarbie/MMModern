@@ -534,6 +534,16 @@ int main(int argc, char **argv) {
         check(s.rows()[1].label == "Exit code 7" && s.rows()[2].label == "line 3" &&
                   s.rows()[13].label == "line 14",
               "failed start log tail");
+        {
+            const auto shown = s.displayRows();
+            check(shown.size() > 2 && shown[0].label == s.rows()[0].label && shown[1].label == "Exit code 7" &&
+                      shown.back().action == "more",
+                  "failed start must open on its heading and exit code");
+            for (int page = 0; page < 5 && s.displayRows().back().action == "more"; ++page)
+                s.dispatch(DialogKeyAction{InputKey::Enter});
+            check(s.displayRows().back().action == "back", "failed start pages must reach Back");
+        }
+        s.failed(7);
         XeenSetupScreenTestAccess::fixture(s, XeenSetupScreen::Page::Main);
         SDL_SetMainReady();
         check(SDL_InitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS) == 0, "clipboard SDL setup");

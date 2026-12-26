@@ -25,31 +25,35 @@ corrected.
 
 Reproduce first, then fix if confirmed:
 
-- [ ] Defeat during a Super Shelter rest started from an item.
+- [x] Defeat during a Super Shelter rest started from an item.
   `respondRest` (`XeenRestFlow.cpp`) takes the item-use lease back before it
   marks the defeat, so the death scene may never start. Existing Shelter
   tests cover items and the dying-risk warning, but not a defeat. Compare
   with the same defeat from the learned spell.
+  **Closed: it cannot stop the game.** From the item and from the spell, the
+  death scene plays to its end and saving stays refused
+  (`shelterDefeat`, `XeenTravelSpellOriginalTests.cpp`).
 
 Fix, each with a test that fails before the fix where one is practical:
 
-- [ ] A `window.ini` that cannot be replaced is reported as saved, so the
+- [x] A `window.ini` that cannot be replaced is reported as saved, so the
   setting is lost without a message (`writeWindowPlacement`).
-- [ ] After a failed launch, the setup screen opens its error page scrolled
+- [x] After a failed launch, the setup screen opens its error page scrolled
   past the heading, exit code and log lines (`XeenSetupScreen::failed`).
-- [ ] On Windows, save errors 390-399 and 1120-1129 are shown as a full disk
+- [x] On Windows, save errors 390-399 and 1120-1129 are shown as a full disk
   (`xeenIsOutOfSpace`).
-- [ ] With a trailing slash in `HOME`, the log and the diagnostic report keep
+- [x] With a trailing slash in `HOME`, the log and the diagnostic report keep
   the user name in paths (`replacePath`).
-- [ ] Remove on a Misc item leaves the row highlighted and the next action is
-  ignored once (`performItemOption`). Check the original's behavior first.
+- [x] Remove on a Misc item leaves the row highlighted and the next action is
+  ignored once (`performItemOption`). In the original, Remove does nothing to a
+  Misc item and clears the row ([quirk](original-quirks.md#sv-remove-misc)).
 
 Repair tests that can hide a save or defeat regression:
 
-- [ ] `headFlagsWire` (`XeenSaveFormatTests.cpp`) is never called.
-- [ ] The Eradicate session (`XeenMonsterAbilityGameplayTests.cpp`) discards
+- [x] `headFlagsWire` (`XeenSaveFormatTests.cpp`) is never called.
+- [x] The Eradicate session (`XeenMonsterAbilityGameplayTests.cpp`) discards
   its result, so a failure passes.
-- [ ] The M44 restart check cannot notice an F9 that writes nothing.
+- [x] The M44 restart check cannot notice an F9 that writes nothing.
 
 The remaining low-severity items stay out of 1.0, as do the audit's code
 removals.
@@ -62,32 +66,41 @@ awards (61-64). The original scripts grant them in this order (Darkside maps):
 
 | Step | Event | Requires | Gives |
 | --- | --- | --- | --- |
-| 1 | 37 `(10,14)` E | - | Soul Box (77) |
-| 2 | 87 `(4,8)` W | first visit; Soul Box | game flag 169, award 80; Soul Box with Corak (78) |
-| 3 | 29 `(25,21)` | - | quest item 52 |
-| 4 | 86 `(6,9)` W | item 52, flag 169 | flag 170, awards 81 and 45, quest item 39 |
-| 5 | 25 `(3,12)`, 26 `(12,12)`, 27 `(12,3)`, 28 `(3,3)` | award 45 | awards 61, 62, 63, 64 |
-| 6 | 51 `(2,13)` N | Soul Box with Corak | Darkside win, Cube of Power (53) |
-| 7 | 129 `(13,15)` | Scepter, Cube, awards 61-64 on the first member | World win |
+| 1 | 29 `(25,21)` | - | quest item 52 |
+| 2 | 86 `(6,9)` W, first visit | - (takes item 52) | flag 170, award 81 |
+| 3 | 37 `(10,14)` E | - | Soul Box (77) |
+| 4 | 87 `(4,8)` W, two visits | flag 170 to enter map 87; Soul Box | game flag 169, award 80; Soul Box with Corak (78) |
+| 5 | 86 `(6,9)` W, second visit | flag 169 | award 45, quest item 39, flag 117 |
+| 6 | 25 `(3,12)`, 26 `(12,12)`, 27 `(12,3)`, 28 `(3,3)` | award 45 | awards 61, 62, 63, 64 |
+| 7 | 51 `(2,13)` N | Soul Box with Corak | Darkside win, Cube of Power (53) |
+| 8 | 129 `(13,15)` | Scepter, Cube, awards 61-64 on the first member | World win |
 
-- [ ] One original-data test runs steps 1-7 with one party. Every item, flag
+The order was corrected on 2026-12-26 from the scripts as they run. Quest item
+52 is not a requirement: the original takes it without checking, and its
+counter [wraps](original-quirks.md).
+
+- [x] One original-data test runs steps 1-8 with one party. Every item, flag
   and award above comes from its own Event. Only the Scepter, which the
   [Clouds tests](milestone-90-plan.md) cover, and travel between sites may be
   supplied.
-- [ ] Save and reload after each step. The reloaded party must write the same
+- [x] Save and reload after each step. The reloaded party must write the same
   save and get the same result from the next step.
-- [ ] Refusals: Corak without the Soul Box; map 86 without item 52 and without
-  flag 169; each Sleeper without award 45. None may grant a later step.
-- [ ] Repeats: no step pays its reward twice, unless its original script does.
-- [ ] Change the party order between steps 5 and 7. The altar reads the first
+- [x] Refusals: Corak without the Soul Box; map 86 without flag 169; each
+  Sleeper without award 45. None may grant a later step.
+- [x] Repeats: no step pays its reward twice, unless its original script does.
+- [x] Change the party order between steps 6 and 8. The altar reads the first
   member's awards.
-- [ ] Check the ways in and out of maps 25-28, 37, 51, 86, 87 and 129 against
+- [x] Check the ways in and out of maps 25-28, 37, 51, 86, 87 and 129 against
   the original scripts: keys, passwords, stairs and teleports. Test each gate
   that no current test covers.
-- [ ] Energy Disks (quest item 84): twenty Event sites on Darkside maps 12, 13,
+- [x] Energy Disks (quest item 84): twenty Event sites on Darkside maps 12, 13,
   15, 29, 42, 57, 63, 67, 72 and 77 give them. Test one pickup of each script
   shape, and confirm that one party can collect the 20 that Ellinger's four
   stages take.
+
+Steps 1-8 are `soulBoxToAltar` in `XeenEndingTests.cpp`; the passages, gates
+and disks are `finalGates` and `energyDisks` in `XeenDarksideTests.cpp`. The
+twenty sites give 25 disks.
 
 ## Rules
 
@@ -105,7 +118,7 @@ awards (61-64). The original scripts grant them in this order (Darkside maps):
   field each make them fail.
 - Both complete original-data suites pass without skips, on Windows and on
   Linux, and CI passes.
-- One short maintainer session: Part A's visible fixes, then steps 6 and 7
+- One short maintainer session: Part A's visible fixes, then steps 7 and 8
   with the party the test produced.
 
 ## Still open for 1.0 after this milestone

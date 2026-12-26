@@ -1111,6 +1111,12 @@ void XeenSetupScreen::failed(int code) {
     if (!in && lines.empty())
         _error += "The log could not be read.";
     refresh();
+    // Back is the only action and closes the list. Open at the top, where the
+    // heading and exit code are, with More focused when Back is off the page.
+    _offset = 0;
+    const auto visible = visibleIndices();
+    if (std::find(visible.begin(), visible.end(), _focus) == visible.end())
+        _focus = moreRow;
 }
 std::optional<XeenSetupScreen::Path> XeenSetupScreen::run() { return run(windowPlacementFile()); }
 std::optional<XeenSetupScreen::Path> XeenSetupScreen::run(const std::optional<Path> &placement) {

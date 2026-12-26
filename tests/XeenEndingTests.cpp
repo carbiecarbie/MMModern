@@ -381,11 +381,12 @@ struct WinFixture {
   events([&in](auto id){return XeenEventScript(in.events.load(id));},[&in](auto id){return in.texts.load(id);}) {
   XeenSaveState::restoreBeforeGameplay(XeenSaveFormat::decode(XeenSaveFormat::encode(source)),in.resources(),p,c,f,w,[](auto &,const auto &,const auto &,const auto &){});
   flow.reset(new XeenEventFlow(programState,w,events,p,c,f,in.font,[](auto){return XeenEventFlow::Composition{frame(),false};},
-   {},[this]{return now;},{},nullptr,[](auto,auto){return XeenEventFlow::Composition{frame(),false};},nullptr,
+   [&in,this](auto &image,auto id,auto phase){in.assets.drawNpc(image,id,phase,xeenMapResources(c.mapId).ambient);},[this]{return now;},{},nullptr,[](auto,auto){return XeenEventFlow::Composition{frame(),false};},nullptr,
    [](auto &,const auto &,const auto &,auto,auto){return XeenEventFlow::Composition{frame(),false};},&in.assets.uiText(),[this]{return now*1000000;}));
   flow->drawDialogSprite=[&in](auto &image,const char *resource,unsigned id,int x,int y){in.assets.drawDialogSprite(image,resource,id,x,y);};
   present(flow->frame());check(flow->canSave(),"Original win preset starts quiet");
  }
+ XeenSaveSnapshot snapshot(Inputs &in){return XeenSaveState::capture(in.signature,p,c,f,w);}
  void present(const IndexedFrame &image){if(image.presentation())flow->framePresented(image.presentation());}
  void act(PlayerAction action){flow->beginCycle(++cycle);present(flow->handle(action,flow->displayedInput(),flow->frame().presentation()));}
 };
@@ -396,6 +397,7 @@ XeenSaveSnapshot newWin(Inputs &in,const GameInstallation &installation,const fs
  auto entryCamera=source.camera;if(world)entryCamera.y=15;else entryCamera.direction=XeenDirection::North;
  unsigned castleviewLoads=0;const auto loader=in.mapLoader();
  WinFixture f(in,source,[&](auto id){if(id==XeenMapIdentity(XeenSide::Darkside,29))++castleviewLoads;return loader(id);});std::uint32_t wall=0;f.programState.wallClock=XeenWallClock([&]{return wall;});
+ const auto startLoads=castleviewLoads;
  unsigned markers=0,writes=0;bool failureChecked=false, worldInvoked=false;std::vector<std::vector<std::uint8_t>> attempts;
  XeenGameplayServices services{f.programState,in.resources(),{},in.mapLoader(),in.objectLoader(),{},in.font};
  const auto path=directory/(world?"world-result.mmsave":"darkside-result.mmsave");
@@ -411,7 +413,7 @@ XeenSaveSnapshot newWin(Inputs &in,const GameInstallation &installation,const fs
   check(save_test::sameCamera(f.c,camera) && f.p.cloudsCompleted==clouds &&
    f.p.darksideCompleted==(darkside || !world) && f.p.worldCompleted==world,"Completion and camera precede forced save");
   check(!XeenSoundOptions(f.p.soundOptions).efx && !XeenSoundOptions(f.p.soundOptions).music,"Forced save precedes sound switches");
-  check(world || (!castleviewLoads && !f.w.sessionState().hasRegionalActors({XeenSide::Darkside,29})),"Darkside tail must not load Castleview actors");
+  check(world || (castleviewLoads==startLoads && f.w.sessionState().hasRegionalActors({XeenSide::Darkside,29})==bool(source.find({XeenSide::Darkside,29}))),"Darkside tail must not load Castleview actors");
   xeenSaveGameplay(services,f.w,f.p,f.c,f.f,*f.flow,path,[](auto &,const auto &,const auto &,const auto &){},nullptr,
    [&](const auto &s,const auto &sourceCheck) {
     sourceCheck();++writes;attempts.push_back(XeenSaveFormat::encode(s));
@@ -510,6 +512,107 @@ void successiveWins(Inputs &in,const GameInstallation &installation,const fs::pa
    party.questItems[8]==1 && party.questItems[53]==unsigned(world),"Missing earlier win or quest item");
   party=resumeWin(in,newWin(in,installation,directory,party,world,false,false));
  }
+}
+// Uses the Event in front of the party until the session settles. A scene is
+// acknowledged; a question gets `yes`.
+void useEvent(WinFixture &f,bool yes=true) {
+ std::string failure;f.flow->reportManual=[&](const auto &r){if(const auto *e=std::get_if<XeenEventExecutionError>(&r))failure=e->message;};
+ // An NPC line holds its key until the DOS deadline, as the native queue does.
+ const auto act=[&](PlayerAction action){if(const auto deadline=f.flow->nextPresentationDeadline())f.now=std::max(f.now,PresentationClock::ceilMilliseconds(*deadline));f.act(action);};
+ act(InteractionAction{});
+ for(unsigned n=0;!f.flow->canSave();++n) {
+  const auto place=std::to_string(f.c.mapId.number)+" ("+std::to_string(f.c.x)+","+std::to_string(f.c.y)+")";
+  if(n>=3000 || !failure.empty() || f.flow->endingScore())throw std::runtime_error("Quest Event did not settle on map "+place+": "+failure);
+  const auto input=f.flow->inputContext(f.flow->frame().presentation()).dialog;
+  if(input && input->anyKey)act(AcknowledgeAction{});
+  else if(input && input->key(InputKey::F1))act(SelectMemberAction{0});
+  else if(input && input->key(yes?'y':'n'))act(DialogKeyAction{unsigned(yes?'y':'n')});
+  f.now+=125;f.flow->beginCycle(++f.cycle);if(auto image=f.flow->updatePresentation())f.present(*image);
+ }
+ f.flow->reportManual={};
+ if(!failure.empty())throw std::runtime_error("Quest Event failed: "+failure);
+}
+// One party goes from the Soul Box to the World altar. The preset supplies its
+// levels and travel, and the Clouds win its Scepter; every other item, flag and
+// award comes from the original Event that gives it. With `keep`, the party
+// before each win is written there for a play-test.
+void soulBoxToAltar(Inputs &in,const GameInstallation &installation,const fs::path &directory,const fs::path &keep) {
+ using D=XeenDirection;const auto dark=[](unsigned n){return XeenMapIdentity{XeenSide::Darkside,std::uint16_t(n)};};
+ using Change=std::function<void(XeenSaveSnapshot &)>;
+ const auto alamar=preset(in,installation,directory,"m106-alamar"),altar=preset(in,installation,directory,"m106-world");
+ auto party=alamar;party.questItems.fill(0);party.questItems[8]=1;party.journey->cloudsCompleted=true;
+ for(auto id:party.activeRosterIds)party.characters[id].awards.fill(0);
+ const auto everyone=[](XeenSaveSnapshot &s,unsigned award,unsigned xp=0) {
+  for(auto id:s.activeRosterIds){s.characters[id].awards[award]=1;s.journey->supplements[id].inputs.experience+=xp;}
+ };
+ const Change nothing=[](auto &){};
+ // Visits one Event once per change, live and from a reload before each visit.
+ // Progress must differ from the visit's start by exactly the listed change.
+ const auto visit=[&](const char *name,const XeenSaveSnapshot &from,const XeenCamera &site,const std::vector<Change> &changes) {
+  auto s=checkpoint::at(in,from,site);WinFixture live(in,s,in.mapLoader());
+  // `s` never passed through a restore since the last Event, travel apart.
+  if(XeenSaveFormat::encode(live.snapshot(in))!=XeenSaveFormat::encode(s))throw std::runtime_error(std::string(name)+": loading changed the save");
+  for(std::size_t n=0;n<changes.size();++n) {
+   const auto label=std::string(name)+", visit "+std::to_string(n+1);const auto require=[&](bool ok,const char *what){if(!ok)throw std::runtime_error(label+": "+what);};
+   WinFixture reloaded(in,s,in.mapLoader());
+   require(XeenSaveFormat::encode(reloaded.snapshot(in))==XeenSaveFormat::encode(s),"reload changed the save");
+   useEvent(live);useEvent(reloaded);const auto after=live.snapshot(in);
+   require(XeenSaveFormat::encode(after)==XeenSaveFormat::encode(reloaded.snapshot(in)),"result differs after a reload");
+   auto expected=s;changes[n](expected);
+   require(after.questItems==expected.questItems,"wrong quest items");
+   require(after.gameFlags==expected.gameFlags && after.questFlags==expected.questFlags,"wrong flags");
+   require(after.journey->purse==expected.journey->purse,"wrong gold or gems");
+   for(unsigned id=0;id<30;++id)require(after.characters[id].awards==expected.characters[id].awards &&
+    after.journey->supplements[id].inputs.experience==expected.journey->supplements[id].inputs.experience,"wrong award or experience");
+   s=after;
+  }
+  return s;
+ };
+ const auto flag=[](XeenSaveSnapshot &s,unsigned n){s.gameFlags[256+n]=true;};
+ const XeenCamera box{dark(37),10,14,D::East},corak{dark(87),4,8,D::West},shrine{dark(29),25,21,D::North},throne{dark(86),6,9,D::West};
+ const XeenCamera sleepers[]{{dark(25),3,12,D::North},{dark(26),12,12,D::North},{dark(27),12,3,D::North},{dark(28),3,3,D::North}};
+ const Change meetCorak=[&](auto &s){flag(s,169);everyone(s,80,5000000);};
+ // Award 81 is stored in slot 127.
+ const Change deliver=[&](auto &s){--s.questItems[52];flag(s,170);everyone(s,127,5000000);};
+ const Change release=[&](auto &s){++s.questItems[39];flag(s,117);everyone(s,45);};
+
+ // Out of order. Corak stays outside without a Soul Box, map 86 keeps award 45
+ // until flag 169, and no Sleeper wakes without award 45.
+ visit("Corak without the Soul Box",party,corak,{meetCorak,nothing,nothing});
+ {auto s=party;s.questItems[52]=1;visit("Map 86 without flag 169",s,throne,{deliver,nothing,nothing});}
+ for(const auto &site:sleepers)visit("Sleeper without award 45",party,site,{nothing,nothing});
+ // The original does not ask for quest item 52: its byte counter wraps.
+ {auto s=party;s.gameFlags[256+169]=true;
+  visit("Map 86 without quest item 52",s,throne,{[&](auto &x){deliver(x);x.questItems[52]=255;},release,nothing});}
+
+ // The first visit to map 86 sets flag 170, which opens the door to Corak.
+ party=visit("Quest item 52",party,shrine,{[](auto &s){++s.questItems[52];},nothing});
+ party=visit("Map 86",party,throne,{deliver,nothing});
+ party=visit("Soul Box",party,box,{[](auto &s){++s.questItems[77];},nothing});
+ party=visit("Corak",party,corak,{meetCorak,[](auto &s){--s.questItems[77];++s.questItems[78];},nothing,nothing});
+ party=visit("Map 86 again",party,throne,{release,nothing,nothing});
+ // One member stays behind while the others wake the Sleepers.
+ const auto absent=party.activeRosterIds.back();party.activeRosterIds.pop_back();
+ for(unsigned n=0;n<4;++n)party=visit("Sleeper",party,sleepers[n],{[&](auto &s){flag(s,123+n);everyone(s,61+n);},nothing});
+
+ const auto travel=[](XeenSaveSnapshot &s,const XeenSaveSnapshot &site) {
+  s.camera=site.camera;if(const auto *map=site.find(site.camera.mapId))s.map(site.camera.mapId)=*map;
+  s.headCache.reset();s.darksideSong=site.darksideSong;s.journey->context->effects[XeenPartyEffect::Levitate]=1;
+ };
+ const auto save=[&](const char *name,XeenSaveSnapshot s) {
+  if(keep.empty())return;
+  s.soundOptions={};fs::create_directories(keep);XeenSaveFile::write(keep/name,s);
+ };
+ travel(party,alamar);save("alamar.mmsave",party);party=resumeWin(in,newWin(in,installation,directory,party,false,false,false));
+
+ // The altar reads the first member's awards: the absent one is refused in
+ // that place and does no harm in the last.
+ const XeenCamera front{dark(129),13,15,D::North};auto refused=party;refused.activeRosterIds.insert(refused.activeRosterIds.begin(),absent);
+ visit("Altar led by the absent member",refused,front,{nothing,nothing});
+ std::swap(party.activeRosterIds.front(),party.activeRosterIds.back());party.activeRosterIds.push_back(absent);
+ travel(party,altar);save("altar.mmsave",party);party=resumeWin(in,newWin(in,installation,directory,party,true,false,false));
+ check(party.journey->cloudsCompleted && party.journey->darksideCompleted && party.journey->worldCompleted,"The party did not finish every ending");
+ std::cout<<"One party went from the Soul Box to the World altar\n";
 }
 void endingMirrors(Inputs &in,const GameInstallation &installation,const fs::path &directory) {
  for(bool clouds:{false,true})for(unsigned ending=0;ending<4;++ending) {
@@ -660,7 +763,7 @@ void won(const fs::path &directory) {
 }
 }
 int main(int argc,char **argv) {try {
- check(argc==2,"usage: ending-tests <installation>");Directory directory;
+ check(argc==2 || argc==3,"usage: ending-tests <installation> [play-test-save-directory]");Directory directory;
  const auto installation=xeenTestInstallationDetector().detect(argv[1]);check(bool(installation),"Original installation");Inputs in(*installation);
  for(unsigned opcode:{57u,58u})for(bool failedRewrite:{false,true})applicationEnding(in,directory.path,true,failedRewrite,opcode);
  completionCopies(in);
@@ -670,6 +773,7 @@ int main(int argc,char **argv) {try {
    resumeWin(in,newWin(in,*installation,directory.path,source,world,retry,failure));
  }
  successiveWins(in,*installation,directory.path);
+ soulBoxToAltar(in,*installation,directory.path,argc==3?fs::absolute(fs::u8path(argv[2])):fs::path{});
  endingMirrors(in,*installation,directory.path);
  score(in);tail(in,directory.path,false);tail(in,directory.path,true);tail(in,directory.path,false,true);postWorld(in);mirrors(in,directory.path);applicationEnding(in,directory.path);applicationEnding(in,directory.path,false);applicationEnding(in,directory.path,true,true);omittedTableGuards(in,*installation,directory.path);developerEnding(in);won(directory.path);
  std::cout<<"Clouds ending score, tail, save recovery, won store and post-world controls passed\n";return 0;

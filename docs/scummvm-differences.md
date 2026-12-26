@@ -392,6 +392,10 @@ M83 follows the installed digital driver and CD rules:
   with its own message; ScummVM lets it go. Rule established in M77 Part 0;
   implemented in M77 Part A in exploration and combat.
   [Evidence](original-quirks.md#sv-discard-xeen-slayer). Pin: differs; master not rechecked.
+- **Removing a cursed Misc item.** The original's Remove ignores the Misc
+  category; ScummVM shows "You cannot remove a cursed item!". Implemented in
+  M122.
+  [Evidence](original-quirks.md#sv-remove-misc). Pin: differs; master not rechecked.
 
 ## Magic
 

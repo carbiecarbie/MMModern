@@ -17,6 +17,7 @@ struct XeenRestTestAccess {
         e.retainJourney();f._encounterFrame=e.ticket();
     }
     static bool spellFailed(const XeenEventFlow &f){return f._dialogError && *f._dialogError=="Spell Failed!";}
+    static bool defeated(const XeenEventFlow &f){return f._encounter->state().phase()==XeenEncounterPhase::SupportStopped && f._encounter->state().reason()==XeenEncounterStop::Defeat;}
     static bool teleport(const XeenEventFlow &f){return bool(f._travelUi);}
     static bool complete(const XeenEventFlow &f){return f._encounter->_rest && f._encounter->_rest->phase==XeenEncounterFlow::RestContinuation::Phase::Complete;}
     static bool dream(const XeenEventFlow &f){return f._encounter->_rest && f._encounter->_rest->phase==XeenEncounterFlow::RestContinuation::Phase::Dream;}
@@ -292,6 +293,28 @@ void rest(Inputs &in) {
     Fixture both(in,bypass,false,nullptr,restrictions);wire(both);cast(both,false);quiet(both);
     check(both.p.encounterContext->minutes==1081,"Shelter did not bypass ordinary map and cell Rest refusals");
 }
+// Accepting the warning can kill the whole party in its sleep. The death scene
+// then plays to its end, whichever way Shelter was cast.
+void shelterDefeat(Inputs &in) {
+    for(bool item:{false,true}) {
+        scenario="Shelter defeat item="+std::to_string(item);
+        auto s=source(in,66);s.camera={23,12,10,XeenDirection::West};
+        for(auto id:s.activeRosterIds)s.journey->supplements[id].inputs.might={0,0};
+        if(item)s.characters[s.activeRosterIds[0]].miscellaneous[0]={1,48,2,0};
+        Fixture f(in,s);wire(f);cast(f,item);
+        check(XeenRestTestAccess::confirm(*f.flow),"Shelter bypassed dying-risk warning");key(f,'y');
+        bool defeated=false;
+        for(unsigned n=0;n<6000 && !f.flow->partyDeathComplete();++n) {
+            check(!f.flow->canSave(),"A defeated party could save");
+            defeated=defeated || XeenRestTestAccess::defeated(*f.flow);
+            const auto input=f.flow->inputContext(f.flow->frame().presentation()).dialog;
+            if(input && input->anyKey)f.act(AcknowledgeAction{});
+            tick(f);
+        }
+        check(defeated,"Shelter with no strength left did not defeat the party");
+        check(f.flow->partyDeathComplete(),"Shelter defeat did not play the death scene to its end");
+    }
+}
 void water(Inputs &in) {
     // Same-map destinations use the water-admitting area, not party abilities.
     XeenWorld w(in.mapLoader(),in.objectLoader());const auto &map=w.map(23);
@@ -412,6 +435,6 @@ void combat(Inputs &in) {
 }
 }
 int main(int argc,char **argv){try{check(argc==2,"usage: travel-original <installation>");const auto detected=xeenTestInstallationDetector().detect(argv[1]);check(bool(detected),"Missing installation");Inputs in(*detected);
-    std::ostringstream out;auto *old=std::cout.rdbuf(out.rdbuf());try{endingItemBeacon(in,*detected);mapTravel(in);presentation(in);exploration(in);rest(in);water(in);jumpWater(in);shelterOrder(in);combat(in);}catch(...){std::cout.rdbuf(old);throw;}std::cout.rdbuf(old);
+    std::ostringstream out;auto *old=std::cout.rdbuf(out.rdbuf());try{endingItemBeacon(in,*detected);mapTravel(in);presentation(in);exploration(in);rest(in);shelterDefeat(in);water(in);jumpWater(in);shelterOrder(in);combat(in);}catch(...){std::cout.rdbuf(old);throw;}std::cout.rdbuf(old);
     std::cout<<"M76 same-map travel, Jump over water, Shelter, Rest cell refusal, costs, items and exact restore passed\n";return 0;
 }catch(const std::exception &e){std::cerr<<scenario<<": "<<e.what()<<'\n';return 1;}}

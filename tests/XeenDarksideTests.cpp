@@ -2186,14 +2186,137 @@ void continuationKeys(Inputs &in,const XeenSaveSnapshot &source) {
  check(XeenSaveFormat::encode(noisy->snapshot())==XeenSaveFormat::encode(calm->snapshot()),"Keys during the fall changed its outcome");
  std::cout<<"Continuation keys and keys during a fall passed\n";
 }
+// One party collects the 20 Energy Disks (quest item 84) that Ellinger's four
+// stages take, and has five left. Travel and the defeat of each map's monsters
+// are supplied; every disk comes from its original Event.
+void energyDisks(Inputs &in,XeenSaveSnapshot s) {
+ using D=XeenDirection;const auto dark=[](unsigned n){return XeenMapIdentity{XeenSide::Darkside,std::uint16_t(n)};};
+ s.questItems.fill(0);s.gameFlags={};s.questFlags={};
+ // Menus take `choice`, member prompts the first member, typed prompts the
+ // next of `words`. Returns the disks this visit gave.
+ const auto visit=[&](const XeenCamera &site,unsigned choice,std::vector<std::string> words={}) {
+  s=at(in,s,site);const int before=int(s.questItems[84]);Live live(in,s);std::string failure;std::size_t word=0;
+  live.flow->reportManual=[&](const auto &r){if(const auto *e=std::get_if<XeenEventExecutionError>(&r))failure=e->message;};
+  live.act(InteractionAction{});
+  for(unsigned n=0;!live.flow->canSave();++n) {
+   check(n<3000 && failure.empty() && !live.flow->encounter()->combat(),("Disk Event at "+where(site)+" did not settle: "+failure).c_str());
+   const auto dialog=live.flow->inputContext(live.flow->frame().presentation()).dialog;
+   if(dialog && dialog->textEntry){live.act(TextInputAction{word<words.size()?words[word]:"wrong"});++word;live.act(DialogKeyAction{13});}
+   else if(dialog && dialog->anyKey)live.act(AcknowledgeAction{});
+   else if(dialog && dialog->key(choice))live.key(choice);
+   else if(dialog && dialog->key('y'))live.key('y');
+   else if(dialog && dialog->key(InputKey::F1))live.act(SelectMemberAction{0});
+   live.tick();
+  }
+  check(failure.empty(),failure.c_str());
+  const auto bytes=XeenSaveFormat::encode(live.snapshot());s=XeenSaveFormat::decode(bytes);
+  Live again(in,s);check(XeenSaveFormat::encode(again.snapshot())==bytes,"Energy Disk save/load changed the party");
+  return int(s.questItems[84])-before;
+ };
+ // One disk at once, never a second.
+ for(const auto &site:{XeenCamera{dark(57),6,8,D::West},{dark(57),8,8,D::East},{dark(63),5,5,D::South},{dark(63),9,5,D::South},{dark(67),7,4,D::South},
+   {dark(67),11,8,D::East},{dark(72),3,8,D::West},{dark(72),11,8,D::East},{dark(77),0,18,D::West},{dark(77),31,17,D::East}}) {
+  check(visit(site,'1')==1,("No disk at "+where(site)).c_str());
+  check(visit(site,'1')==0,("A second disk at "+where(site)).c_str());
+ }
+ // Three guardians ask for a word each; the answers also need flag 157, from
+ // the statue at (10,15), which takes quest item 71.
+ const auto &texts=in.texts.load(dark(42));const std::vector<std::string> answers{texts.strings.at(28),texts.strings.at(29),texts.strings.at(30)};
+ const XeenCamera guarded[]{{dark(42),0,10,D::West},{dark(42),0,12,D::West},{dark(42),0,15,D::North},{dark(42),2,15,D::North},{dark(42),4,15,D::North},{dark(42),8,15,D::East}};
+ for(unsigned n=0;n<4;++n)check(visit(guarded[0],'1',answers)==0,"Answers alone opened a disk");
+ s.questItems[71]=1;visit({dark(42),10,15,D::North},'1');
+ check(s.gameFlags[256+157] && !s.questItems[71],"Statue did not take its item and set flag 157");
+ for(const auto &site:guarded) {
+  for(unsigned n=0;n<2;++n)check(visit(site,'1')==0,"A wrong word gave a disk");
+  int disks=0;for(unsigned n=0;n<5;++n)disks+=visit(site,'1',answers);
+  check(disks==1,("Guarded site gave "+std::to_string(disks)+" disks at "+where(site)).c_str());
+ }
+ // Four characters give theirs after a talk. The one on map 12 asks for flag
+ // 167, set on map 75, once the party agrees to help.
+ const XeenCamera asks{dark(12),1,7,D::North};
+ for(unsigned n=0;n<2;++n)check(visit(asks,'1')==0,"Map 12 gave its disks before flag 167");
+ visit({dark(75),6,12,D::North},'1');check(s.gameFlags[256+167],"Map 75 did not set flag 167");
+ const std::tuple<XeenCamera,char,int> talks[]{{asks,'1',2},{{dark(13),10,5,D::North},'2',2},{{dark(15),11,5,D::East},'3',2},{{dark(29),29,13,D::East},'1',3}};
+ for(const auto &[site,choice,expected]:talks) {
+  int disks=0;for(unsigned n=0;n<6;++n)disks+=visit(site,choice);
+  check(disks==expected,("Talks gave "+std::to_string(disks)+" disks at "+where(site)).c_str());
+ }
+ check(s.questItems[84]==25,"The disks did not add up");
+ for(unsigned n=0;n<5;++n)visit({dark(56),4,8,D::West},'1');
+ check(s.questItems[84]==5,"Ellinger did not take exactly twenty disks");
+ for(auto id:s.activeRosterIds)check(s.characters[id].awards[74]==1,"The collected disks did not finish Ellinger's four stages");
+ std::cout<<"Energy Disks: 25 collected, 20 delivered\n";
+}
+// The scripted passages and gates on the way to Corak, Alamar and the altar.
+void finalGates(Inputs &in,XeenSaveSnapshot s) {
+ using D=XeenDirection;const auto dark=[](unsigned n){return XeenMapIdentity{XeenSide::Darkside,std::uint16_t(n)};};
+ s.questItems.fill(0);s.gameFlags={};s.questFlags={};
+ s.journey->context->effects[XeenPartyEffect::Levitate]=1; // Map 38 is open sky.
+ // Uses the Event at `from` once and requires the party to end at `to`.
+ const auto go=[&](const XeenSaveSnapshot &from,const XeenCamera &to,const std::string &what) {
+  Live live(in,from);std::string failure;bool completed=false;
+  live.flow->reportManual=[&](const auto &r) {
+   if(const auto *e=std::get_if<XeenEventExecutionError>(&r))failure=e->message;
+   completed|=std::holds_alternative<XeenManualEventCompleted>(r);
+  };
+  live.act(InteractionAction{});
+  for(unsigned n=0;!live.flow->canSave();++n) {
+   check(n<3000 && failure.empty() && !live.flow->encounter()->combat(),(what+" did not settle: "+failure).c_str());
+   const auto dialog=live.flow->inputContext(live.flow->frame().presentation()).dialog;
+   if(dialog && dialog->anyKey)live.act(AcknowledgeAction{});
+   // The far side may ask at once whether to go back.
+   else if(dialog && dialog->key('y'))live.key(live.c.mapId==from.camera.mapId?'y':'n');
+   live.tick();
+  }
+  if(!completed || !failure.empty())throw std::runtime_error(what+" from "+where(from.camera)+": Event did not complete: "+failure);
+  if(!xeen_state::sameCamera(live.c,to))throw std::runtime_error(what+" from "+where(from.camera)+": arrived at "+where(live.c)+" facing "+std::to_string(unsigned(live.c.direction)));
+  if(xeen_state::sameCamera(from.camera,to))live.unchanged(from); // A refusal has no other effect.
+  return live.snapshot();
+ };
+ const std::pair<XeenCamera,XeenCamera> passages[]{
+  {{dark(38),1,5,D::West},{dark(37),1,5,D::East}},{{dark(37),1,5,D::West},{dark(38),1,5,D::East}},
+  {{dark(38),10,7,D::South},{dark(37),10,7,D::South}},{{dark(37),10,7,D::South},{dark(38),10,7,D::North}},
+  {{dark(38),14,5,D::East},{dark(37),14,5,D::West}},{{dark(37),14,5,D::East},{dark(38),14,5,D::West}},
+  {{dark(38),5,14,D::West},{dark(37),5,14,D::East}},{{dark(37),5,14,D::West},{dark(38),5,14,D::East}},
+  {{dark(85),16,16,D::East},{dark(86),8,8,D::West}},{{dark(86),8,8,D::East},{dark(85),16,16,D::West}},
+  {{dark(102),0,5,D::West},{dark(86),10,5,D::North}},
+  {{dark(87),22,7,D::East},{dark(6),4,8,D::East}},{{dark(87),22,9,D::East},{dark(6),4,8,D::East}},
+  {{dark(51),15,8,D::East},{dark(50),15,8,D::West}},{{dark(51),4,8,D::West},{dark(89),9,4,D::West}},
+  {{dark(129),29,2,D::South},{dark(116),7,4,D::North}}};
+ for(const auto &[from,to]:passages)go(at(in,s,from),to,"Open passage");
+ // Map 87 opens only after the first visit to map 86 (flag 170).
+ {const XeenCamera door{dark(6),3,8,D::North};auto shut=at(in,s,door);go(shut,door,"Corak's door without flag 170");
+  shut.gameFlags[256+170]=true;go(shut,{dark(87),22,7,D::West},"Corak's door");}
+ // The stairs from map 86 to map 102 open with award 45.
+ {const XeenCamera stairs{dark(86),10,5,D::South};auto shut=at(in,s,stairs);go(shut,stairs,"Map 86 stairs without award 45");
+  for(auto id:shut.activeRosterIds)shut.characters[id].awards[45]=1;go(shut,{dark(102),0,5,D::South},"Map 86 stairs");}
+ // A guard still in its original place keeps its door shut; quiet() has
+ // already defeated every other monster.
+ const auto guarded=[&](const XeenCamera &door,unsigned slot,const XeenCamera &beyond,const char *what) {
+  const auto open=at(in,s,door);auto shut=open;auto &guard=shut.map(door.mapId).monsters->slots.at(slot);
+  const auto mon=XeenMonsterFormat::parse(*in.assets.readMonsterStatistics(xeenMapResources(door.mapId).monsterTable));
+  const auto placed=XeenActorApproach::actorsFromResources(in.maps.loadObjects(in.assets,door.mapId),mon).at(slot);
+  guard={placed.x,placed.y,placed.lifecycle,placed.status,false,-1};
+  go(shut,door,std::string(what)+" with its guard");go(open,beyond,what);
+ };
+ guarded({dark(50),15,8,D::East},0,{dark(51),15,8,D::West},"Alamar's east door");
+ guarded({dark(89),10,4,D::North},3,{dark(51),4,8,D::East},"Alamar's west door");
+ // The way to the altar needs quest item 54 once.
+ const XeenCamera tower{dark(116),7,4,D::South},altarMap{dark(129),29,2,D::North};
+ const auto closed=at(in,s,tower);go(closed,tower,"Altar gate without its item");
+ auto keyed=closed;keyed.questItems[54]=1;auto opened=go(keyed,altarMap,"Altar gate");
+ opened.questItems[54]=0;go(at(in,opened,tower),altarMap,"Altar gate after its first opening");
+ std::cout<<"Passages and gates to Corak, Alamar and the altar passed\n";
+}
 int main(int argc,char **argv) {
  try {
-  const std::set<std::string> modes{"partb","partc","mixed","mixed-travel","quests","fall-defeat","dial","cd-disc","repeats","restores","crossing","keys"};
-  check(argc==3 || (argc==4 && modes.count(argv[3])),"usage: darkside-tests <installation> <output-directory> [partb|partc|mixed|mixed-travel|quests|fall-defeat|dial|cd-disc|repeats|restores|crossing|keys]");const auto installation=xeenTestInstallationDetector().detect(argv[1]);check(bool(installation),"Missing original installation");
+  const std::set<std::string> modes{"partb","partc","mixed","mixed-travel","quests","fall-defeat","dial","cd-disc","repeats","restores","crossing","keys","disks"};
+  check(argc==3 || (argc==4 && modes.count(argv[3])),"usage: darkside-tests <installation> <output-directory> [partb|partc|mixed|mixed-travel|quests|fall-defeat|dial|cd-disc|repeats|restores|crossing|keys|disks]");const auto installation=xeenTestInstallationDetector().detect(argv[1]);check(bool(installation),"Missing original installation");
   const std::filesystem::path out=std::string(argv[2])=="temporary"?std::filesystem::temp_directory_path()/"mmodern-m104-frames":std::filesystem::path(argv[2]);std::filesystem::create_directories(out);const auto save=std::filesystem::temp_directory_path()/("mmodern-m101-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())+".mmsave");
   std::cout<<"Preset: "<<save<<'\n';
   developer::generateTestSave(*installation,"m101-castleview",save);Inputs in(*installation);const auto preset=XeenSaveFile::read(save);
   check(preset.camera.mapId==XeenMapIdentity(XeenSide::Darkside,29),"Wrong Castleview preset");
+  if(argc==4 && std::string(argv[3])=="disks"){finalGates(in,quiet(in,preset));energyDisks(in,quiet(in,preset));return 0;}
   if(argc==4 && std::string(argv[3])=="fall-defeat"){fallAndSpaceDefeat(in,quiet(in,preset));presentationFailures(in,quiet(in,preset));return 0;}
   if(argc==4 && std::string(argv[3])=="dial"){dialBeyondDispatchCap(in,quiet(in,preset));return 0;}
   if(argc==4 && std::string(argv[3])=="repeats"){boundedRepeats(in,quiet(in,preset));interleavedChain(in,quiet(in,preset));return 0;}

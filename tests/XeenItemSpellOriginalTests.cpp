@@ -209,10 +209,31 @@ void combat(Inputs &in) {
         check(fight().random()==expected,"Combat item spell exact RNG");
     }
 }
+// Remove does nothing to a Misc item, cursed or not, but clears the row: the
+// next digit selects it again and F2 hands it over, unless it is cursed.
+void miscRemove(Inputs &in) {
+    for(bool cursed:{false,true}) {
+        scenario="Misc Remove cursed="+std::to_string(cursed);
+        auto s=source(in,57);const auto giver=s.activeRosterIds[0],taker=s.activeRosterIds[1];
+        const XeenItem item{1,4,std::uint8_t(cursed?0x42:2),0};
+        s.characters[giver].miscellaneous[0]=item;s.characters[taker].miscellaneous={};
+        Fixture f(in,s);unsigned refusals=0;
+        f.flow->reportText=[&](const auto &text){refusals+=text==in.assets.uiText().scalar("CANNOT_REMOVE_CURSED_ITEM");};
+        f.act(SelectMemberAction{0});key(f,'i');key(f,'m');key(f,'1');
+        const auto queue=[&]{return f.flow->inputContext(f.flow->frame().presentation()).contextId;};
+        const auto listed=queue();key(f,'r');
+        check(queue()==listed,"Misc Remove drops the keys queued behind it");
+        check(!refusals,"Misc Remove refused");
+        check(xeenSameItem(f.p.roster.at(giver).miscellaneous[0],item),"Misc Remove changed the item");
+        key(f,'1');f.act(SelectMemberAction{1});
+        check(refusals==unsigned(cursed),"Cursed Misc transfer refusal");
+        check(xeenSameItem(f.p.roster.at(cursed?giver:taker).miscellaneous[0],item),"Misc Remove left the next transfer ignored");
+    }
+}
 }
 int main(int argc,char **argv) {try {
     check(argc==2,"usage: item-spell-original <installation>");const auto installation=xeenTestInstallationDetector().detect(argv[1]);check(bool(installation),"Missing installation");Inputs in(*installation);
     std::ostringstream captured;auto *old=std::cout.rdbuf(captured.rdbuf());
-    try {exploration(in);emptyCategories(in);goldEquipAlias(in);combat(in);}catch(...) {std::cout.rdbuf(old);throw;}
+    try {exploration(in);emptyCategories(in);goldEquipAlias(in);miscRemove(in);combat(in);}catch(...) {std::cout.rdbuf(old);throw;}
     std::cout.rdbuf(old);std::cout<<"M76 original-data item spells, book/items, combat/Quick Fight, mouse/keys and exact restore passed\n";return 0;
 }catch(const std::exception &e){std::cerr<<scenario<<": "<<e.what()<<'\n';return 1;}}

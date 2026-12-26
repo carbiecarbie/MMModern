@@ -162,6 +162,8 @@ extern "C" int wrappedPlay(const Application *app,const XeenGameplayServices &or
                 const auto live=XeenSaveState::capture(original.resources.signature,*party,*position,*flags,*world);
                 check(XeenSaveFormat::encode(live)==XeenSaveFormat::encode(XeenSaveFile::read(*target)),"M44 exact restart before input");
                 std::cerr<<"M44 RESTORE EXACT BEFORE INPUT\n";
+                // The next F9 must write the file again; an untouched copy proves nothing.
+                auto loaded=*target;loaded+=".loaded";fs::rename(*target,loaded);
             }
         });
         if(resume)steps.push_back([&] {

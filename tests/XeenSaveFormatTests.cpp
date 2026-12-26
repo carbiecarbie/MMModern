@@ -873,6 +873,7 @@ int main() {
 
 		const auto run=[](const char *name,auto test){try{test();}catch(const std::exception &e){throw std::runtime_error(std::string(name)+": "+e.what());}};
 		run("saveNames",saveNames);
+		run("headFlagsWire",headFlagsWire);
         run("emptyInnWire",emptyInnWire);
 		run("worldEffectsWire",worldEffectsWire);
 		run("skillExplorationWire",skillExplorationWire);

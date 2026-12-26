@@ -155,7 +155,7 @@ IndexedFrame XeenEventFlow::handleCharacterDialog(const PlayerAction &action) {
 }
 void XeenEventFlow::performItemOption(unsigned option) {
     if(!validInventorySource(true) || !_inventory.slot) return;
-    if(option<2) {
+    if(option<2 && _inventory.category!=XeenInventoryCategory::Miscellaneous) {
         handleEquipment(option==0?XeenEquipmentOperation::Equip:XeenEquipmentOperation::Remove);return;
     }
     // The original redraws the whole Items dialog after every action that keeps
@@ -165,6 +165,13 @@ void XeenEventFlow::performItemOption(unsigned option) {
     const auto refuse=[this](std::string message) {
         invalidateInventorySelection();_inventory.slot.reset();_inventory.record={};dialogError(std::move(message));
     };
+    if(option==1) {
+        // Remove does nothing to a Misc item, cursed or not (DOS 0x31119).
+        // See docs/original-quirks.md (sv-remove-misc). Only the highlight
+        // changes, so input already queued for this list keeps its meaning.
+        advanceInventoryEpoch(/*selectionOnly=*/true);_equipmentResult.reset();
+        _inventory.slot.reset();_inventory.record={};return;
+    }
     if(option==3) {
         if(_inventory.record.state&0x40) {refuse(std::string(dosText().scalar("CANNOT_DISCARD_CURSED_ITEM")));return;}
         if(_inventory.category==XeenInventoryCategory::Weapons && _inventory.record.id==34) {

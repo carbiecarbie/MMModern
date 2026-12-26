@@ -225,7 +225,9 @@ int main(int argc,char **argv) {try {
  check(xeenIsOutOfSpace(std::runtime_error("Write save file failed (POSIX error "+std::to_string(ENOSPC)+")")),"ENOSPC");
  check(xeenIsOutOfSpace(std::runtime_error("Write save file failed (POSIX error "+std::to_string(EDQUOT)+")")),"EDQUOT");
 #else
- check(xeenIsOutOfSpace(std::runtime_error("Windows error 112")) && xeenIsOutOfSpace(std::runtime_error("Windows error 39")),"Windows disk full");
+ const auto windowsError=[](unsigned code){return xeenIsOutOfSpace(std::runtime_error("Write save file failed (Windows error "+std::to_string(code)+")"));};
+ check(windowsError(112) && windowsError(39),"Windows disk full");
+ for(unsigned code:{5u,390u,395u,1120u,1127u})check(!windowsError(code),"another Windows error taken for a full disk");
 #endif
  check(!xeenIsOutOfSpace(std::runtime_error("Other save failure")),"unrelated error");
  check(removeTestTree(scratch),"cannot remove platform scratch");std::cout<<"Platform save failures and folder scopes passed\n";return 0;

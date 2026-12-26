@@ -15,7 +15,8 @@ namespace mmodern {
 bool xeenIsOutOfSpace(const std::exception &error) {
  const std::string message=error.what();
 #ifdef _WIN32
- return message.find("Windows error 112")!=std::string::npos || message.find("Windows error 39")!=std::string::npos;
+ for(const auto code:{ERROR_DISK_FULL,ERROR_HANDLE_DISK_FULL})if(message.find("(Windows error "+std::to_string(code)+")")!=std::string::npos)return true;
+ return false;
 #else
  for(const auto code:{ENOSPC,EDQUOT})if(message.find("(POSIX error "+std::to_string(code)+")")!=std::string::npos)return true;
  return false;
