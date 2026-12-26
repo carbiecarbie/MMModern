@@ -480,3 +480,10 @@ two in Bash. Both complete suites passed and both packages kept a party
 across a restart. The maintainer closed the preview window a day early and
 accepted the checks still open. Save v26 unchanged.
 [Plan](milestone-121-plan.md).
+
+**M122 - Known defects and the untested quest chain** (Tier B, accepted
+2026-12-26, `e9b2e30`). Five small defects that players can see were fixed,
+among them Remove on Misc items, which now does nothing as in the original.
+One party now passes every story step from the Soul Box to the World altar in
+tests, with a reload before each. Both complete suites passed. Save v26
+unchanged. [Plan](milestone-122-plan.md).

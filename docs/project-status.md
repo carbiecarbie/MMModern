@@ -1,7 +1,8 @@
 # MMModern - Project Status
 
-The latest completed milestone is [M121 — Release validation](milestone-121-plan.md),
-accepted on 2026-12-25 with the [0.21.1 release](https://github.com/carbiecarbie/MMModern/releases/tag/v0.21.1).
+The latest completed milestone is [M122 — Known defects and the untested quest chain](milestone-122-plan.md),
+accepted on 2026-12-26. Its fixes are not in a release yet: the latest is
+[0.21.1](https://github.com/carbiecarbie/MMModern/releases/tag/v0.21.1).
 In [M120](milestone-120-plan.md) Windows and Fedora both resumed one named v26
 save from each of the six Windows releases from 0.16.0 through 0.20.1.
 Current saves also worked in both directions after a quest payment, a
@@ -348,7 +349,10 @@ need no original data
   to about 0.07% fast, which is inaudible
   ([audio rules](rules/audio.md#sdl-resampler-rate-limitation)).
 - All 21,195 Darkside Event instructions pass the [isolated checks](coverage.md#darkside-totals).
-  We have yet to confirm the whole campaign with one party.
+  One party passes every story step from the Soul Box to the World altar in
+  [tests](milestone-122-plan.md#part-b---from-the-soul-box-to-the-altar), with
+  the Scepter and travel supplied. No single party has been confirmed from New
+  Game through all three endings.
 - A [Russian player report](https://github.com/carbiecarbie/MMModern/issues/2#issuecomment-6645187490)
   confirms the main menu, difficulty selection and start of World of Xeen
   in 0.17.0. Later quests and endings still need a reader's confirmation.

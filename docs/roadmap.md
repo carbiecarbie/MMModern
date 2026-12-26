@@ -1,7 +1,7 @@
 # MMModern - Roadmap
 
-**[M121 — Release validation](milestone-121-plan.md) is the latest
-completed and accepted milestone.**
+**[M122 — Known defects and the untested quest chain](milestone-122-plan.md)
+is the latest completed and accepted milestone.** No milestone is active.
 [Project status](project-status.md) describes what is playable now;
 [project history](project-history.md) records each completed milestone.
 Reference provenance belongs to [dependencies](dependencies.md).
@@ -20,18 +20,20 @@ Players can opt into the old-games.ru Russian translation, a game controller
 or either CRT profile. All three endings work. The [campaign pilot](milestone-118-plan.md)
 follows a new party from Vertigo to Castleview and back. Jethro's quest
 survives a restart. Separate tests carry a party through the three endings
-with travel and some prerequisites supplied. Earlier wins and rewards
-survive. A full campaign from New Game with one party remains unverified.
+with travel and some prerequisites supplied. [M122](milestone-122-plan.md)
+takes one party through every step from the Soul Box to the World altar.
+Earlier wins and rewards survive. A full campaign from New Game with one party remains unverified.
 
 ## Towards 1.0
 
 Keep the current games, editions and platforms fixed during stabilization.
 Prioritize failures that prevent starting, continuing or finishing a game.
 
-[M122](milestone-122-plan.md) is the active milestone (started 2026-12-26).
-It settles the known defects and tests the quest chain from the Soul Box to
-the World altar. The maintainer chose these high-risk transitions over one
-party's complete campaign, so the 1.0 notes will name that limitation.
+[M122](milestone-122-plan.md) settled the known defects and tested the quest
+chain from the Soul Box to the World altar (accepted 2026-12-26). The
+maintainer chose these high-risk transitions over one party's complete
+campaign, so the 1.0 notes will name that limitation. Its fixes still need a
+release.
 
 Windows and Fedora both resumed v26 saves from all six Windows releases
 from 0.16.0 through 0.20.1 with matching CD archives. The 0.x policy still
