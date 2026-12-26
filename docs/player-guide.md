@@ -1,6 +1,6 @@
 # Player guide
 
-Get the [0.21.1 release](https://github.com/carbiecarbie/MMModern/releases/tag/v0.21.1).
+Get the [0.21.2 release](https://github.com/carbiecarbie/MMModern/releases/tag/v0.21.2).
 [Download and play](../README.md#download-and-play) covers each platform.
 If you already play, [back up your profile before upgrading](#upgrading).
 See [controls](controls.md) for the full keyboard and controller layouts.
@@ -217,7 +217,7 @@ command prompt uses the same choice.
 
 Sound setup and cutscenes accept a 28-, 29- or 30-byte `XEEN.CFG`.
 Version 0.20.1 and earlier expect 29 or 30 bytes. If your copy has a
-28-byte file, leave it intact and use 0.21.1.
+28-byte file, leave it intact and use 0.21.0 or later.
 
 For MT-32 music, put your MT-32 1.07 control ROM and MT-32 PCM ROM, under
 any file names, in the `roms` folder of
@@ -242,7 +242,7 @@ the Inn returns to that menu, so leaving it can overwrite the loaded slot.
 ### Which saves work?
 
 MMModern 0.x reads one current format and may reject older formats.
-Version 0.21.1 keeps v26, the format used since 0.16.0.
+Version 0.21.2 keeps v26, the format used since 0.16.0.
 With matching CD archives, we [resumed one named slot from each of the
 six Windows releases](milestone-120-plan.md) from 0.16.0 through 0.20.1
 on both Windows and Fedora. Each party could save to a different slot and resume. DOS and ScummVM
@@ -313,7 +313,7 @@ mmodern.exe "C:\Games\MM 4-5"
 On Linux, if FUSE is unavailable, open a terminal in the download folder.
 
 ```bash
-v=0.21.1
+v=0.21.2
 app=MMModern-$v-x86_64.AppImage
 chmod +x "$app"
 ./"$app" \

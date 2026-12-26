@@ -1,8 +1,8 @@
 # MMModern - Project Status
 
 The latest completed milestone is [M122 — Known defects and the untested quest chain](milestone-122-plan.md),
-accepted on 2026-12-26. Its fixes are not in a release yet: the latest is
-[0.21.1](https://github.com/carbiecarbie/MMModern/releases/tag/v0.21.1).
+accepted on 2026-12-26 and released in
+[0.21.2](https://github.com/carbiecarbie/MMModern/releases/tag/v0.21.2).
 In [M120](milestone-120-plan.md) Windows and Fedora both resumed one named v26
 save from each of the six Windows releases from 0.16.0 through 0.20.1.
 Current saves also worked in both directions after a quest payment, a

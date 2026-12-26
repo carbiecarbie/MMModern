@@ -1,7 +1,8 @@
 # Milestone 122 - Known defects and the untested quest chain
 
 **Tier B. Status: completed and accepted by the maintainer (2026-12-26).**
-Implemented in `e9b2e30`, not released yet. Towards
+Implemented in `e9b2e30` and released in
+[0.21.2](https://github.com/carbiecarbie/MMModern/releases/tag/v0.21.2). Towards
 [1.0](roadmap.md#towards-10). Save v26, Journey schema 9 and content 14 are
 unchanged.
 
@@ -81,6 +82,4 @@ and its counter [wraps](original-quirks.md).
 
 ## Still open for 1.0
 
-The released packages on a physical Steam Deck and through Proton, the
-upgrade of a 0.20.1 profile, the independent documentation reviews and the
-maintainer's acceptance of save compatibility.
+The [roadmap](roadmap.md#towards-10) lists the remaining checks.

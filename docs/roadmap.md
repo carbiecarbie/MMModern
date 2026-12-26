@@ -14,7 +14,7 @@ Approved quality-of-life options are off unless the player enables them.
 
 <a id="current-planning-state"></a><a id="m28---durable-bounded-encounter-completion-and-revisit"></a><a id="approved-m33-m35-arc"></a>
 
-The latest public release is [0.21.1](https://github.com/carbiecarbie/MMModern/releases/tag/v0.21.1).
+The latest public release is [0.21.2](https://github.com/carbiecarbie/MMModern/releases/tag/v0.21.2).
 The English World of Xeen CD edition runs on Windows, Linux and Steam Deck.
 Players can opt into the old-games.ru Russian translation, a game controller
 or either CRT profile. All three endings work. The [campaign pilot](milestone-118-plan.md)
@@ -32,17 +32,20 @@ Prioritize failures that prevent starting, continuing or finishing a game.
 [M122](milestone-122-plan.md) settled the known defects and tested the quest
 chain from the Soul Box to the World altar (accepted 2026-12-26). The
 maintainer chose these high-risk transitions over one party's complete
-campaign, so the 1.0 notes will name that limitation. Its fixes still need a
-release.
+campaign, so the 1.0 notes will name that limitation. Release 0.21.2 carries
+its fixes.
 
 Windows and Fedora both resumed v26 saves from all six Windows releases
 from 0.16.0 through 0.20.1 with matching CD archives. The 0.x policy still
 applies. The goal for 1.x is to keep reading these saves and those from
 earlier 1.x releases with matching game data.
 
-[M121](milestone-121-plan.md) closed with checks still open for 1.0: test
-the released packages on a physical Steam Deck and through Proton, upgrade a
-0.20.1 profile, and review the documentation with independent readers.
+The maintainer accepted the checks of the 0.21.1 packages on a physical Steam
+Deck, natively, through Proton and as an upgrade of a 0.20.1 profile
+(2026-12-26). The Deck's logs confirm the native save and reload. They do not
+show a save under Proton or the upgraded profile opened on screen. Still open
+for 1.0: a documentation review by independent readers and the maintainer's
+acceptance of save compatibility.
 
 Release 1.0.0 after the maintainer accepts the campaign evidence and save
 compatibility, both native suites and CI pass, the distributed packages
