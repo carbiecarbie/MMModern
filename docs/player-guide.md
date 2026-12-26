@@ -142,8 +142,8 @@ you turn it on:
   game is closed.
 
 A controller then plays the game, including the title, shops and typing names.
-In Russian it types only lowercase letters, so use a keyboard with Shift for
-answers that need a capital letter, such as the mirrors' words. The [controller
+In Russian, press X to make the letter you just added a capital, as some
+answers need, such as the mirrors' words. The [controller
 layout](controls.md#game-controller) lists every button.
 
 ## Russian

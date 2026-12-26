@@ -147,7 +147,7 @@ void inventory(const std::filesystem::path &rules) {
     };
     check(std::size(sites)==132,"C1/C2 inventory size changed");
     const auto count=[&](const char *needle){unsigned n=0;for(std::size_t p=0;(p=text.find(needle,p))!=text.npos;p+=std::char_traits<char>::length(needle))++n;return n;};
-    check(count(" | C1 | High:")==46 && count(" | C2 | High:")==86 && count(" | Not reachable yet:")==1,
+    check(count(" | C1 | High:")==46 && count(" | C2 | High:")==86 && count(" | Darkside services (M102) | High:")==1 && !count("Not reachable yet"),
         "full 133-site reconciliation changed");
     std::set<std::string> unique;
     for(const auto &[site,expression]:sites) {

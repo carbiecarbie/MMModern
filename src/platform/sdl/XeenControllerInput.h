@@ -85,8 +85,8 @@ inline constexpr unsigned StrafeLeft = 0xb0, StrafeRight = 0xb1, Tab = 9;
 inline std::optional<unsigned> xeenControllerKey(ControllerControl control, const ControllerContext &context) {
     using C = ControllerControl;
     if (context.dialog || context.screen == MainScreen::None) {
-        // Text entry takes A and B as keys (the D-pad and the left stick type,
-        // see xeenControllerCharacters); letter buttons are other commands in
+        // Text entry takes A and B as keys (the D-pad, the left stick and X
+        // type, see xeenControllerCharacters); other letter buttons are other commands in
         // dialogs (C creates a character in the Inn) and send nothing.
         if (context.textEntry)
             return control == C::A ? std::optional<unsigned>(InputKey::Enter) :
@@ -207,8 +207,9 @@ inline std::optional<ControllerKeyEvent> xeenControllerKeyEvent(ControllerContro
 
 // M115 Part B, decision 6: in a text entry Up and Down change the last
 // character the controller added through these characters: A-Z (the Russian
-// program's letters in Russian), space and 0-9 in string entries, the digits
-// in number entries.
+// program's letters in Russian), hyphen, apostrophe, space and 0-9 in string
+// entries, the digits in number entries. Some mirror words need the two signs
+// ("Shangri-La", "Darzog's Tower"); no Russian key types an apostrophe.
 inline std::vector<unsigned char> xeenControllerCharacters(const ControllerContext &context) {
     std::vector<unsigned char> characters;
     if (context.stringEntry) {
@@ -225,6 +226,8 @@ inline std::vector<unsigned char> xeenControllerCharacters(const ControllerConte
         } else {
             for (unsigned char c = 'A'; c <= 'Z'; ++c) characters.push_back(c);
         }
+        characters.push_back('-');
+        if (!context.keyboard) characters.push_back('\'');
         characters.push_back(' ');
     }
     for (unsigned char c = '0'; c <= '9'; ++c) characters.push_back(c);
@@ -241,9 +244,29 @@ inline unsigned char xeenControllerStep(const std::vector<unsigned char> &charac
     return characters[up ? (index + 1) % characters.size() : (index + characters.size() - 1) % characters.size()];
 }
 
-// How a keyboard types `character`: the key event and, in English, the text
-// input packet (Russian entries take their text from key events). Nothing if
-// no unshifted key types it.
+// The capital of a lowercase letter of the cycle, or the lowercase letter of a
+// capital; `character` itself when it has no other case. Russian only: answers
+// compare Cyrillic exactly, while the English cycle holds capitals alone.
+inline unsigned char xeenControllerOtherCase(unsigned char character, const ControllerContext &context) {
+    if (!context.keyboard) return character;
+    if (const auto capital = xeenRussianShift(character); capital != character) return static_cast<unsigned char>(capital);
+    for (const auto letter : xeenControllerCharacters(context))
+        if (xeenRussianShift(letter) == character) return letter;
+    return character;
+}
+
+// Up or Down from `current` in the cycle; a capital steps to a capital.
+inline unsigned char xeenControllerNext(const ControllerContext &context, std::optional<unsigned char> current, bool up) {
+    const auto characters = xeenControllerCharacters(context);
+    const bool listed = !current || std::find(characters.begin(), characters.end(), *current) != characters.end();
+    if (listed) return xeenControllerStep(characters, current, up);
+    const auto next = xeenControllerStep(characters, xeenControllerOtherCase(*current, context), up);
+    return static_cast<unsigned char>(xeenRussianShift(next));
+}
+
+// How a keyboard types `character`: the key event (with Shift for a Russian
+// capital) and, in English, the text input packet (Russian entries take their
+// text from key events). Nothing if no key types it.
 struct ControllerTypedKey {
     ControllerKeyEvent key;
     std::string text;
@@ -251,10 +274,12 @@ struct ControllerTypedKey {
 inline std::optional<ControllerTypedKey> xeenControllerTypedKey(unsigned char character, const ControllerContext &context) {
     using namespace xeen_controller_input;
     if (context.keyboard) {
-        for (unsigned usage = 4; usage <= 56; ++usage)
-            if (usage < 40 || usage > 43)
-                if (xeenRussianKeyCode(*context.keyboard, usage, false, false) == character)
-                    return ControllerTypedKey{{printableSymbol(usage), SDL_Scancode(usage)}, {}};
+        for (const bool shift : {false, true})
+            for (unsigned usage = 4; usage <= 56; ++usage)
+                if (usage < 40 || usage > 43)
+                    if (xeenRussianKeyCode(*context.keyboard, usage, shift, false) == character)
+                        return ControllerTypedKey{{printableSymbol(usage), SDL_Scancode(usage),
+                            std::uint16_t(shift ? KMOD_LSHIFT : KMOD_NONE)}, {}};
         return std::nullopt;
     }
     const std::string text(1, char(character));
@@ -264,6 +289,8 @@ inline std::optional<ControllerTypedKey> xeenControllerTypedKey(unsigned char ch
         return ControllerTypedKey{{SDL_Keycode(SDLK_1 + (character - '1')), SDL_Scancode(SDL_SCANCODE_1 + (character - '1'))}, text};
     if (character == '0') return ControllerTypedKey{{SDLK_0, SDL_SCANCODE_0}, text};
     if (character == ' ') return ControllerTypedKey{{SDLK_SPACE, SDL_SCANCODE_SPACE}, text};
+    if (character == '-') return ControllerTypedKey{{SDLK_MINUS, SDL_SCANCODE_MINUS}, text};
+    if (character == '\'') return ControllerTypedKey{{SDLK_QUOTE, SDL_SCANCODE_APOSTROPHE}, text};
     return std::nullopt;
 }
 inline constexpr ControllerKeyEvent kControllerBackspace{SDLK_BACKSPACE, SDL_SCANCODE_BACKSPACE};

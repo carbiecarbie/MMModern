@@ -346,7 +346,10 @@ void XeenSetupScreen::soundHint(const std::string &kind) {
     if (caption.rfind("None;", 0) == 0)
         _notice = kind == "music" ? "No music or sound effects." : "No speech or digital sounds.";
     else if (caption.find("; silent") != std::string::npos)
-        _notice = "MMModern does not play this device yet.";
+        // Digital 9 has no XEEN.EXE driver (unavailableExeDigital). The notice
+        // breaks after 50 characters.
+        _notice = std::string("MMModern does not play this device yet.") +
+                  (kind == "speech" && _sound[prefix + ".id"] == "9" ? " No intros or endings either." : "");
     else if (kind == "music" && _sound[prefix + ".id"] == "4") {
         const bool found = _facts["roms.control"].rfind("identified", 0) == 0 &&
                            _facts["roms.pcm"].rfind("identified", 0) == 0;

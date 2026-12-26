@@ -17,9 +17,11 @@
 #include "formats/xeen/XeenFontFormat.h"
 #include "formats/xeen/XeenRussianTranslation.h"
 #include "games/xeen/XeenDialogView.h"
+#include "games/xeen/XeenEventTextLoader.h"
 #include "games/xeen/XeenItemCatalog.h"
 #include "games/xeen/XeenPartyLoader.h"
 #include "games/xeen/XeenWallClock.h"
+#include "platform/sdl/XeenControllerInput.h"
 
 #include <algorithm>
 #include <fstream>
@@ -382,6 +384,35 @@ void pictures(const GameInstallation &installation, XeenAssetSource &assets, con
 	}
 }
 
+// A controller can type every mirror word that the program's own keyboard can.
+// English answers fold case; Russian ones compare Cyrillic exactly.
+void mirrorWords(XeenAssetSource &assets) {
+	ControllerContext context;
+	context.textEntry = context.stringEntry = true;
+	context.keyboard = assets.uiText().keyboard();
+	const bool russian = context.keyboard != nullptr;
+	const auto characters = xeenControllerCharacters(context);
+	const auto listed = [&](unsigned char c) { return std::find(characters.begin(), characters.end(), c) != characters.end(); };
+	unsigned words = 0, capitals = 0, signs = 0;
+	for (const char *resource : {"xeenmirr.txt", "darkmirr.txt"}) // Both from DARK.CC, as the game reads them.
+		for (const auto &mirror : XeenEventTextLoader::parseMirrors(assets.readArchiveResource(resource, XeenSceneArchive::DarksideOnly))) {
+			// "Bloopers" stays Latin in Russian, where no key types Latin letters.
+			if (russian && !cyrillic(mirror.name))
+				continue;
+			++words;
+			for (const char character : mirror.name) {
+				auto c = static_cast<unsigned char>(character);
+				if (!russian && c >= 'a' && c <= 'z')
+					c = static_cast<unsigned char>(c - 32);
+				check((listed(c) || listed(xeenControllerOtherCase(c, context))) && bool(xeenControllerTypedKey(c, context)),
+					std::string("a controller types every mirror word of ") + resource);
+				capitals += russian && !listed(c);
+				signs += c == '-' || c == '\'';
+			}
+		}
+	check(words > 90 && signs && bool(capitals) == russian, "the mirror words hold signs, and capitals in Russian");
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -398,6 +429,8 @@ int main(int argc, char **argv) {
 		grammar(en, ru);
 		cutscenes(*english, russian);
 		items(en, ru);
+		mirrorWords(en);
+		mirrorWords(ru);
 		{
 			const XeenFontFormat font(ru.readArchiveResource("fnt", XeenSceneArchive::DarksideOnly), ru.language());
 			endingRows(ru, font);

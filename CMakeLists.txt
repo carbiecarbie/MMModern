@@ -875,7 +875,7 @@ endif()
     endif()
     # M110 Part B: Russian program text, cutscene text and item names.
     add_executable(mmodern_russian_program_text_tests tests/XeenRussianProgramTextTests.cpp)
-    target_link_libraries(mmodern_russian_program_text_tests PRIVATE mmodern_app mmodern_xeen mmodern_scummvm_xeen)
+    target_link_libraries(mmodern_russian_program_text_tests PRIVATE mmodern_app mmodern_xeen mmodern_scummvm_xeen SDL2::SDL2)
     if(MMODERN_RU_DATA_DIR)
         mmodern_data_test(NAME xeen_russian_program_text_original COMMAND mmodern_russian_program_text_tests
             "${MMODERN_XEEN_DATA_DIR}" "${MMODERN_RU_DATA_DIR}")

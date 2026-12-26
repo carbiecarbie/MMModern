@@ -74,6 +74,14 @@ struct XeenSetupScreenTestAccess {
         }
     }
     static void notice(XeenSetupScreen &s, const std::string &message) { s._notice = message; }
+    // The notice of the chosen device, on a Music or Speech fixture.
+    static std::string deviceNotice(XeenSetupScreen &s, const std::string &kind, const std::string &id) {
+        for (const char *key : {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0"})
+            if (s._sound[kind + "." + key + ".id"] == id)
+                s._answers[kind] = key;
+        s.soundHint(kind);
+        return s._notice;
+    }
     static void unavailableRussian(XeenSetupScreen &s) {
         s._facts["language.error"] = "Translation folder not found";
     }
@@ -393,6 +401,15 @@ int main(int argc, char **argv) {
                           XeenSetupScreen::Page::Advanced, XeenSetupScreen::Page::Language,
                           XeenSetupScreen::Page::Failure}) {
             XeenSetupScreenTestAccess::fixture(s, page);
+            if (page == XeenSetupScreen::Page::Speech) {
+                const std::string silent = "MMModern does not play this device yet.";
+                check(XeenSetupScreenTestAccess::deviceNotice(s, "speech", "5") == silent, "silent device notice");
+                const auto covox = XeenSetupScreenTestAccess::deviceNotice(s, "speech", "9");
+                // Two lines of 50 characters; the break must fall on a space.
+                check(covox == silent + " No intros or endings either." && covox[49] == ' ',
+                      "Covox names the intros and endings");
+                XeenSetupScreenTestAccess::fixture(s, page);
+            }
             if (page == XeenSetupScreen::Page::Advanced || page == XeenSetupScreen::Page::Failure)
                 check(s.rows().at(s.focus()).action != "noop", "initial focus is not actionable");
             if (page == XeenSetupScreen::Page::Failure)

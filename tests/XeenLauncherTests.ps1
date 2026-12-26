@@ -86,7 +86,11 @@ $speech=@(Get-MMDeviceChoices $rules 'speech')
 Check (($speech | ForEach-Object Name) -join '|' -eq 'Sound Blaster|Sound Blaster Pro|Sound Blaster 16|Pro-Audio Spectrum Alt|None|Adlib|PC Speaker|Pro-Audio Spectrum|Disney Sound Source|Covox Sound Master 2') 'Speech rows: played, None, then silent'
 Check (($speech | Where-Object Recommended).Key -eq '9') 'Recommended speech is SB16'
 Check ((Get-MMDeviceHint ($music | Where-Object Id -eq '4') 'music' $false) -like 'Put your MT-32*') 'MT-32 hint without ROMs'
-Check ((Get-MMDeviceHint ($music | Where-Object Name -eq 'Wave Blaster') 'music' $true) -like 'MMModern does not play*') 'Silent device hint'
+$silentMusic=Get-MMDeviceHint ($music | Where-Object Name -eq 'Wave Blaster') 'music' $true
+Check ($silentMusic -like 'MMModern does not play*not hear its music and effects*speech device is not affected.') 'Silent music hint names only its device'
+$silentSpeech=Get-MMDeviceHint ($speech | Where-Object Name -eq 'Disney Sound Source') 'speech' $true
+Check ($silentSpeech -like 'MMModern does not play*not hear its voices and digital sounds*Speech from the CD and the music device are not affected.') 'Silent speech hint names only its device'
+Check ((Get-MMDeviceHint ($speech | Where-Object Name -eq 'Covox Sound Master 2') 'speech' $true) -eq "$silentSpeech The intros and endings do not play either.") 'Covox hint names the intros and endings'
 Check ($rules['music.0.music-port'] -eq '0x220,0x230,0x240,0x250,0x320,0x330,0x340,0x350') 'TAP-10 port list'
 [void](Invoke-MMCommand $Exe @('--sound-setup',$GameDir,'--speech','9','--music','8','--digital-port','0x220','--irq','7','--dma','1','--volume','1'))
 $mt32=ConvertFrom-MMReport (Invoke-MMCommand $Exe @('--diagnostics',$GameDir))

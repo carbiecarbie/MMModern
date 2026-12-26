@@ -38,7 +38,14 @@ function Get-MMDeviceChoices([hashtable]$Rules, [string]$Kind) {
 }
 # The explanation under a device list for the chosen row.
 function Get-MMDeviceHint($Choice, [string]$Kind, [bool]$RomsFound) {
-    if ($Choice.Silent) { return 'MMModern does not play this device yet. The game stays silent and shows a notice.' }
+    if ($Choice.Silent) {
+        # Music and speech are separate devices: only the chosen one is silent.
+        if ($Kind -eq 'music') { return 'MMModern does not play this device yet, so you will not hear its music and effects. The speech device is not affected.' }
+        $hint = 'MMModern does not play this device yet, so you will not hear its voices and digital sounds. Speech from the CD and the music device are not affected.'
+        # Digital 9: XEEN.EXE has no usable driver for it (unavailableExeDigital).
+        if ($Choice.Id -eq '9') { $hint += ' The intros and endings do not play either.' }
+        return $hint
+    }
     if ($Choice.Name -eq 'None') { if ($Kind -eq 'music') { return 'No music or sound effects.' } else { return 'No speech or digital sounds.' } }
     if ($Kind -eq 'music' -and $Choice.Id -eq '4') {
         if ($RomsFound) { return 'Your MT-32 ROMs were found.' }

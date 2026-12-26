@@ -57,10 +57,10 @@ void ControllerTracker::change(ControllerControl control, bool down, const std::
     const auto index = unsigned(control);
     if (down) {
         if (holders_[index]++) return;
-        // Part B: in a text entry the directions, A and B type (SdlController).
+        // Part B: in a text entry the directions, A, B and X type (SdlController).
         using C = ControllerControl;
         if (context && context->textEntry && (control == C::Up || control == C::Down || control == C::Left ||
-            control == C::Right || control == C::A || control == C::B)) {
+            control == C::Right || control == C::A || control == C::B || control == C::X)) {
             made_[index].reset();
             textPresses_.push_back({control, *context});
             return;
@@ -310,10 +310,8 @@ void SdlController::type(const ControllerTextPress &press) {
     auto &entry = *text_;
     auto &pending = entry.pending;
     const bool pendingCharacter = !pending.empty() && pending.back().kind == Kind::Character;
-    switch (press.control) {
-    case C::Up: case C::Down: {
-        const auto characters = xeenControllerCharacters(press.context);
-        const auto next = xeenControllerStep(characters, entry.added, press.control == C::Up);
+    // Adds `next`, or changes the last character the controller added to it.
+    const auto put = [&](unsigned char next) {
         if (entry.added && pendingCharacter) pending.back().character = next; // Not sent yet: change it.
         else {
             // Change a typed character: Backspace, then the new one.
@@ -321,8 +319,15 @@ void SdlController::type(const ControllerTextPress &press) {
             pending.push_back({Kind::Character, next});
         }
         entry.added = next;
+    };
+    switch (press.control) {
+    case C::Up: case C::Down:
+        put(xeenControllerNext(press.context, entry.added, press.control == C::Up));
         break;
-    }
+    case C::X: // Russian: the capital of the last letter added, or back.
+        if (!entry.added) break;
+        if (const auto other = xeenControllerOtherCase(*entry.added, press.context); other != *entry.added) put(other);
+        break;
     case C::Left: // Deletes one character: a pending one, or a typed one.
         if (pendingCharacter) pending.pop_back();
         else pending.push_back({Kind::Backspace});
@@ -401,6 +406,9 @@ void SdlController::acquired() {
                     events.push_back(text);
                 }
                 key(typed->key, false);
+                // The capital carries Shift on its own events. Release it as a
+                // keyboard would, or the loop repeats a held key with Shift.
+                if (typed->key.mod & KMOD_SHIFT) key({SDLK_LSHIFT, SDL_SCANCODE_LSHIFT, KMOD_NONE}, false);
             } else {
                 const auto event = input.kind == TextInput::Kind::Backspace ? kControllerBackspace : input.key;
                 key(event, true);key(event, false);

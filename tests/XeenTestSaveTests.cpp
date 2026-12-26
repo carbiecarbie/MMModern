@@ -17,6 +17,7 @@
 #endif
 #include <fstream>
 #include <iostream>
+#include <set>
 #include "TestTreeRemoval.h"
 #include "tools/XeenDosExport.h"
 
@@ -424,9 +425,18 @@ void preset(const GameInstallation &installation,const std::string &name,const f
             check(c.currentHp>0 && c.currentHp<XeenCharacterRules::maxHp(c,{context.year}),"M79 injuries");
             for(unsigned award=0;award<6;++award)check(bool(c.awards[award])==(n%2==0),"M79 mixed Guild membership");
             if(c.learnedSpells)check(std::count(c.learnedSpells->begin(),c.learnedSpells->end(),0)>0,"M79 partial books");
+            // Each caster knows the preset's spells that its class can learn, and
+            // no others: Town Portal (71) is not a Wizardry spell.
+            if(const auto category=XeenLearnedSpellRules::categoryForClass(c.characterClass)) {
+                std::set<std::size_t> expected,known;
+                for(const unsigned id:{1u,26u,42u,44u,71u})if(const auto slot=XeenLearnedSpellRules::slotForSpell(*category,id))expected.insert(*slot);
+                for(std::size_t slot=0;slot<39;++slot)if(XeenLearnedSpellRules::known(c,slot))known.insert(slot);
+                check(known==expected,"M79 learned spells");
+            }
             if(n>=4) {
-                check(XeenLearnedSpellRules::known(c,*XeenLearnedSpellRules::slotForSpell(XeenSpellCategory::Wizardry,71)) &&
-                    XeenLearnedSpellRules::known(c,*XeenLearnedSpellRules::slotForSpell(XeenSpellCategory::Wizardry,44)),"M79 travel spells");
+                const auto beacon=XeenLearnedSpellRules::slotForSpell(XeenSpellCategory::Wizardry,unsigned(XeenLearnedSpell::LloydsBeacon));
+                check(c.characterClass==XeenCharacterClass::Sorcerer && beacon && XeenLearnedSpellRules::known(c,*beacon) &&
+                    !XeenLearnedSpellRules::slotForSpell(XeenSpellCategory::Wizardry,unsigned(XeenLearnedSpell::TownPortal)),"M79 travel spells");
                 check(c.lloydMap==(n==4?49:73) && c.lloydSide==0 && c.lloydX==(n==4?14:11) && c.lloydY==(n==4?8:7),"M79 service beacons");
                 check(bool(world.sampleCell(XeenMapIdentity(c.lloydMap),c.lloydX,c.lloydY)),"M79 beacon cell absent");
             }

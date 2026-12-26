@@ -81,7 +81,7 @@ std::shared_ptr<const XeenKeyboard> russianKeyboard() {
     constexpr std::uint8_t letterScans[26]{0x1e,0x30,0x2e,0x20,0x12,0x21,0x22,0x23,0x17,0x24,0x25,0x26,0x32,
         0x31,0x18,0x19,0x10,0x13,0x1f,0x14,0x16,0x2f,0x11,0x2d,0x15,0x2c};
     const std::uint8_t pool[26]{0xa1,0xa3,0xa4,0xa5,0xa6,0xa7,0xa9,0xab,0xac,0xad,0xae,0xaf,0xe0,0xe3,0xe6,0xe7,0xe8,0xe9,
-        0xed,0xee,0xef,0x80,0x81,0x82,0x83,0x84};
+        0xed,0xee,0xef,0xa1,0xa3,0xa4,0xa5,0xa7};
     for (unsigned i = 0; i < 26; ++i) keyboard->letters[letterScans[i]] = pool[i];
     keyboard->letters[0x1a] = 0xe5; // [ types х (strafe left).
     keyboard->letters[0x1b] = 0xea; // ] types ъ (strafe right).
@@ -790,14 +790,18 @@ void virtualController() {
 void textEntryUnits() {
     ControllerContext english;english.textEntry = english.stringEntry = true;
     const auto letters = xeenControllerCharacters(english);
-    check(letters.size() == 37 && letters.front() == 'A' && letters[25] == 'Z' && letters[26] == ' ' &&
-        letters[27] == '0' && letters.back() == '9', "English string entries cycle A-Z, space, 0-9");
+    check(letters.size() == 39 && letters.front() == 'A' && letters[25] == 'Z' && letters[26] == '-' && letters[27] == '\'' &&
+        letters[28] == ' ' && letters[29] == '0' && letters.back() == '9', "English string entries cycle A-Z, hyphen, apostrophe, space, 0-9");
+    for (const auto c : letters) check(bool(xeenControllerTypedKey(c, english)), "every English cycle character is typable");
+    const auto hyphen = xeenControllerTypedKey('-', english), apostrophe = xeenControllerTypedKey('\'', english);
+    check(hyphen->key == ControllerKeyEvent{SDLK_MINUS, SDL_SCANCODE_MINUS} && hyphen->text == "-" &&
+        apostrophe->key == ControllerKeyEvent{SDLK_QUOTE, SDL_SCANCODE_APOSTROPHE} && apostrophe->text == "'", "English hyphen and apostrophe");
     ControllerContext number;number.textEntry = true;
     const auto digits = xeenControllerCharacters(number);
     check(digits.size() == 10 && digits.front() == '0' && digits.back() == '9', "number entries cycle digits");
     check(xeenControllerStep(letters, std::nullopt, true) == 'A' && xeenControllerStep(letters, std::nullopt, false) == '9',
         "Up adds the first character, Down the last");
-    check(xeenControllerStep(letters, 'Z', true) == ' ' && xeenControllerStep(letters, '9', true) == 'A' &&
+    check(xeenControllerStep(letters, 'Z', true) == '-' && xeenControllerStep(letters, '9', true) == 'A' &&
         xeenControllerStep(letters, 'A', false) == '9', "the cycle wraps");
     const auto typedA = xeenControllerTypedKey('A', english);
     check(typedA && typedA->key == ControllerKeyEvent{SDLK_a, SDL_SCANCODE_A} && typedA->text == "A", "English A: key down and text");
@@ -805,12 +809,28 @@ void textEntryUnits() {
     check(typed0 && typed0->key == ControllerKeyEvent{SDLK_0, SDL_SCANCODE_0} && typed0->text == "0", "English 0");
     ControllerContext russian = english;russian.keyboard = russianKeyboard();
     const auto cyrillic = xeenControllerCharacters(russian);
-    check(cyrillic.size() > 11 && std::is_sorted(cyrillic.begin(), cyrillic.end() - 11) && cyrillic.front() >= 0x80 &&
-        cyrillic[cyrillic.size() - 11] == ' ', "Russian entries cycle the Russian program's letters, space, digits");
+    check(cyrillic.size() > 12 && std::is_sorted(cyrillic.begin(), cyrillic.end() - 12) && cyrillic.front() >= 0x80 &&
+        cyrillic[cyrillic.size() - 12] == '-' && cyrillic[cyrillic.size() - 11] == ' ',
+        "Russian entries cycle the Russian program's letters, hyphen, space, digits");
     const auto typedC = xeenControllerTypedKey(0xe1, russian);
     check(typedC && typedC->key == ControllerKeyEvent{SDLK_c, SDL_SCANCODE_C} && typedC->text.empty(),
         "a Russian letter is its key, without text input");
     for (const auto c : cyrillic) check(bool(xeenControllerTypedKey(c, russian)), "every Russian cycle character is typable");
+    // X: the capital of a lowercase letter and back; capitals step to capitals.
+    check(xeenControllerOtherCase(0xe1, russian) == 0x91 && xeenControllerOtherCase(0x91, russian) == 0xe1 &&
+        xeenControllerOtherCase(0xa0, russian) == 0x80 && xeenControllerOtherCase(0x80, russian) == 0xa0, "Russian letters change case");
+    check(xeenControllerOtherCase(' ', russian) == ' ' && xeenControllerOtherCase('7', russian) == '7' &&
+        xeenControllerOtherCase('A', english) == 'A', "only Russian letters change case");
+    for (const auto c : cyrillic) {
+        const auto capital = xeenControllerOtherCase(c, russian);
+        if (capital == c) { check(c < 0x80, "every Russian letter has a capital"); continue; }
+        const auto lower = xeenControllerTypedKey(c, russian), upper = xeenControllerTypedKey(capital, russian);
+        check(upper && lower && upper->key.scancode == lower->key.scancode && lower->key.mod == KMOD_NONE &&
+            upper->key.mod == KMOD_LSHIFT && upper->text.empty(), "a Russian capital is Shift with its letter's key");
+    }
+    check(xeenControllerNext(russian, 0x80, true) == xeenControllerOtherCase(xeenControllerNext(russian, 0xa0, true), russian) &&
+        xeenControllerNext(russian, 0x80, false) == '9' && xeenControllerNext(russian, std::nullopt, true) == cyrillic.front(),
+        "a capital steps to a capital, and a new character is lowercase");
     // The setup screen's path line is free text: the controller sends its keys.
     auto path = std::make_shared<DialogInput>();path->textEntry = true;path->freeText = true;
     path->keys = {InputKey::Enter, InputKey::Escape, InputKey::Up, InputKey::Down};
@@ -886,6 +906,90 @@ void textEntryLoop(bool russian, bool retained, bool contextPerAction = false) {
     for (const auto &[type, scancode] : pushedKeys)
         check(scancode != SDL_SCANCODE_UP && scancode != SDL_SCANCODE_DOWN && scancode != SDL_SCANCODE_LEFT &&
             scancode != SDL_SCANCODE_RIGHT, "a text entry received a raw arrow");
+}
+
+// The hyphen and the apostrophe reach the field in both kinds of entry: ten
+// digits and the space lie between them and the end of the cycle.
+void signLoop(bool russian, bool retained) {
+    Loop loop;loop.screen = MainScreen::None;loop.queueable = false;loop.retainEventKeys = retained;
+    if (russian) loop.keyboard = russianKeyboard();
+    loop.dialog = retained ? dialogWith({8, 127, InputKey::Escape, InputKey::Enter}, true) :
+        dialogWith({InputKey::Escape, InputKey::Enter, 8, InputKey::Left}, true);
+    const std::string name = std::string(russian ? "russian" : "english") + (retained ? "-event-word" : "-strict") + "-signs";
+    loop.run(name.c_str(), [&](Loop &l) {
+        if (l.stage == 0) for (unsigned i = 0; i < 12; ++i) tapButton(SDL_CONTROLLER_BUTTON_DPAD_DOWN);
+        else if (l.stage == 30) {
+            l.expect(l.field == (russian ? "-" : "'"), "the first sign from the end of the cycle was not typed");
+            tapButton(SDL_CONTROLLER_BUTTON_DPAD_DOWN);
+        } else if (l.stage == 36) {
+            if (!russian) l.expect(l.field == "-", "the hyphen was not typed");
+            quit();
+        }
+    });
+}
+
+// X in a text entry: Russian capitals; nothing in English.
+void capitalLoop(bool russian, bool retained) {
+    Loop loop;loop.screen = MainScreen::None;loop.queueable = false;loop.retainEventKeys = retained;
+    if (russian) loop.keyboard = russianKeyboard();
+    loop.dialog = retained ? dialogWith({8, 127, InputKey::Escape, InputKey::Enter}, true) :
+        dialogWith({InputKey::Escape, InputKey::Enter, 8, InputKey::Left}, true);
+    ControllerContext context;context.textEntry = context.stringEntry = true;context.keyboard = loop.keyboard;
+    const auto characters = xeenControllerCharacters(context);
+    const auto letter = [&](unsigned index, bool capital) {
+        const auto c = characters[index];
+        if (russian) return capital ? xeenControllerOtherCase(c, context) : c;
+        return retained ? (unsigned char)(c + 32) : c;
+    };
+    const std::string name = std::string(russian ? "russian" : "english") + (retained ? "-event-word" : "-strict") + "-capitals";
+    std::size_t delivered = 0;
+    loop.run(name.c_str(), [&](Loop &l) {
+        if (l.stage == 0) tapButton(SDL_CONTROLLER_BUTTON_X);
+        else if (l.stage == 4) {
+            l.expect(l.field.empty() && l.delivered.empty(), "X without a letter did something");
+            tapButton(SDL_CONTROLLER_BUTTON_DPAD_UP);
+        } else if (l.stage == 8) {
+            l.expect(l.field == bytes({letter(0, false)}), "a new letter is not the first of the cycle");
+            delivered = l.delivered.size();
+            tapButton(SDL_CONTROLLER_BUTTON_X);
+        } else if (l.stage == 14) {
+            l.expect(l.delivered.size() == delivered + (russian ? 2 : 0), "X sent more than Backspace and the capital, or anything in English");
+            l.expect(l.field == bytes({letter(0, true)}), "X did not give the capital");
+            tapButton(SDL_CONTROLLER_BUTTON_DPAD_UP);
+        } else if (l.stage == 20) {
+            l.expect(l.field == bytes({letter(1, true)}), "Up from a capital did not give the next capital");
+            tapButton(SDL_CONTROLLER_BUTTON_DPAD_RIGHT);tapButton(SDL_CONTROLLER_BUTTON_DPAD_UP);
+        } else if (l.stage == 26) {
+            l.expect(l.field == bytes({letter(1, true), letter(0, false)}), "the next letter is not lowercase");
+            tapButton(SDL_CONTROLLER_BUTTON_X);tapButton(SDL_CONTROLLER_BUTTON_X); // Twice: back again.
+        } else if (l.stage == 34) {
+            l.expect(l.field == bytes({letter(1, true), letter(0, false)}), "X twice did not restore the letter");
+            quit();
+        }
+    });
+}
+
+// A capital's Shift ends with it: a letter held on the keyboard goes on
+// repeating lowercase.
+void capitalReleasesShift() {
+    Loop loop;loop.screen = MainScreen::None;loop.retainEventKeys = true;loop.keyboard = russianKeyboard();
+    loop.dialog = dialogWith({8, 127, InputKey::Escape, InputKey::Enter}, true);
+    std::string before;
+    loop.run("russian-capital-releases-shift", [&](Loop &l) {
+        if (l.stage == 0) key(SDLK_c, true);
+        else if (l.stage == 2) tapButton(SDL_CONTROLLER_BUTTON_DPAD_UP);
+        else if (l.stage == 6) tapButton(SDL_CONTROLLER_BUTTON_X);
+        else if (l.stage == 12) {
+            l.expect(l.field == bytes({0xe1, 0x80}), "the held letter, then the capital");
+            before = l.field;l.clock = 600000000;
+        } else if (l.stage == 14) l.clock += 100000000;
+        else if (l.stage == 16) {
+            l.expect(l.field.size() > before.size(), "the held letter does not repeat");
+            for (const char c : l.field.substr(before.size()))
+                l.expect(static_cast<unsigned char>(c) == 0xe1, "the held letter repeated with the capital's Shift");
+            key(SDLK_c, false);quit();
+        }
+    });
 }
 
 void numberAndPathEntries() {
@@ -1175,6 +1279,9 @@ int main(int argc, char **) {
         for (const bool russian : {false, true})
             for (const bool retained : {false, true}) textEntryLoop(russian, retained);
         textEntryLoop(false, false, true);
+        for (const bool russian : {false, true})
+            for (const bool retained : {false, true}) capitalLoop(russian, retained), signLoop(russian, retained);
+        capitalReleasesShift();
         numberAndPathEntries();
         pointerClicks(PictureAspect::FourThree);
         pointerClicks(PictureAspect::Square);

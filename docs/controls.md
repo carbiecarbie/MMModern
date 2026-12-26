@@ -179,7 +179,8 @@ same party.
 | RT | Click at the pointer | Click | Click |
 
 As on the keyboard, B in exploration completes a pass, and any key the control
-panel does not use closes it. X and Y do nothing in dialogs.
+panel does not use closes it. X and Y do nothing in dialogs, except X
+while typing in Russian (below).
 A and B confirm or cancel as shown above. Everything else (Info, Quick Reference,
 Quests, Dismiss, Use, Quick Fight Options, portraits, item rows, service
 choices) is a click: move the pointer with the right stick and press RT.
@@ -190,18 +191,19 @@ follow by button position, except Nintendo ones, which follow their button
 labels, so their own A confirms.
 
 In text entry (names, save names, Event words, Bank and spell numbers), Up and
-Down change the last character the controller added through A-Z, space and 0-9
-(digits only in number entries); otherwise they add one. Right starts a new
-character, Left deletes one, A confirms and B cancels. In English, letters typed
-with a controller are capitals. The keyboard and Steam's on-screen keyboard keep
-working beside it. On the setup screen's path line the arrows move between the
-rows, as on the keyboard.
+Down change the last character the controller added through A-Z, hyphen,
+apostrophe, space and 0-9 (digits only in number entries); otherwise they add
+one. Right starts a new character, Left deletes one, A confirms and B cancels.
+In English, letters typed with a controller are capitals. The keyboard and
+Steam's on-screen keyboard keep working beside it. On the setup screen's path
+line the arrows move between the rows, as on the keyboard.
 
 With Russian selected, each button sends the Russian program's key for the same
-button, and text entry cycles the Russian program's lowercase letters. Answers
-that need a capital, such as the mirrors' words, need a keyboard with Shift. W
-(wait) and the combat Map have no Russian key, so those buttons do nothing
-there.
+button, and text entry cycles the Russian program's lowercase letters, with a
+hyphen but no apostrophe, which that program cannot type. X makes the letter
+just added a capital, or lowercase again; some answers, such as the mirrors'
+words, need capitals. W (wait) and the combat Map have no Russian key, so those
+buttons do nothing there.
 
 ## Exact input rules
 
