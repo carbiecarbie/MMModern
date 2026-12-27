@@ -509,6 +509,7 @@ int Application::gameplay(const std::filesystem::path &gameDirectory, XeenCamera
                     const bool journal=std::string_view(name)=="quest.icn" || std::string_view(name)=="award.icn";
                     assets.drawDialogSprite(frame,name,index,x,y,journal?XeenSceneArchive::DarksideOnly:xeenDialogSpriteArchive(publishedCamera->mapId,name));
                 };
+                flow.monsterBounds = [&](const XeenDrawnMonster &m) {return assets.monsterBounds(m.image,{m.kind,m.frame},m.x,m.y,m.options);};
                 flow.loadJournalText = [&](bool awards) {return assets.readArchiveResource(awards?"award.bin":"qnotes.bin",XeenSceneArchive::DarksideOnly);};
                 flow.loadArenaSprites = [&](std::uint8_t image) {assets.validateNormalMonster(image,xeenMapResources(publishedCamera->mapId).monsterArt);assets.validateAttackMonster(image,xeenMapResources(publishedCamera->mapId).monsterArt);};
                 flow.drawEntranceSprite = [&](IndexedFrame &frame,const char *name,unsigned index,int x,int y,int scale) {

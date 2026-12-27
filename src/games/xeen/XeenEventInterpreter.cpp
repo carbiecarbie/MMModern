@@ -2088,6 +2088,7 @@ void XeenWorld::publishEventDamagePrefix(XeenPartyState &party,const XeenTypedDa
   live.currentHp=after.currentHp;live.conditions=after.conditions;live.armor=after.armor;
  }
  retainEventRandom(random);
+ xeenNoteInjuries(_scenePresentation.damageNumbers(),candidate);
  if(feedback)for(unsigned i=0;i<candidate.result.injuryCount;++i) {
   const auto owner=candidate.result.injuries[i].owner;_scenePresentation.portraitDamage(owner,candidate.portraitFrame);
  }

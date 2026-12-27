@@ -227,6 +227,21 @@ DialogInput XeenEventPresenter::input() const {
     return input;
 }
 
+XeenEventPresenter::Covered XeenEventPresenter::covered() const {
+    Covered result;
+    const auto add=[&](const XeenPresentationRequest &request) {
+        if(request.kind==XeenPresentationKind::RewardGeneration)return;
+        if(request.kind==XeenPresentationKind::WordInput) {result.portraits=true;return;} // Window 6, drawWord.
+        // Without a window the text goes straight over the scene.
+        const auto options=optionsFor(request);const auto &area=options.drawWindow?options.windowBounds:options.bounds;
+        result.scene=result.scene || (area.left<224 && area.top<140);
+        result.portraits=result.portraits || (area.left<221 && area.bottom>150);
+    };
+    if(_active)add(_request);
+    for(const auto &layer:_layers)add(layer.request);
+    return result;
+}
+
 bool XeenEventPresenter::window11Enabled() const {
     return std::any_of(_layers.begin(),_layers.end(),[](const auto &layer){
         return layer.request.kind==XeenPresentationKind::MainWindowMessage ||

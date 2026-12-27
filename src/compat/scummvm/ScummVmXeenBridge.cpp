@@ -683,6 +683,27 @@ void ScummVmXeenBridge::drawObjectSprite(const std::string &resourceName,
 	_impl->drawSprite(*entry, resourceName, frame, x, y, options);
 }
 
+std::optional<std::array<int,4>> ScummVmXeenBridge::objectSpriteBounds(const std::string &resourceName,
+		std::size_t frame, int x, int y, const XeenSpriteDrawOptions &options) {
+	auto &sprite=*_impl->spriteEntry(resourceName, frame, 0, options.archive).decoded;
+	uint flags=0;
+	if(options.sceneClipped)flags|=MM::Shared::Xeen::SPRFLAG_SCENE_CLIPPED;
+	if(options.bottomClipped){SpriteResource::setClippedBottom(140);flags|=MM::Shared::Xeen::SPRFLAG_BOTTOM_CLIPPED;}
+	// Painted over two backgrounds, only the untouched pixels differ.
+	std::array<XSurface,2> surfaces;
+	for(unsigned n=0;n<2;++n) {
+		surfaces[n].create(320,200);surfaces[n].clear(n?255:0);
+		sprite.draw(surfaces[n],static_cast<int>(frame),Common::Point(x,y),flags,options.scaleIndex);
+	}
+	std::array<int,4> box{320,200,0,0};
+	for(int row=0;row<200;++row) {
+		const auto *a=static_cast<const std::uint8_t *>(surfaces[0].getBasePtr(0,row)),*b=static_cast<const std::uint8_t *>(surfaces[1].getBasePtr(0,row));
+		for(int column=0;column<320;++column)if(a[column]==b[column])
+			box={std::min(box[0],column),std::min(box[1],row),std::max(box[2],column+1),std::max(box[3],row+1)};
+	}
+	return box[2]?std::optional<std::array<int,4>>(box):std::nullopt;
+}
+
 bool ScummVmXeenBridge::hasArchiveResource(const std::string &resourceName) {return _impl->sceneResource(resourceName).archive!=nullptr;}
 
 std::vector<std::uint8_t> ScummVmXeenBridge::readArchiveResource(const std::string &resourceName, XeenSceneArchive selection) {

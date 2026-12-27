@@ -43,6 +43,7 @@ constexpr int controllerPointerWait = 8;
 // drag; a second press on the same item within this many milliseconds is a
 // double click. The dragged name hangs beside the pointer.
 constexpr int itemDragDistance = 4;
+constexpr std::uint64_t damageDuration = 1000000000;
 constexpr std::uint32_t itemDoubleClickTime = 500;
 constexpr int itemNameX = 9, itemNameY = 3;
 // Marks the button release that a lost controller makes for the player: it
@@ -522,6 +523,11 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
     OverlayTexture itemName,itemLabel,itemWindow;
     const auto cancelItemPress=[&] {itemPress.reset();lastItemClick.reset();itemName.clear();itemLabel.clear();};
     const auto closeItemDetails=[&] {itemDetails.reset();itemWindow.clear();};
+    // M124 Enhanced: the damage numbers on screen, for a second each.
+    struct ShownDamage {DamageNumberView view;std::unique_ptr<OverlayTexture> texture;std::uint64_t until=0;};
+    std::vector<ShownDamage> shownDamage;
+    std::uint64_t damagePlace=0;
+    bool sceneDamage=false,portraitDamage=false;
     const auto drawOverlays = [&](PictureRect rect, std::optional<std::pair<int,int>> mouse) {
         const auto draw = [&](SDL_Texture *overlay, int x, int y, int w, int h) {
             const int left = x * rect.width / initialFrame.width;
@@ -545,7 +551,14 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             const int x=hit.left-1,y=hit.top-1,w=hit.right-hit.left+2,h=hit.bottom-hit.top+2;
             fill(color,x,y,w,1);fill(color,x,y+h-1,w,1);fill(color,x,y+1,1,h-2);fill(color,x+w-1,y+1,1,h-2);
         };
-        // A gesture's picture that cannot be drawn ends the gesture, not the game.
+        // An overlay that cannot be drawn ends, not the game.
+        try {
+            for (const auto &damage : shownDamage) if (damage.view.portrait ? portraitDamage : sceneDamage)
+                draw(damage.texture->texture(), damage.view.x, damage.view.y, damage.texture->width(), damage.texture->height());
+        } catch (const std::exception &error) {
+            shownDamage.clear();
+            std::cerr << "Damage numbers ended: " << error.what() << '\n';
+        }
         try {
         if (itemDetails) {
             if (itemWindow.texture()) draw(itemWindow.texture(), itemDetails->view.x, itemDetails->view.y, itemWindow.width(), itemWindow.height());
@@ -923,6 +936,53 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             std::cerr<<"Item drag unavailable: "<<error.what()<<'\n';
         }
     };
+    const auto refreshDamage = [&] {
+        if(!handler.damageNumbers)return;
+        try {
+            const bool wanted=placement.placement.interfaceMode==InterfaceMode::Enhanced && placement.placement.damageNumbers;
+            auto views=handler.damageNumbers(wanted);
+            if(!wanted) {shownDamage.clear();return;}
+            const auto now=handler.presentationClock?handler.presentationClock():SdlWindow::presentationNanoseconds();
+            const bool moved=views.place!=damagePlace;damagePlace=views.place;
+            shownDamage.erase(std::remove_if(shownDamage.begin(),shownDamage.end(),[&](const auto &damage) {
+                return (damage.until && now>=damage.until) || (moved && !damage.view.portrait);
+            }),shownDamage.end());
+            for(auto &view:views.added) {
+                shownDamage.erase(std::remove_if(shownDamage.begin(),shownDamage.end(),
+                    [&](const auto &damage){return damage.view.victim==view.victim;}),shownDamage.end());
+                auto texture=std::make_unique<OverlayTexture>();texture->set(renderer,std::move(view.image));
+                // Above the numbers of the monsters beside it, while there is room.
+                if(!view.portrait)for(int y=view.y;y>=8;) {
+                    const auto hit=std::find_if(shownDamage.begin(),shownDamage.end(),[&](const auto &damage) {
+                        return !damage.view.portrait && damage.view.x<view.x+texture->width() && view.x<damage.view.x+damage.texture->width() &&
+                            damage.view.y<y+texture->height() && y<damage.view.y+damage.texture->height();
+                    });
+                    if(hit==shownDamage.end()) {view.y=y;break;}
+                    y=hit->view.y-texture->height();
+                }
+                shownDamage.push_back({std::move(view),std::move(texture)});
+            }
+            shownDamage.erase(std::remove_if(shownDamage.begin(),shownDamage.end(),[&](auto &damage) {
+                if(!damage.view.portrait)return false;
+                for(const auto &portrait:views.portraits)if(portrait.victim==damage.view.victim) {
+                    damage.view.x=portrait.middle-damage.texture->width()/2;damage.view.y=portrait.top;return false;
+                }
+                return true;
+            }),shownDamage.end());
+            if(shownDamage.empty())return;
+            // They never cover a window the player is reading or choosing from.
+            const auto context=contextFor(presentedFrame);
+            const bool waits=context.dialog && context.dialog->waits();
+            sceneDamage=!context.hideCursor && (!waits || views.sceneClear);
+            portraitDamage=!context.hideCursor && (!waits || views.portraitsClear);
+            // The second starts when the player can see the number.
+            for(auto &damage:shownDamage)if(!damage.until && (damage.view.portrait?portraitDamage:sceneDamage))
+                damage.until=PresentationClock::checkedAdd(now,damageDuration);
+        } catch(const std::exception &error) {
+            shownDamage.clear();
+            std::cerr<<"Damage numbers unavailable: "<<error.what()<<'\n';
+        }
+    };
     const auto dispatchEvent = [&](const SDL_Event &event, const std::optional<std::uint64_t> &batchInput,
             const IndexedFrame::Presentation &batchFrame, const InputContext &batchContext) {
         if(event.type==SDL_RENDER_TARGETS_RESET || event.type==SDL_RENDER_DEVICE_RESET) {
@@ -946,6 +1006,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
                     SDL_SetTextureBlendMode(resources.cursor,SDL_BLENDMODE_BLEND);
                 }
                 createLabelTexture();
+                shownDamage.clear();
                 try {itemName.rebuild(renderer);itemLabel.rebuild(renderer);itemWindow.rebuild(renderer);}
                 catch(const std::exception &error) {
                     cancelItemPress();closeItemDetails();
@@ -975,7 +1036,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             if(!event.key.repeat) {
                 auto &mode=placementMemory().placement.interfaceMode;
                 mode=mode==InterfaceMode::Enhanced?InterfaceMode::Original:InterfaceMode::Enhanced;savePlacement();
-                cancelItemPress();closeItemDetails();
+                cancelItemPress();closeItemDetails();shownDamage.clear();
                 // Nor does one still waiting to be sent cross the switch.
                 const auto gesture=[](const PlayerAction &action){return std::holds_alternative<ItemGestureAction>(action);};
                 if(strictMouse && gesture(strictMouse->action))strictMouse.reset();
@@ -1494,6 +1555,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         movePointer();
         if(itemPress && stickPointer())moveItemPress(keptPointer());
         refreshItemViews();
+        refreshDamage();
 		present();
         if(mouseButtons)continue; // Release wait transports cursor pixels only.
 		if (handler.frameCurrent && !handler.frameCurrent()) throw std::runtime_error("Stale presented frame");

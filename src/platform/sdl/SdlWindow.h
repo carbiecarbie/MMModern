@@ -2,6 +2,7 @@
 #define MMODERN_PLATFORM_SDL_WINDOW_H
 
 #include "core/IndexedFrame.h"
+#include "core/DamageNumbers.h"
 #include "core/PlayerAction.h"
 #include "core/InputContext.h"
 #include "core/XeenKeyboard.h"
@@ -75,6 +76,9 @@ public:
         // empty answer means the item is no longer there.
         std::function<std::optional<ItemDragView>(std::uint64_t item,std::optional<unsigned> portrait)> itemDrag;
         std::function<std::optional<ItemDetailsView>(std::uint64_t item,std::optional<unsigned> portrait)> itemDetails;
+        // M124 Enhanced: the damage dealt since the last call, asked for before
+        // every presentation. Unless wanted, it is only forgotten.
+        std::function<DamageNumberViews(bool wanted)> damageNumbers;
 		bool protectAllKeys = false;
         // XEEN.EXE scene polls never read mouse buttons, including release waits.
         bool ignoreMouse = false;

@@ -517,6 +517,7 @@ bool XeenEncounterFlow::serviceCasting() {
 		session._journeyRandom=continuation;
         if(work.terrain->rule.damage)for(auto owner:work.owners)
             _world.scenePresentation().portraitDamage(owner,work.terrain->rule.type==XeenDamageType::Fire?1u:0u,_lastTime);
+        xeenNoteInjuries(_world.scenePresentation().damageNumbers(),work.terrain->injuries);
 		_state._pending=living && !_terrainFall?3:0;
 		if (!living) { _state._phase=XeenEncounterPhase::SupportStopped;
 			_state._reason=XeenEncounterStop::Defeat;session._encounterTerminal=true; }

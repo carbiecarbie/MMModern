@@ -90,8 +90,8 @@ struct Mask {
     std::vector<bool> pixels;
     bool at(int x,int y) const {return x>=0 && y>=0 && x<width && y<height && pixels[std::size_t(y)*width+x];}
 };
-Mask mask(const XeenItemPictures &p,const std::string &text,int margin) {
-    const XeenTextRenderer renderer(p.font);
+Mask mask(const XeenFontFormat &font,const std::string &text,int margin) {
+    const XeenTextRenderer renderer(font);
     const auto size=renderer.textWidth(text,XeenFontSize::Normal)<=220?XeenFontSize::Normal:XeenFontSize::Reduced;
     const int width=std::min(renderer.textWidth(text,size)+2*margin,320),height=9+2*margin; // 8 rows and the lowered g, p, q, y
     XeenTextRenderOptions options;options.originalControls=true;options.size=size;options.colorIndex=1;
@@ -100,6 +100,16 @@ Mask mask(const XeenItemPictures &p,const std::string &text,int margin) {
     Mask result{width,height,{}};
     for(int y=0;y<height;++y)for(int x=0;x<width;++x)result.pixels.push_back(page.pixels[std::size_t(y)*320+x]!=0);
     return result;
+}
+// Text one pixel away from every edge, over a black outline.
+OverlayImage outlined(const Mask &text,std::uint32_t color) {
+    OverlayImage image{text.width,text.height,{}};
+    for(int y=0;y<text.height;++y)for(int x=0;x<text.width;++x) {
+        bool edge=false;
+        for(int dy=-1;dy<=1;++dy)for(int dx=-1;dx<=1;++dx)edge=edge||text.at(x+dx,y+dy);
+        image.pixels.push_back(text.at(x,y)?color:edge?kBlack:0u);
+    }
+    return image;
 }
 std::string signedNumber(int value) {return (value>0?"+":"")+std::to_string(value);}
 // "+5 / -3", each number in the color of its gain or loss.
@@ -206,19 +216,16 @@ XeenItemComparison xeenCompareItem(const XeenCharacter &member,std::uint32_t yea
     }
     return result;
 }
+OverlayImage xeenDamageNumberImage(const XeenFontFormat &font,int amount,bool member) {
+    return outlined(mask(font,std::to_string(amount),1),member?0xffff3c3cu:0xffffffffu);
+}
 ItemDragView xeenItemDragView(const XeenItemPictures &p,XeenInventoryCategory category,const XeenItem &item,
         std::optional<XeenEnhancedText> label) {
     ItemDragView view;view.mark=kMark;view.dim=(argb(p,kParchment)&0xffffffu)|0xa6000000u;
-    const auto name=mask(p,p.catalog.describe(category,item).displayName,1);
-    view.name={name.width,name.height,{}};
-    for(int y=0;y<name.height;++y)for(int x=0;x<name.width;++x) {
-        bool edge=false;
-        for(int dy=-1;dy<=1;++dy)for(int dx=-1;dx<=1;++dx)edge=edge||name.at(x+dx,y+dy);
-        view.name.pixels.push_back(name.at(x,y)?kNameColor:edge?kBlack:0u);
-    }
+    view.name=outlined(mask(p.font,p.catalog.describe(category,item).displayName,1),kNameColor);
     if(!label)return view;
     const bool allowed=*label==T::Equip || *label==T::Give;
-    const auto words=mask(p,xeenEnhancedText(p.text.language(),*label),3);
+    const auto words=mask(p.font,xeenEnhancedText(p.text.language(),*label),3);
     const int height=words.height-3;
     view.label={words.width,height,{}};
     for(int y=0;y<height;++y)for(int x=0;x<words.width;++x) {

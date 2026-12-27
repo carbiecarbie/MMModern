@@ -162,6 +162,7 @@ bool XeenEncounterFlow::serviceRest() {
    _needsRestNotice=rest.terrain->needsRest;_terrainDead=rest.terrain->rule.dead;
    if(rest.terrain->rule.damage)for(auto owner:rest.owners)
     _world.scenePresentation().portraitDamage(owner,rest.terrain->rule.type==XeenDamageType::Fire?1u:0u,_lastTime);
+   xeenNoteInjuries(_world.scenePresentation().damageNumbers(),rest.terrain->injuries);
    rest.consumed=recovery.consumed;rest.starving=recovery.starving;rest.phase=P::Complete;
    _world.scenePresentation().markLightingStep();restPublication();return true;
   }

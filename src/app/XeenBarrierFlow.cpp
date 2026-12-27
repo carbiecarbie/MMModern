@@ -202,6 +202,7 @@ void XeenEncounterFlow::publishBarrierInjury(const Ticket &entry,const XeenTyped
         auto &live=_party.roster.at(value.rosterId);
         live.currentHp=value.currentHp;live.conditions=value.conditions;live.armor=value.armor;
     }
+    xeenNoteInjuries(_world.scenePresentation().damageNumbers(),injury);
     _journeyPreimage.swap(retained);_journeyPreimage->adoptMutationBoundary();
 }
 
@@ -325,12 +326,16 @@ void XeenEncounterFlow::publishBarrier(const Ticket &entry,XeenWorld &candidate,
 	liveActors.swap(actors);
 	_world._sessionState._journeyRandom=rule.random.continuation();
 	_lastTime=now;
+	auto &numbers=_world.scenePresentation().damageNumbers();
+	const auto operation=numbers.operation();
 	for(unsigned n=0;n<_party.party.size();++n) {
 		auto &live=_party.roster.at(rule.characters[n].rosterId);const auto &value=rule.characters[n];
 		live=value;
 		_party.roster._combatInputs[rule.characters[n].rosterId]=rule.inputs[n];
 		if((rule.portraitMask&(1u<<n)) && !rule.damagePauseAcknowledged) {
 			_world.scenePresentation().portraitDamage(live.rosterId,rule.portraitFrame,_lastTime);
+			if(rule.bash)numbers.member(operation,0,live.rosterId,0,rule.bashInjury);
+			else if(rule.injury)xeenNoteInjuries(numbers,operation,rule.injury->result);
 			if(rule.bash)_world.scenePresentation().portraits[live.rosterId].damageDeadline=PresentationClock::afterMilliseconds(_lastTime,2);
 		}
 	}

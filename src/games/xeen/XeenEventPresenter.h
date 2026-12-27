@@ -52,6 +52,9 @@ public:
 	bool hasEventWindows() const;
 	void closeEventWindows(); // Keeps scene labels.
     bool window11Enabled() const;
+    // What the open windows and texts cover.
+    struct Covered {bool scene=false,portraits=false;};
+    Covered covered() const;
     void restoreNpcText(const std::string &notice);
     void closeWindow12();
 	bool blocksGameplay() const { return _active; }

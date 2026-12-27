@@ -116,6 +116,11 @@ void XeenAssetSource::drawMonster(std::uint8_t image, XeenMonsterAppearance appe
 	_impl->bridge.drawObjectSprite(attack ? attackMonsterResource(image) : normalMonsterResource(image),
 		appearance.frame, x, y, options);
 }
+std::optional<std::array<int,4>> XeenAssetSource::monsterBounds(std::uint8_t image, XeenMonsterAppearance appearance, int x, int y,
+		const XeenSpriteDrawOptions &options) {
+	return _impl->bridge.objectSpriteBounds(appearance.kind == XeenMonsterSpriteKind::Attack ? attackMonsterResource(image) :
+		normalMonsterResource(image), appearance.frame, x, y, options);
+}
 void XeenAssetSource::drawNormalMonster(std::uint8_t image, std::size_t frame, int x, int y,
 		const XeenSpriteDrawOptions &options) {
 	if (frame >= 8 || options.horizontalFlip || options.enlarge || !options.sceneClipped)

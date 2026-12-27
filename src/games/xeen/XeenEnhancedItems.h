@@ -50,6 +50,8 @@ struct XeenItemPictures {
     const XeenItemCatalog &catalog;
     const std::array<std::uint8_t,IndexedFrame::kPaletteSize> &palette;
 };
+// A damage number as it appears over a member's portrait or over a monster.
+OverlayImage xeenDamageNumberImage(const XeenFontFormat &,int amount,bool member);
 ItemDragView xeenItemDragView(const XeenItemPictures &,XeenInventoryCategory,const XeenItem &,
     std::optional<XeenEnhancedText> label);
 ItemDetailsView xeenItemDetailsView(const XeenItemPictures &,const XeenLearnedSpellNames &,

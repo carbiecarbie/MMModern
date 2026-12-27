@@ -176,6 +176,7 @@ struct XeenCombat::Impl {
 		std::uint64_t attackDeadline=0;
 		std::optional<XeenActor> impactActor;
 		std::optional<XeenJourneyLethal> lethal;
+		std::uint64_t damageOperation=0; // XeenDamageNumbers; presentation only.
 	};
 	std::optional<Consequences> consequences;
     struct Casting {
@@ -208,6 +209,7 @@ struct XeenCombat::Impl {
         std::optional<XeenSpellDamageCandidate> arrow;
         std::optional<XeenMonsterDropCandidate> drop;
         bool arrowDone=false, statusPublished=false, deathFx=false;
+        std::uint64_t damageOperation=0; // XeenDamageNumbers; presentation only.
         std::array<std::optional<XeenMonsterIdentity>,12> targets{};
         std::optional<XeenSpellDamagePreparation> preparation;
         XeenMoonRayHealing healing;
@@ -1437,6 +1439,12 @@ XeenCombatResult XeenCombat::serviceCast(const Ticket &t,std::uint64_t now) {
             } else ++d.generation;
             return d.adopt(r,Status::Pending);
         }
+        // One number per shot and target (M124), with its hit points or, without
+        // damage to show in a draw, with the settled shot.
+        const auto noteDamage=[&] {
+            auto &numbers=d.world.scenePresentation().damageNumbers();
+            if(const auto shown=c.arrow->shownDamage())numbers.monster(numbers.operation(c.damageOperation),bound.id,*shown);
+        };
         if(stage==XeenCombatCastPhase::Impact) {
             if(d.fmWeaponEffect)d.fmWeaponEffect();
             auto prepared=d.prepareCastGuard();
@@ -1448,7 +1456,7 @@ XeenCombatResult XeenCombat::serviceCast(const Ticket &t,std::uint64_t now) {
             d.activeActors().at(bound.id.recordIndex).status=d.actors.at(bound.id.recordIndex).status=c.arrow->status;
             d.expectedRandom=d.session()._journeyRandom=c.impactRandom;
             d.rng=XeenCombatRandom(*c.impactRandom);
-            c.statusPublished=true;
+            c.statusPublished=true;noteDamage();
             ++c.view.projectileRow;c.view.phase=XeenCombatCastPhase::PostImpact;c.presented=false;c.operation=r;
             d.published();prepared->adoptJourneyCoordination();c.guard.swap(prepared);
             return d.adopt(r,Status::Pending);
@@ -1489,6 +1497,7 @@ XeenCombatResult XeenCombat::serviceCast(const Ticket &t,std::uint64_t now) {
         d.probeFor(t);d.checkCastReservation(t,reserved,true);
         if(c.drop)d.world.treasureStaging().check(c.drop->base);
         d.activeActors().at(actor.id.recordIndex)=actor;d.actors.at(actor.id.recordIndex)=actor;
+        noteDamage();c.damageOperation=0;
         if(lethal) {
             d.publishScriptedDeath(*scripted);
             d.session()._accountedMonsters.swap(lethal->accounted);d.accounted.swap(expectedAccounting);d.episodeLethal=true;
@@ -1622,6 +1631,7 @@ XeenCombatResult XeenCombat::serviceConsequences(const Ticket &t) {
                         d.activeActors().swap(liveActors);d.actors.swap(expectedActors);
                         if(op.dangerSense)d.world.scenePresentation().dangerSense=*op.dangerSense;
                         if(op.impactApplied)d.publishCharacters(op.characters);
+                        op.noteInjuries(d.world.scenePresentation().damageNumbers());
                         d.rng=c.rng;d.expectedRandom=d.session()._journeyRandom=c.rng.continuation();
                         d.published();
                         if(!op.travelPresented)op.travelPublished=true;
@@ -1663,6 +1673,13 @@ XeenCombatResult XeenCombat::serviceConsequences(const Ticket &t) {
 				return pending();
 			}
 		}
+		// The attack's number (M124) appears with its hit points; every later
+		// publication of the same attack repeats it.
+		const auto noteDamage=[&] {
+			auto &numbers=d.world.scenePresentation().damageNumbers();const auto operation=numbers.operation(c.damageOperation);
+			if(c.enemy)xeenNoteInjuries(numbers,operation,c.enemy->result);
+			if(c.player)if(const auto shown=c.player->shownDamage())numbers.monster(operation,c.result.monster,*shown);
+		};
 		if(c.sequenced && c.result.attackStage==XeenCombatAttackStage::PreHp) {
 			d.probeFor(t);
             if(d.fmWeaponEffect)d.fmWeaponEffect();
@@ -1670,7 +1687,7 @@ XeenCombatResult XeenCombat::serviceConsequences(const Ticket &t) {
 			d.actors.at(c.result.monster.recordIndex).hp=c.result.actorHpAfter;
 			d.activeActors().at(c.result.monster.recordIndex).status=d.actors.at(c.result.monster.recordIndex).status=c.player->status;
 			d.rng=c.rng;d.expectedRandom=d.session()._journeyRandom=c.rng.continuation();
-			c.result.attackStage=XeenCombatAttackStage::PostHp;c.attackPresented=false;
+			c.result.attackStage=XeenCombatAttackStage::PostHp;c.attackPresented=false;noteDamage();
 			d.published();return d.adopt(c.result,Status::Pending);
 		}
         if(c.drop && !c.deathFx) {c.deathFx=true;draw.effect(4);}
@@ -1686,7 +1703,7 @@ XeenCombatResult XeenCombat::serviceConsequences(const Ticket &t) {
                     c.result.attackOutcome=AttackOutcome::Pending;
                     c.result.attackStage=c.enemy->injuryReady?XeenCombatAttackStage::MonsterDamageOverlay:XeenCombatAttackStage::MonsterDamageHold;
                     c.result.injuries=c.enemy->result.injuries;c.result.additionalInjuries=c.enemy->result.additionalInjuries;c.result.injuryCount=c.enemy->result.injuryCount;
-                    d.probeFor(t);d.publishCharacters(c.enemy->characters);
+                    d.probeFor(t);d.publishCharacters(c.enemy->characters);noteDamage();
                     d.rng=c.rng;d.expectedRandom=d.session()._journeyRandom=c.rng.continuation();
                     c.enemy->injuryApplied=false;c.attackPresented=false;d.published();return d.adopt(c.result,Status::Pending);
                 }
@@ -1739,6 +1756,7 @@ XeenCombatResult XeenCombat::serviceConsequences(const Ticket &t) {
 			d.actors.at(r.monster.recordIndex)=actor;d.acted[d.turn]=true;
 		}
 		if(c.enemy) d.publishCharacters(c.enemy->characters);
+		if(c.enemy || c.player)noteDamage();
 		if(c.movement) {
 			d.activeActors().swap(c.movement->actors);d.actors.swap(expectedActors);d.publishCharacters(c.movement->characters);
 			if(c.movement->dangerSense)d.world.scenePresentation().dangerSense=*c.movement->dangerSense;

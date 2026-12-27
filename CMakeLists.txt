@@ -212,6 +212,7 @@ add_library(mmodern_app STATIC
 	src/app/XeenEventFlow.cpp
 	src/app/XeenInventoryFlow.cpp
 	src/app/XeenItemGestureFlow.cpp
+	src/app/XeenDamageNumberFlow.cpp
 	src/app/XeenCharacterDialogFlow.cpp
 	src/app/XeenNavigationFlow.cpp
 )
@@ -1009,6 +1010,11 @@ endif()
 	mmodern_part_a_test(NAME xeen_enhanced_interface COMMAND mmodern_enhanced_interface_tests)
 	mmodern_data_test(NAME xeen_enhanced_interface_original COMMAND mmodern_enhanced_interface_tests "${MMODERN_XEEN_DATA_DIR}")
 	mmodern_test_properties(xeen_enhanced_interface xeen_enhanced_interface_original PROPERTIES LABELS "fast")
+	add_executable(mmodern_damage_number_tests tests/XeenDamageNumberTests.cpp)
+	target_link_libraries(mmodern_damage_number_tests PRIVATE mmodern_app mmodern_xeen)
+	mmodern_part_a_test(NAME xeen_damage_numbers COMMAND mmodern_damage_number_tests)
+	mmodern_data_test(NAME xeen_damage_numbers_original COMMAND mmodern_damage_number_tests "${MMODERN_XEEN_DATA_DIR}")
+	mmodern_test_properties(xeen_damage_numbers xeen_damage_numbers_original PROPERTIES LABELS "fast")
 	if(MMODERN_RU_DATA_DIR)
 		mmodern_data_test(NAME xeen_enhanced_interface_russian COMMAND mmodern_enhanced_interface_tests "${MMODERN_XEEN_DATA_DIR}" "${MMODERN_RU_DATA_DIR}")
 		mmodern_test_properties(xeen_enhanced_interface_russian PROPERTIES LABELS "fast")

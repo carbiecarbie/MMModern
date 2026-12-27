@@ -22,6 +22,7 @@ constexpr int kHpY = 182;
 
 } // namespace
 
+std::pair<int,int> CloudsUiComposer::portraitPosition(std::size_t slot) {return {kFaceX.at(slot),kPortraitY};}
 std::optional<std::size_t> CloudsUiComposer::partyMemberAtSlot(const XeenPartyState &party, unsigned mask, std::size_t slot) {
 	for(std::size_t member=0;member<party.party.size();++member) if(mask&(1u<<member)) {
 		if(!slot)return member;

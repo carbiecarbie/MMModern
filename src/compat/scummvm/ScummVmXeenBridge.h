@@ -6,6 +6,7 @@
 #include "formats/xeen/XeenSpriteDrawOptions.h"
 
 #include "games/xeen/XeenMapIdentity.h"
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -59,6 +60,9 @@ public:
 	std::optional<std::vector<std::uint8_t>> readLearnedSpellNamesFromDarkArchive();
 	std::optional<std::vector<std::uint8_t>> readMonsterStatistics(XeenSide side=XeenSide::Clouds);
 	void drawObjectSprite(const std::string &resourceName, std::size_t frame,
+		int x, int y, const XeenSpriteDrawOptions &options);
+	// The box of the pixels it would paint: left, top, right, bottom.
+	std::optional<std::array<int,4>> objectSpriteBounds(const std::string &resourceName, std::size_t frame,
 		int x, int y, const XeenSpriteDrawOptions &options);
 	bool hasArchiveResource(const std::string &resourceName);
 	std::vector<std::uint8_t> readArchiveResource(const std::string &resourceName, XeenSceneArchive selection = XeenSceneArchive::Current);

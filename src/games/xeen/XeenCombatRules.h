@@ -73,6 +73,7 @@ struct XeenTypedDamageCandidate {
 	XeenConsequenceCharacters characters;
 	XeenCombatResult result;
 	bool deferInjury=false, injuryReady=false, injuryAcknowledged=false, injuryApplied=false;
+	bool harmless=false; // No damage from the start: nothing was resisted.
 	std::uint8_t impactOwner=0;
 	unsigned portraitFrame=0;
 	XeenTypedDamageCandidate(const XeenConsequenceCharacters &,const XeenConsequenceInputs &,
@@ -150,6 +151,8 @@ struct XeenPhysicalPlayerCandidate {
         const XeenMonsterRecord &,unsigned monsterType,unsigned year,bool shoot,
         XeenDifficulty,XeenActorStatus,bool poisonVolley,bool clouds,const XeenGameplayContext &partyContext = {});
 	bool service(XeenConsequenceDraw &);
+	// The Enhanced damage number (M124): 0 when the target resists all of a hit.
+	std::optional<int> shownDamage() const {return impact?std::optional<int>(damage):std::nullopt;}
 private:
 	enum class Step { Weapon, Hit, Save, Done };
     bool fmDone=false;
@@ -184,6 +187,7 @@ struct XeenPartyVolley {
 struct XeenSpellDamageCandidate {
     int damage=0;
     bool resisted=false;
+    bool spared=false; // Finger of Death stopped by its own save, not the magic gate.
     bool impact=false;
     bool miss=false; // Entered the zero-damage/miss path (no wake or save).
     XeenActorStatus status;
@@ -196,6 +200,10 @@ struct XeenSpellDamageCandidate {
         const XeenMonsterRecord &,unsigned resourceId,unsigned year,XeenDifficulty,
         XeenActorStatus,bool clouds,const XeenGameplayContext &partyContext = {});
     bool service(XeenConsequenceDraw &);
+    // The Enhanced damage number (M124): 0 only when the target resisted all of
+    // the damage meant for it. None for a miss, a control spell or a spell
+    // without effect on that monster.
+    std::optional<int> shownDamage() const;
 private:
     std::optional<XeenPhysicalPlayerCandidate> missile;
     enum class Step { Resistance, Species, FingerSave, Damage, Save, Done };
@@ -217,6 +225,11 @@ struct XeenMagicArrowCandidate : XeenSpellDamageCandidate {
         : XeenSpellDamageCandidate(permanentLevel,temporaryLevel,resistance,resourceId,
             XeenLearnedSpell::MagicArrow) {}
 };
+// The Enhanced damage numbers (M124) of the injuries an operation has published
+// so far. `source` tells apart several monsters shooting in one operation.
+void xeenNoteInjuries(XeenDamageNumbers &,std::uint64_t operation,const XeenCombatResult &,unsigned source=0) noexcept;
+// The same for a trap or Event: the injury just applied, or all when undivided.
+void xeenNoteInjuries(XeenDamageNumbers &,const XeenTypedDamageCandidate &) noexcept;
 struct XeenRunCandidate {
 	unsigned roll = 0;
 	bool success = false;

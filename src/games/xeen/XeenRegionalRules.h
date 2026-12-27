@@ -88,6 +88,11 @@ struct XeenRegionalOpportunityCandidate {
 		const XeenCamera &, const XeenConsequenceCharacters &, const XeenConsequenceInputs &,
 		unsigned year, unsigned participantMask, const std::array<bool,6> &blocked = {}, XeenActorOpportunityContext context = {},const XeenGameplayContext &partyContext = {});
 	bool service(XeenConsequenceDraw &);
+ std::uint64_t damageOperation=0; // XeenDamageNumbers; presentation only.
+ // A staged shot's injuries, as each one is published.
+ void noteInjuries(XeenDamageNumbers &numbers) noexcept {
+  if(staged && impactApplied && attack)xeenNoteInjuries(numbers,numbers.operation(damageOperation),attack->result,cursor);
+ }
  std::shared_ptr<const XeenRegionalObservation> presentation() const;
     std::optional<std::pair<unsigned,bool>> portrait() const {
         if(!staged || !attack || (!attack->injuryReady && !impactApplied))return std::nullopt;
@@ -154,6 +159,7 @@ struct XeenShootCandidate {
 	 std::optional<XeenJourneyRandomState> impactRandom;
 	 std::optional<XeenJourneyLethal> lethal;
 	 std::string feedback;
+	 std::uint64_t damageOperation=0; // XeenDamageNumbers; presentation only.
 	 std::optional<unsigned> retireLane;
 	std::array<std::optional<XeenMonsterIdentity>,12> targets{};
 	XeenPartyVolley volley;

@@ -115,7 +115,7 @@ XeenTypedDamageCandidate::XeenTypedDamageCandidate(const XeenConsequenceCharacte
 	ruleRequire(unsigned(type)<=6 && mask<=characters.mask(),"Invalid typed damage operands");
 	ruleRequire(p.powerShield>=0 && p.powerShield<=65535,"Invalid power shield");
 	for (int value:p.resistances) ruleRequire(value>=0 && value<=65535,"Invalid party damage resistance");
-	constexpr unsigned frames[]{0,6,1,2,3,4,5};portraitFrame=frames[unsigned(type)];
+	constexpr unsigned frames[]{0,6,1,2,3,4,5};portraitFrame=frames[unsigned(type)];harmless=damage<=0;
 	for (unsigned n=0;n<characters.size();++n) if (mask&(1u<<n)) {
 		Rules::validateForUse(characters[n],{year});
 		(void)Rules::sheetArmorClass(characters[n],&inputs[n],{year,protection.blessed});
@@ -382,7 +382,7 @@ bool XeenSpellDamageCandidate::service(XeenConsequenceDraw &draw) {
             if (*accepted<resistance) {resisted=true;step=Step::Done;}
             else step=Step::Species;
         } else if(step==Step::FingerSave) {
-            if(*accepted<=resourceId)step=Step::Done;
+            if(*accepted<=resourceId){spared=true;step=Step::Done;}
             else {acceptedDamage=std::min(currentHp,50);step=Step::Damage;}
         } else {
             if(control!=XeenActorStatus::Physical) {
@@ -399,6 +399,38 @@ bool XeenSpellDamageCandidate::service(XeenConsequenceDraw &draw) {
     }
     if(step==Step::Done && !fmDone){fmDone=true;if(attack2Entered && damage<=0)draw.miss();}
     return step==Step::Done;
+}
+std::optional<int> XeenSpellDamageCandidate::shownDamage() const {
+    if(missile)return missile->shownDamage();
+    if(impact)return damage;
+    // The magic gate precedes the species and base damage tests. What it stopped
+    // counts as resisted only when those would have let damage through.
+    if((!resisted && !spared) || control!=XeenActorStatus::Physical || (clouds && resourceId==89))return {};
+    switch(spell) {
+    case XeenLearnedSpell::InsectSpray: if(species!=2)return {};break;
+    case XeenLearnedSpell::TurnUndead: case XeenLearnedSpell::HolyWord: if(species!=4)return {};break;
+    case XeenLearnedSpell::GolemStopper: if(species!=5)return {};break;
+    case XeenLearnedSpell::FingerOfDeath: if(species!=1 && species!=3)return {};break;
+    case XeenLearnedSpell::MassDistortion: break;
+    default: if(!acceptedDamage)return {};
+    }
+    return 0;
+}
+void xeenNoteInjuries(XeenDamageNumbers &numbers,std::uint64_t operation,const XeenCombatResult &result,unsigned source) noexcept {
+    unsigned index=0,previous=0;
+    for(unsigned i=0;i<result.injuryCount;++i) {
+        const auto &injury=result.injury(i);
+        if(injury.attackOrdinal!=previous) {previous=injury.attackOrdinal;index=0;}
+        // attacks() is a byte, so the two never collide.
+        numbers.member(operation,source*256+injury.attackOrdinal,injury.owner,index++,injury.amount);
+    }
+}
+void xeenNoteInjuries(XeenDamageNumbers &numbers,const XeenTypedDamageCandidate &candidate) noexcept {
+    const auto &result=candidate.result;
+    if(candidate.harmless || (candidate.deferInjury && !candidate.injuryApplied))return;
+    const auto operation=numbers.operation();
+    for(unsigned i=candidate.deferInjury?result.injuryCount-1:0;i<result.injuryCount;++i)
+        numbers.member(operation,0,result.injury(i).owner,i,result.injury(i).amount);
 }
 XeenRunCandidate::XeenRunCandidate(int unsignedThreshold) : threshold(unsignedThreshold) {
 	// DOS 0x2e1cc..0x2e1d0 compares the map byte unsigned.

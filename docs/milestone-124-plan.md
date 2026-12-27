@@ -1,7 +1,7 @@
 # Milestone 124 plan - Enhanced mode
 
 **Tier A. Status: design and sketches approved by the maintainer on 2026-12-27.
-Part A implemented the same day; Parts B and C not authorized.** Step 1.2 of the
+Parts A and B implemented the same day; Part C not authorized.** Step 1.2 of the
 [road to 1.5](roadmap.md#15-enhanced). The design comes from reading the code
 at `b5c9ed4`, before anything was built.
 
@@ -168,7 +168,12 @@ buttons give it both.
       original splat cannot carry this: it has three rows, ignores spells and purely
       elemental hits, and is cleared when the monster dies.
     - Numbers expire on the presentation clock and extend no hold, so Quick Fight
-      keeps its pace.
+      keeps its pace. They hide while a window covers their place, and one not seen
+      yet starts its second when that window closes (rest on lava ends in one). A
+      member's number follows the member to another portrait, and the numbers of
+      monsters side by side are stacked.
+    - Event damage shows with the original splat, before the Event ends. If the Event
+      is then refused, what was not drawn yet is dropped.
 11. **Buttons.** Drawn by the project in the stone style, with no original art copied,
     they send the existing Wait, Map and automap actions through the usual queue. In
     320x200 coordinates the free strip is y 137..147, x 233..311: Wait at 234..310;

@@ -640,6 +640,7 @@ XeenEncounterResult XeenActorApproach::regionalTransition(XeenWorld &world,XeenP
                     c.result.needsRest=c.time && c.timeDone && !c.timeNoticePublished && c.time->needsRest;
                     c.timeNoticePublished=true;
                     state._revision=session._encounterRevision=++c.revision;
+                    op.noteInjuries(world.scenePresentation().damageNumbers());
                     if(!op.travelPresented)op.travelPublished=true;
                 }
                 if(op.impactOwner && c.result.consequences)op.portraitPublished=true;
@@ -707,6 +708,12 @@ XeenEncounterResult XeenActorApproach::regionalTransition(XeenWorld &world,XeenP
                     if(c.time && c.timeDone)for(unsigned n=0;n<c.owners.size();++n)party.roster._combatInputs[c.owners[n]]=c.inputs[n];
 		for(const auto &value:c.characters) { auto &owner=party.roster.at(value.rosterId);publishInjured(owner,value);
          if((c.time && c.timeDone && c.time->resetTemps) || (c.terrain && c.terrain->resetTemps))xeenResetCharacterTemps(owner,*party.roster._combatInputs[value.rosterId]); }
+        // A border step's shots had no staged publication of their own.
+        if(c.destinationWorld) {
+            auto &numbers=world.scenePresentation().damageNumbers();const auto operation=numbers.operation();
+            for(unsigned i=0;i<c.shotCount;++i)xeenNoteInjuries(numbers,operation,c.shots[i].attack,i);
+        }
+        if(c.terrain)xeenNoteInjuries(world.scenePresentation().damageNumbers(),c.terrain->injuries);
 		state._pending=c.pending;state._revision=session._encounterRevision=c.result.revision;
 		if(engaged || defeat) { state._phase=engaged?XeenEncounterPhase::Engaged:XeenEncounterPhase::SupportStopped;state._reason=c.result.reason;session._encounterTerminal=true; }
 		c.result.needsRest=(c.time && c.timeDone && !c.timeNoticePublished && c.time->needsRest) || (c.terrain && c.terrain->needsRest);auto result=c.result;work.reset();return result;

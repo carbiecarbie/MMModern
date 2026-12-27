@@ -6,6 +6,7 @@
 #include "games/xeen/XeenWorld.h"
 namespace mmodern {
 struct XeenBarrierCandidate {
+	static constexpr int bashInjury=2;
 	XeenConsequenceCharacters characters;
 	XeenConsequenceInputs inputs;
 	XeenCombatRandom random;
@@ -48,7 +49,7 @@ struct XeenBarrierCandidate {
 				const auto condition=characters[n].worstCondition();
 				if(condition==XeenCondition::Asleep || (condition>=XeenCondition::Paralyzed && condition<=XeenCondition::Eradicated))continue;
 				if(!count)target=n;
-				portraitMask|=1u<<n;++count;xeenApplyPhysicalInjury(characters[n],2,year,effect);
+				portraitMask|=1u<<n;++count;xeenApplyPhysicalInjury(characters[n],bashInjury,year,effect);
 			}
 			// DOS 0x32d6c..0x32dad never checks that it found a member. Its writes
 			// before the party array are not reproduced: nobody is hurt or adds Might.

@@ -162,6 +162,12 @@ You can then drag items to a portrait to equip or give them, double-click to
 equip or remove, and right-click to compare an item with what is equipped.
 [Controls](controls.md#enhanced-interface) lists every action.
 
+Damage appears for a second as a number: white above a monster, red on the
+portrait of a party member. It counts blows, shots, spells, traps and dangerous
+ground. A 0 means the damage was resisted completely; a miss shows nothing. To
+play without them, turn off **Damage numbers** in the launcher or the Linux
+setup screen, or set `damage_numbers=off` in `window.ini`.
+
 ## Russian
 
 MMModern can show the old-games.ru Russian fan translation (Clouds of Xeen

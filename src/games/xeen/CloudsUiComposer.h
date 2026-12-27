@@ -47,6 +47,7 @@ public:
 		const XeenPartyState &partyState,
 		const XeenCharacterRulesContext &context, unsigned memberMask);
     static std::vector<HpPlacement> buildHpPlacements(const XeenPartyState &p,const XeenCharacterRulesContext &c) {return buildHpPlacements(p,c,p.party.activeOrder().mask());}
+	static std::pair<int,int> portraitPosition(std::size_t slot);
 	static std::optional<std::size_t> partyMemberAtSlot(const XeenPartyState &, unsigned memberMask, std::size_t slot);
 	static std::vector<PortraitPlacement> buildPartyFeedbackPlacements(const XeenPartyState &,
 		const XeenScenePresentation &, unsigned memberMask, int actingMember);

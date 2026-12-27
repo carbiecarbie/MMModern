@@ -51,6 +51,10 @@ XeenTerrainArrival xeenTerrainArrival(unsigned surface,bool outdoor,bool navigat
  }
  return r;
 }
+void xeenNoteInjuries(XeenDamageNumbers &numbers,const XeenTerrainInjuries &injuries) noexcept {
+ const auto operation=numbers.operation();
+ for(unsigned i=0;i<injuries.count;++i)numbers.member(operation,0,injuries.values[i].owner,0,injuries.values[i].amount);
+}
 XeenTerrainArrivalCandidate::XeenTerrainArrivalCandidate(const XeenTerrainArrival &r,
  const XeenConsequenceCharacters &c,const XeenConsequenceInputs &i,const XeenGameplayContext &ctx,const XeenServiceEconomy *e):
  rule(r),characters(c),inputs(i),context(ctx) {
@@ -74,6 +78,7 @@ bool XeenTerrainArrivalCandidate::service(XeenConsequenceDraw &draw) {
    injury.emplace(characters,inputs,int(rule.damage),rule.type,context.year,1u<<member,protection);
   }
   if(!injury->service(draw))return false;
+  for(unsigned n=0;n<injury->result.injuryCount;++n)injuries.add(injury->result.injury(n).owner,injury->result.injury(n).amount);
   characters=injury->characters;injury.reset();++member;
  }
  return true;

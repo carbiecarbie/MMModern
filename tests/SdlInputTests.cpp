@@ -9,9 +9,11 @@
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <filesystem>
+#include <functional>
 #include <iostream>
 #include <stdexcept>
 #include <thread>
@@ -33,9 +35,11 @@ extern "C" int __wrap_SDL_UpdateTexture(SDL_Texture *texture,const SDL_Rect *rec
  if(recordFeedback)nativePixel=*static_cast<const std::uint32_t *>(pixels);
  return __real_SDL_UpdateTexture(texture,rect,pixels,pitch);
 }
+static std::function<void(SDL_Renderer *)> beforePresent;
 extern "C" void __real_SDL_RenderPresent(SDL_Renderer *);
 extern "C" void __wrap_SDL_RenderPresent(SDL_Renderer *renderer){
  if(recordFeedback)nativePresentSamples.push_back(nativePixel&255);
+ if(beforePresent)beforePresent(renderer);
  __real_SDL_RenderPresent(renderer);
 }
 
@@ -671,6 +675,93 @@ void itemGestures(){
  }),K{},"press before the list is ready");
 }
 
+// M124 Part B: a damage number stays for a second of the presentation clock,
+// gives way to the next one on its victim and never covers a dialog.
+void damageNumbers(){
+ using H=QueueHarness;
+ struct Seen {std::uint64_t clock;bool monster,portrait;std::uint32_t color,above;};
+ const auto number=[](std::uint64_t victim,bool portrait,std::uint32_t color=0xffffffffu){
+  DamageNumberView v;v.victim=victim;v.portrait=portrait;v.image={8,8,std::vector<std::uint32_t>(64,color)};
+  v.x=100;v.y=60;return v;
+ };
+ const auto play=[&](const char *name,bool enhanced,const std::function<void(H &,DamageNumberViews &)> &script,std::vector<bool> *asked=nullptr,bool hideCursor=false){
+  std::vector<Seen> seen;DamageNumberViews views;views.portraits={{2,24,155}};H h;h.ready=true;
+  SdlWindow::useInterfaceMode(enhanced?InterfaceMode::Enhanced:InterfaceMode::Original);
+  h.extend=[&](auto &handler){
+   handler.damageNumbers=[&](bool wanted){if(asked)asked->push_back(wanted);auto result=views;views.added.clear();return result;};
+   if(hideCursor)handler.inputContext=[&,base=handler.inputContext](const auto &p){auto context=base(p);context.hideCursor=true;return context;};
+  };
+  beforePresent=[&](SDL_Renderer *renderer){
+   int ww,wh,ow,oh;SDL_GetWindowSize(sdl_mouse_test::window(),&ww,&wh);SDL_GetRendererOutputSize(renderer,&ow,&oh);
+   const auto at=[&](int x,int y){
+    const auto p=frameToWindow(x,y,ww,wh,ow,oh,320,200,PictureAspect::FourThree);std::uint32_t pixel=0;
+    const SDL_Rect one{p->first*ow/ww,p->second*oh/wh,1,1};
+    if(SDL_RenderReadPixels(renderer,&one,SDL_PIXELFORMAT_ARGB8888,&pixel,4)!=0)throw std::runtime_error("damage number pixel");
+    return pixel&0xffffffu;
+   };
+   const auto monster=at(104,64),portrait=at(24,159);seen.push_back({h.clock,monster!=0,portrait!=0,monster,at(104,56)});
+  };
+  const auto stop=[]{beforePresent={};SdlWindow::useInterfaceMode(InterfaceMode::Original);};
+  try {h.run(name,[&](H &harness){script(harness,views);if(harness.stage==30)harness.quit();});} catch(...) {stop();throw;}
+  stop();return seen;
+ };
+ const auto count=[](const std::vector<Seen> &seen,bool Seen::*what){return std::count_if(seen.begin(),seen.end(),[&](const Seen &s){return s.*what;});};
+ const auto expect=[](bool value,const char *what){if(!value)throw std::runtime_error(std::string("damage numbers: ")+what);};
+ std::vector<bool> asked;
+ const auto shown=play("damage-numbers",true,[&](H &h,DamageNumberViews &v){if(h.stage==3)v.added={number(1,false),number(2,true)};},&asked);
+ const auto lasts=[&](const std::vector<Seen> &seen,bool Seen::*what){
+  std::uint64_t first=0,last=0;for(const auto &s:seen)if(s.*what){if(!first)first=s.clock;last=s.clock;}return first?last-first+100000000:0;};
+ expect(lasts(shown,&Seen::monster)==1000000000 && lasts(shown,&Seen::portrait)==1000000000,"they last one second");
+ expect(!asked.empty() && std::all_of(asked.begin(),asked.end(),[](bool value){return value;}),"the Enhanced interface asks for them");
+ // The next number of a victim replaces it and starts its own second.
+ const auto replaced=play("damage-number-replaced",true,[&](H &h,DamageNumberViews &v){
+  if(h.stage==3)v.added={number(1,false)};if(h.stage==8)v.added={number(1,false,0xffff0000u),number(2,true)};});
+ std::vector<std::uint32_t> colors;for(const auto &s:replaced)if(s.monster && (colors.empty() || colors.back()!=s.color))colors.push_back(s.color);
+ expect(colors==std::vector<std::uint32_t>{0xffffff,0xff0000} && lasts(replaced,&Seen::monster)==1500000000,"a new number replaces the last");
+ // Another view of the party ends the monsters' numbers only.
+ const auto moved=play("damage-number-after-a-step",true,[&](H &h,DamageNumberViews &v){
+  if(h.stage==3)v.added={number(1,false),number(2,true)};if(h.stage==6)v.place=7;});
+ expect(lasts(moved,&Seen::monster)==300000000 && lasts(moved,&Seen::portrait)==1000000000,"a step leaves the monster behind");
+ // A window that waits hides them; the portraits stay when it is not over them.
+ DialogInput waiting;waiting.anyKey=true;
+ for(const bool scene:{false,true})for(const bool clear:{false,true}) {
+  const auto hidden=play("damage-numbers-under-a-dialog",true,[&](H &h,DamageNumberViews &v){
+   v.sceneClear=scene;v.portraitsClear=clear;h.dialog=std::make_shared<const DialogInput>(waiting);if(h.stage==3)v.added={number(1,false),number(2,true)};});
+  expect(bool(count(hidden,&Seen::monster))==scene && bool(count(hidden,&Seen::portrait))==clear,"a dialog that waits");
+ }
+ // One that no one could see yet starts its second when the window closes.
+ const auto late=play("damage-numbers-after-a-dialog",true,[&](H &h,DamageNumberViews &v){
+  if(h.stage==3)v.added={number(1,false),number(2,true)};
+  h.dialog=h.stage<16?std::make_shared<const DialogInput>(waiting):nullptr;});
+ expect(lasts(late,&Seen::monster)==1000000000 && lasts(late,&Seen::portrait)==1000000000,"a covered number waits to be seen");
+ // The number follows its member, and leaves with the member.
+ const auto exchanged=play("damage-number-of-a-moving-member",true,[&](H &h,DamageNumberViews &v){
+  if(h.stage==3){v.portraits={{2,200,155}};v.added={number(2,true)};}
+  if(h.stage==5)v.portraits={{2,24,155}};if(h.stage==8)v.portraits={{3,24,155}};});
+ expect(lasts(exchanged,&Seen::portrait)==300000000,"a number stays with its member");
+ // Two monsters side by side: the second number goes above the first.
+ const auto beside=play("damage-numbers-side-by-side",true,[&](H &h,DamageNumberViews &v){
+  if(h.stage==3){v.added={number(1,false),number(3,false,0xffff0000u)};}});
+ expect(count(beside,&Seen::monster)>0 && std::all_of(beside.begin(),beside.end(),[](const Seen &s){return !s.monster || (s.color==0xffffff && s.above==0xff0000);}),"numbers cover each other");
+ const auto animation=play("damage-numbers-in-an-animation",true,[&](H &h,DamageNumberViews &v){
+  h.dialog=std::make_shared<const DialogInput>();if(h.stage==3)v.added={number(1,false),number(2,true)};});
+ expect(count(animation,&Seen::monster) && count(animation,&Seen::portrait),"an animation is not a dialog that waits");
+ const auto scene=play("damage-numbers-without-the-pointer",true,[&](H &h,DamageNumberViews &v){v.sceneClear=v.portraitsClear=true;if(h.stage==3)v.added={number(1,false),number(2,true)};},nullptr,true);
+ expect(!count(scene,&Seen::monster) && !count(scene,&Seen::portrait),"scenes that hide the pointer");
+ // The Original interface forgets them, and so does the switch.
+ asked.clear();
+ const auto original=play("damage-numbers-in-Original",false,[&](H &h,DamageNumberViews &v){if(h.stage==3)v.added={number(1,false),number(2,true)};},&asked);
+ expect(!count(original,&Seen::monster) && !count(original,&Seen::portrait) && !asked.empty() && std::none_of(asked.begin(),asked.end(),[](bool value){return value;}),"none in the Original interface");
+ const auto switched=play("damage-numbers-then-Original",true,[&](H &h,DamageNumberViews &v){
+  if(h.stage==3)v.added={number(1,false),number(2,true)};
+  if(h.stage==6 || h.stage==8){H::key(SDLK_F11,SDL_KEYDOWN,0,99,KMOD_LSHIFT);H::key(SDLK_F11,SDL_KEYUP);}});
+ expect(lasts(switched,&Seen::monster)<=400000000 && lasts(switched,&Seen::portrait)<=400000000,"the switch clears them");
+ SdlWindow::useDamageNumbers(false);asked.clear();
+ const auto off=play("damage-numbers-turned-off",true,[&](H &h,DamageNumberViews &v){if(h.stage==3)v.added={number(1,false)};},&asked);
+ SdlWindow::useDamageNumbers(true);
+ expect(!count(off,&Seen::monster) && std::none_of(asked.begin(),asked.end(),[](bool value){return value;}),"the setting turns them off");
+}
+
 void mouseHitAreas(){
  struct Area {int l,t,r,b;PlayerAction exploration,combat;};
  const auto u=[](const char *s)->PlayerAction{return UnsupportedMainScreenAction{s};};
@@ -1014,7 +1105,7 @@ void pushKey(std::atomic<bool> &finished, SDL_Keycode key, std::uint8_t repeat,
 
 int main(int argc,char **) {
 	probe_fired::expect("SDL_GetTicks");
- if(argc>1){journalKeys();itemGestures();mouseHitAreas();mouseQueuePolicies();strictDialogPolicies();pressedButtonFeedback();strafeAndSummaryKeys();quickFightKeys();combatButtonClicks();callerEscapeAndAcknowledgment();
+ if(argc>1){journalKeys();itemGestures();damageNumbers();mouseHitAreas();mouseQueuePolicies();strictDialogPolicies();pressedButtonFeedback();strafeAndSummaryKeys();quickFightKeys();combatButtonClicks();callerEscapeAndAcknowledgment();
   const auto directory=std::filesystem::temp_directory_path() / ("mmodern-square-mouse-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
   const auto settings=directory/"window.ini";
   if(!writeWindowPlacement(settings,{false,960,600,PictureAspect::Square}))throw std::runtime_error("square fixture settings");

@@ -195,11 +195,19 @@ bool XeenEncounterFlow::serviceShoot() {
      _appearanceIdentity=id;_frame=damage()?11:0;
      if(hit()) {work.presented=false;++_generation;return true;}
     }
+    // One number per shot and target (M124), with its hit points or, without
+    // damage to show in a draw, with the settled shot.
+    const auto noteDamage=[&] {
+     auto &numbers=_world.scenePresentation().damageNumbers();
+     if(const auto shown=work.spellAttack?work.spellAttack->shownDamage():work.attack->shownDamage())
+      numbers.monster(numbers.operation(work.damageOperation),*id,*shown);
+    };
     if(work.stage==Stage::Impact) {
      fmWeaponEffect();
      check();liveActors.at(id->recordIndex).hp=std::max(actor.hp-damage(),0);
      liveActors.at(id->recordIndex).status=status();
      session._journeyRandom=work.impactRandom;
+     noteDamage();
      work.stage=Stage::PostImpact;work.presented=false;
      ++session._encounterRevision;_state._revision=session._encounterRevision;++session._journeyGeneration;++_generation;
      retainJourney();return true;
@@ -219,6 +227,7 @@ bool XeenEncounterFlow::serviceShoot() {
      if(work.drop) _world.treasureStaging().publish(work.drop->treasure);
     } else live.hp=actor.hp-damage();
     live.status=status();
+    noteDamage();work.damageOperation=0;
     if(hit()) work.projectileEnd[work.volley.shooter]=work.target/3;
     session._journeyRandom=work.random.continuation();
     if(hit() && (!work.spell || work.spell==XeenLearnedSpell::PoisonVolley)) {
@@ -297,6 +306,7 @@ bool XeenEncounterFlow::serviceShoot() {
   living=living && !_terrainDead;
   if(work.terrain->rule.damage)for(auto owner:work.owners)
    _world.scenePresentation().portraitDamage(owner,work.terrain->rule.type==XeenDamageType::Fire?1u:0u,_lastTime);
+  xeenNoteInjuries(_world.scenePresentation().damageNumbers(),work.terrain->injuries);
   if(work.time->needsRest)_needsRestNotice=true;
   _party.serviceEconomy=work.time->economy;for(unsigned n=0;n<work.owners.size();++n)_party.roster._combatInputs[work.owners[n]]=work.time->inputs[n];
   _party.encounterContext=work.time->context;session._journeyRandom=work.random.continuation();_state._pending=living && !_terrainFall?3:0;

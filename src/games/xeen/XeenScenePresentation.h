@@ -2,6 +2,7 @@
 #define MMODERN_XEEN_SCENE_PRESENTATION_H
 
 #include "games/xeen/XeenActor.h"
+#include "games/xeen/XeenDamageNumbers.h"
 #include "games/xeen/XeenLearnedSpellRules.h"
 #include "core/NavigationAction.h"
 #include "core/PresentationClock.h"
@@ -179,6 +180,7 @@ public:
      return {left==2?0:phase+(left==0?4:0),overlap?52:right==2?8:phase+(right==0?8:12)};
  }
  std::array<Splat,3> splats{};
+ XeenDamageNumbers &damageNumbers() const noexcept {return *_damageNumbers;}
  bool feedbackActive() const noexcept {
   for(const auto &p:portraits)if(p.spellFrame<4 || p.damageTicks || p.spellCue)return true;
   for(const auto &s:splats)if(s.duration)return true;
@@ -340,6 +342,7 @@ public:
 	static int floatY(unsigned phase) {static constexpr int values[]{-2,0,2,0,-1,0,2,0};return values[phase%8];}
 private:
 	std::shared_ptr<const XeenScenePresentation> _drawn;
+	XeenSharedDamageNumbers _damageNumbers;
 	bool _reconstruct=false;
 	struct Entry {XeenMonsterRecord data;XeenMonsterAnimation animation;XeenActorStatus status;};
 	std::mt19937 _random;

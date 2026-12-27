@@ -654,6 +654,9 @@ int Application::playGameplay(const XeenGameplayServices &supplied, XeenCamera c
   handler.itemDetails = [&,alive](std::uint64_t item,std::optional<unsigned> portrait) {
    return *alive && !panel?flow.itemDetailsView(item,portrait):std::optional<ItemDetailsView>{};
   };
+  handler.damageNumbers = [&,alive](bool wanted) {
+   return *alive?flow.damageNumberViews(wanted && !panel):DamageNumberViews{};
+  };
   handler.acceptsFrame = [&,alive](const auto &frame) { return *alive && (panel?panel->acceptsFrame(frame):flow.acceptsFrame(frame)); };
   handler.acceptsInputFrame = [&,alive](const auto &frame) { return *alive && (panel?panel->acceptsInput(frame):flow.acceptsInputFrame(frame)); };
   handler.completeInputHandoff = [&,alive](const auto &frame) {

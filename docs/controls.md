@@ -136,6 +136,8 @@ double-click, and press X for the right click.
 
 In the control panel, a click on the **Interface** line returns to Original.
 
+Enhanced also shows [damage numbers](player-guide.md#enhanced-interface).
+
 ## Title and cutscenes
 
 At launch, the Darkside intro plays the full story until you have watched it to

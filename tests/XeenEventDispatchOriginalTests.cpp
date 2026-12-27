@@ -454,6 +454,7 @@ void damagePendingScene(Inputs &in,bool refused=false,bool automatic=false) {
    "Damage overlays and final hold must not consume the pending step twice");
  finish(f,true);
  check(!refused || sawRefusal,"The invalid damage operand must refuse after the portrait wait");
+ check(f.w.scenePresentation().damageNumbers().take().empty()==refused,"a refused Event shows no damage number");
  check(f.w.sampleCell(28,20,20)->cell->stepped && f.p.encounterContext->lightAndResistances[0]==(refused?2:1),
    refused?"Repeated prefixes exclude the discarded drain; refusal consumes only the live pending step":
    "Space's separate doStep after the Event drains its own new step");

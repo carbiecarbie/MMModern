@@ -31,10 +31,12 @@ public:
 		std::optional<XeenMonsterAppearance> actorFrame = std::nullopt) const;
 	// Execute the single, already ordered outdoor command stream.
 	void drawOutdoorCommands(XeenAssetSource &assets,
-		const std::vector<XeenOutdoorDrawCommand> &commands,XeenSceneArchive archive=XeenSceneArchive::Current) const;
+		const std::vector<XeenOutdoorDrawCommand> &commands,XeenSceneArchive archive=XeenSceneArchive::Current,
+		XeenDamageNumbers *numbers=nullptr) const;
 	// Execute the single, already ordered indoor geometry/object command stream.
 	void drawIndoorCommands(XeenAssetSource &assets,
-		const std::vector<XeenIndoorDrawCommand> &commands,XeenSceneArchive archive=XeenSceneArchive::Current) const;
+		const std::vector<XeenIndoorDrawCommand> &commands,XeenSceneArchive archive=XeenSceneArchive::Current,
+		XeenDamageNumbers *numbers=nullptr) const;
 	// Complete a scene replay through the same production border/UI layers.
 	void drawInterfaceLayers(XeenAssetSource &assets,
 		const XeenPartyState &partyState,

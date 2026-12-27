@@ -1100,31 +1100,35 @@ stays documented here and in the plan that implements it.
   moves the pointer with a stick, so the pin plays Xeen with a controller as
   a pointer with two click buttons rather than through the original keys.
   Pin: differs; master not rechecked.
-- <a id="dev-enhanced"></a> **Enhanced is an opt-in interface** (maintainer,
-  2026-12-27; [M124 plan](milestone-124-plan.md)). DOS has one interface. With
-  `interface=enhanced` in `window.ini` (default `original`; never game state),
-  items on the character's Items page and in the combat Use window can be
-  dragged by their row: dropped on their own member they are equipped, on
-  another they are given. A double click equips or removes. Equipping takes off
-  what is in the way when there is only one possible choice; with two rings or
-  two medals worn the original refusal stays. A right click, or a controller's X,
-  shows any carried item, or the smith's wares before buying, with the values the
-  smith's Identify shows, free, beside what the member has equipped and what the
-  exchange would change for one blow and for the sheet, including what Accuracy,
-  Might and Speed add; difficulty, party spells and the number of attacks are left
-  out. Gestures end in the same owners, refusals and messages as
-  Equip, Remove and F1-F6, and are admitted where those keys are. A press on a
-  draggable row acts at its release, because only then is it a click or a drop.
-  Shift+F11 switches the interface in either mode; in DOS no form of F11 produces a
-  code ([controls](controls.md)). The control panel shows one more line only in
-  Enhanced. The new words are MMModern's, in English and in Russian: neither original
-  program nor the Russian translation has them. Rules, game time, random draws, saves
-  and the Original interface are the same.
-  MMModern: `XeenItemGestureFlow`, `XeenEnhancedItems`, `XeenEnhancedText`,
-  `xeenPrepareEquipmentSwap`, `showLoop` (`SdlWindow.cpp`),
-  `XeenTitleFlow::drawEnhancedPanel`. **ScummVM:** the pin has only the
-  original's select-then-act items (`engines/mm/xeen/dialogs/dialogs_items.cpp`).
-  Pin: differs; master not rechecked.
+- <a id="dev-enhanced"></a> **Enhanced is an opt-in interface** (maintainer, 2026-12-27;
+  [M124 plan](milestone-124-plan.md)). DOS has one interface. With `interface=enhanced`
+  in `window.ini` (default `original`; never game state), items on the character's Items
+  page and in the combat Use window can be dragged by their row: dropped on their own
+  member they are equipped, on another they are given. A double click equips or removes.
+  Equipping takes off what is in the way when there is only one possible choice; with
+  two rings or two medals worn the original refusal stays. A right click, or a
+  controller's X, shows any carried item, or the smith's wares before buying, with the
+  values the smith's Identify shows, free, beside what the member has equipped and what
+  the exchange would change for one blow and for the sheet, including what Accuracy,
+  Might and Speed add; difficulty, party spells and the number of attacks are left out.
+  Gestures end in the same owners, refusals and messages as Equip, Remove and F1-F6, and
+  are admitted where those keys are. A press on a draggable row acts at its release,
+  because only then is it a click or a drop. Shift+F11 switches the interface in either
+  mode; in DOS no form of F11 produces a code ([controls](controls.md)). While
+  `damage_numbers=on` (the default), Enhanced also shows the damage of each attack for
+  one second, white above the monster and red on the portrait: one number per attack and
+  victim, after resistances and even above the hit points left, 0 only when damage was
+  resisted completely, nothing for a miss or for healing. Nothing waits for the numbers.
+  They hide while a window covers their place, and one not seen yet starts its second
+  when the window closes; a number on a portrait follows its member. The control panel
+  shows one more line only in Enhanced. The new words are MMModern's, in English and in
+  Russian: neither original program nor the Russian translation has them. Rules, game
+  time, random draws, saves and the Original interface are the same. MMModern:
+  `XeenItemGestureFlow`, `XeenEnhancedItems`, `XeenEnhancedText`, `XeenDamageNumbers`,
+  `XeenDamageNumberFlow`, `xeenPrepareEquipmentSwap`, `showLoop` (`SdlWindow.cpp`),
+  `XeenTitleFlow::drawEnhancedPanel`. **ScummVM:** the pin has only the original's
+  select-then-act items (`engines/mm/xeen/dialogs/dialogs_items.cpp`) and shows damage
+  only as the original splats. Pin: differs; master not rechecked.
 - <a id="dev-rolmus-fade-bx"></a> **Rolmus fade fixes its first cache index at 8.**
   **DOS static, high:** INTRO rolmus installs its own IRQ0 handler at `0x640`
   (`0x206..0x225`); on the idle path the first fade access at `0x9ac` indexes

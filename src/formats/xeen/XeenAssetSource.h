@@ -8,6 +8,7 @@
 #include "formats/xeen/XeenMonsterAppearance.h"
 #include "formats/xeen/XeenDosText.h"
 #include "games/xeen/XeenMapIdentity.h"
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -68,6 +69,9 @@ public:
 	void validateAttackMonster(std::uint8_t image,XeenSceneArchive archive=XeenSceneArchive::Current);
 	static std::string attackMonsterResource(std::uint8_t image);
 	void drawMonster(std::uint8_t image, XeenMonsterAppearance appearance, int x, int y,
+		const XeenSpriteDrawOptions &options);
+	// What drawMonster would paint of it: left, top, right, bottom.
+	std::optional<std::array<int,4>> monsterBounds(std::uint8_t image, XeenMonsterAppearance appearance, int x, int y,
 		const XeenSpriteDrawOptions &options);
 	void drawNormalMonster(std::uint8_t image, std::size_t frame, int x, int y,
 		const XeenSpriteDrawOptions &options);

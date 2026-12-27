@@ -17,6 +17,7 @@
 #include "games/xeen/XeenEquipment.h"
 #include "app/XeenEncounterFlow.h"
 #include <memory>
+#include "core/DamageNumbers.h"
 #include "core/InputContext.h"
 #include "games/xeen/XeenTextInput.h"
 #include "games/xeen/XeenCharacterCreation.h"
@@ -155,6 +156,9 @@ public:
 	// Both only read; empty when the row no longer has that item.
 	std::optional<ItemDragView> itemDragView(std::uint64_t item, std::optional<unsigned> portrait) const;
 	std::optional<ItemDetailsView> itemDetailsView(std::uint64_t item, std::optional<unsigned> portrait) const;
+	// M124 Enhanced: the damage noted since the last call, as pictures.
+	DamageNumberViews damageNumberViews(bool wanted) const;
+	std::function<std::optional<std::array<int,4>>(const XeenDrawnMonster &)> monsterBounds;
 	// Explicit single-writer notification, including byte-identical owner replacement.
 	void invalidateInventory();
 	IndexedFrame refuseInventorySave();
@@ -385,6 +389,7 @@ private:
         bool falling=false,fallPresented=false;
         std::optional<IndexedFrame> fallTop;
         std::vector<unsigned> fallEffects;
+        XeenTerrainInjuries terrainInjuries;
 		std::optional<XeenTerrainArrivalCandidate> terrain;
 		std::optional<XeenRegionalActionCandidate> manualStep;
 

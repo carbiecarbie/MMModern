@@ -863,6 +863,7 @@ void XeenEventFlow::prepareTerrainTransition() {
  XeenConsequenceDraw draw{random,64,[&] {_eventPublication->check();},[&](unsigned id){work->fallEffects.push_back(id);},[this](unsigned id){_encounter->fmSelectWeapon(id);},{},[this]{return _encounter->weaponSelector();}};
  if(!arrival.service(draw))throw std::logic_error("Physical terrain fall requested random continuation");
  work->world->publishTerrainArrival(work->party,arrival,random.continuation());
+ work->terrainInjuries=arrival.injuries;
  work->guard=std::make_unique<XeenRestoreGuard>(*work->world,work->party,work->camera,work->flags);
  _eventPublication->check();_transition=std::move(work);
  _encounter->_terrainFall.reset();
@@ -980,6 +981,7 @@ bool XeenEventFlow::serviceManualStep() {
   if(op.dangerSense)work.world->scenePresentation().dangerSense=*op.dangerSense;
   if(!op.service(draw)) {
    if(op.impactApplied)step.characters=op.characters;
+   op.noteInjuries(work.world->scenePresentation().damageNumbers());
    retain();
    if((!op.travelPresented && !op.travelPublished) || (op.impactOwner && !op.portraitPublished)) {
     _encounter->guardCallback(_encounter->ticket(),[&] {_encounter->_lastTime=_clock();});
@@ -2075,6 +2077,7 @@ void XeenEventFlow::prepareDetachedResult(const XeenManualEventResult &result) t
 			work.guard=std::make_unique<XeenRestoreGuard>(*work.world,work.party,work.camera,work.flags);return;}
 		work.terrain->context.ctr24=(work.terrain->context.ctr24+1)%24;
         work.world->publishTerrainArrival(work.party,*work.terrain,random.continuation());
+        work.terrainInjuries=work.terrain->injuries;
         terrainFeedbackPrepared=work.terrain->rule.damage && !work.falling;
 
 		work.guard=std::make_unique<XeenRestoreGuard>(*work.world,work.party,work.camera,work.flags);work.terrainDone=true;
@@ -2174,6 +2177,7 @@ void XeenEventFlow::prepareDetachedResult(const XeenManualEventResult &result) t
             _eventPublication->damageEffects[owner]=work.terrain->rule.type==XeenDamageType::Fire?1u:0u;
 	_eventPublication->publishCandidate(_world,_party,_camera,_flags,*work.world,candidateGuard);
     if(work.falling)for(auto owner:_party.party.activeRosterIds())_eventPublication->damageEffects[owner]=0;
+    xeenNoteInjuries(_world.scenePresentation().damageNumbers(),work.terrainInjuries);
     if(work.eventFlags) {
         _program.eventCallSkipped=work.skipped;work.skippedBase=work.skipped;
         _encounter->_doorTextUp=work.doorText;work.doorTextBase=work.doorText;
@@ -2293,6 +2297,8 @@ IndexedFrame XeenEventFlow::journeyEventWork(const std::function<void()> &operat
 	if (!_pending && !_transition) {
 		// A refused candidate's notice replaces its retired Event windows.
 		if (_candidateResultRefused && _journeyEventLayers) { _presenter.clear(); _journeyEventLayers=false; }
+		// So do its damage numbers, except those already drawn with their splat.
+		if (_candidateResultRefused) _world.scenePresentation().damageNumbers().forget();
 		_serviceEventContinuation.reset();_serviceEventOwner=nullptr;
 		if (_arrivalPending) _encounter->publishArrival(_encounter->_result.view);
         _encounter->endJourneyEvent();
@@ -2400,7 +2406,7 @@ bool XeenEventFlow::abandonDetachedPresentation(const std::exception &error) {
 	const auto outcome=cleanup(XeenRewardDiscard::PresentationFailure);
 	_fallSequence.reset();_regionalEventContinuation.reset();_transition.reset();_manualInput.reset();
 	_encounter->_journeyRefusal="Unable to display this Event: not supported yet";
-	_candidateResultRefused=true;
+	_candidateResultRefused=true;_world.scenePresentation().damageNumbers().forget();
 	std::cerr<<"Event presentation abandoned: "<<error.what()<<'\n';
 	if(outcome.discarded)std::cerr<<"Rewards discarded on presentation failure: "<<outcome.discarded<<'\n';
 	return true;

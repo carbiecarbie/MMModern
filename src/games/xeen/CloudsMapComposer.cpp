@@ -12,14 +12,16 @@
 namespace mmodern {
 
 void CloudsMapComposer::drawOutdoorCommands(XeenAssetSource &assets,
-		const std::vector<XeenOutdoorDrawCommand> &commands,XeenSceneArchive archive) const {
+		const std::vector<XeenOutdoorDrawCommand> &commands,XeenSceneArchive archive,XeenDamageNumbers *numbers) const {
 	for (const auto &command : commands) {
 		auto options=command.drawOptions();
 		if(options.archive==XeenSceneArchive::Current)options.archive=archive;
 		if (const auto *object = command.object())
 			assets.drawObjectVisual(object->visual, command.x, command.y, options);
-		else if (const auto *actor = command.actor())
+		else if (const auto *actor = command.actor()) {
 			assets.drawMonster(actor->image, {actor->kind, actor->frame}, command.x, command.y, options);
+			if (numbers) numbers->drawn(actor->identity, {actor->image, actor->frame, actor->kind, command.x, command.y, options});
+		}
 		else if(const auto *p=command.projectile())
 			assets.drawProjectile(p->pow,p->enemy,p->row,command.x,command.y,options);
 		else if(const auto *s=command.splat())assets.drawSceneSprite("charpow.icn",s->frame,command.x,command.y,options);
@@ -30,15 +32,17 @@ void CloudsMapComposer::drawOutdoorCommands(XeenAssetSource &assets,
 }
 
 void CloudsMapComposer::drawIndoorCommands(XeenAssetSource &assets,
-		const std::vector<XeenIndoorDrawCommand> &commands,XeenSceneArchive archive) const {
+		const std::vector<XeenIndoorDrawCommand> &commands,XeenSceneArchive archive,XeenDamageNumbers *numbers) const {
 	for (const auto &command : commands) {
 		auto options=command.drawOptions();
 		if(options.archive==XeenSceneArchive::Current)options.archive=archive;
 		if (const auto *object = command.object())
 			assets.drawObjectVisual(object->visual, command.x, command.y,
 				options);
-		else if (const auto *actor=command.actor())
+		else if (const auto *actor=command.actor()) {
 			assets.drawMonster(actor->image,{actor->kind,actor->frame},command.x,command.y,options);
+			if(numbers)numbers->drawn(actor->identity,{actor->image,actor->frame,actor->kind,command.x,command.y,options});
+		}
 		else if(const auto *p=command.projectile())assets.drawProjectile(p->pow,p->enemy,p->row,command.x,command.y,options);
 		else if (const auto *wall=command.wallItem())
 			assets.drawSceneSprite(wall->resourceName,wall->frame,command.x,command.y,options);
@@ -97,6 +101,7 @@ IndexedFrame CloudsMapComposer::compose(XeenAssetSource &assets,
 	}
 	CloudsUiComposer().loadBackground(assets,archive);
 
+	auto &numbers=world.scenePresentation().damageNumbers();numbers.beginScene();
 	const XeenMap &map = world.map(camera.mapId);
 	const bool night = partyState.encounterContext &&
 		xeenNight(partyState.encounterContext->minutes);
@@ -104,7 +109,7 @@ IndexedFrame CloudsMapComposer::compose(XeenAssetSource &assets,
 		const auto resolver = XeenObjectVisualResolver::load(assets);
 		const auto commands = XeenOutdoorScene().build(world, camera, &resolver, objectDiagnostics, ordinaryPhase, actorFrame,night);
 		emittedAnimation = true; // The default outdoor water layer always animates.
-		drawOutdoorCommands(assets,commands,archive);
+		drawOutdoorCommands(assets,commands,archive,&numbers);
 	} else {
 		const auto resolver = XeenObjectVisualResolver::load(assets);
 		const auto commands = XeenIndoorScene().build(
@@ -116,7 +121,7 @@ IndexedFrame CloudsMapComposer::compose(XeenAssetSource &assets,
 			if(const auto *object=command.object()) return object->visual.status==XeenObjectVisualStatus::SupportedAnimated;
 			return !command.projectile() && !command.splat() && command.geometry().animated;
 		});
-		drawIndoorCommands(assets,commands,archive);
+		drawIndoorCommands(assets,commands,archive,&numbers);
 	}
 
  // Obscure after scene/monsters, before overlapping border indicators.

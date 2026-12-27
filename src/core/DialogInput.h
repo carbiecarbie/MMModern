@@ -51,6 +51,8 @@ struct DialogInput {
     std::optional<unsigned> missKey;
     // The item rows on screen (M124). Only the Enhanced interface reads them.
     std::vector<ItemRow> items;
+    // It waits for the player, unlike the empty input of an animation.
+    bool waits() const {return anyKey || anyClick || textEntry || !keys.empty() || !hits.empty();}
     const ItemRow *itemAt(int x,int y) const {
         for(const auto &row:items) if(x>=row.left && x<row.right && y>=row.top && y<row.bottom) return &row;
         return nullptr;
