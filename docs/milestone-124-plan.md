@@ -234,14 +234,14 @@ and amend this plan first.
   the same controlled clock give identical saves, time and random position. The new
   gestures are compared with the equivalent keys in Original. A comparison opened at a
   Darkside smith ends like the same visit with presses that do nothing, at the same
-  instants and with the same sound state, because a held button stops the animation. Original frames keep their
-  digests.
+  instants and with the same sound state, because a held button stops the animation.
+  Original frames keep their digests.
 - **Original data, end to end:** drag, give, swap and compare in and out of combat; a
   fight with melee, several attacks, shot, spell, control spell, full resistance, miss,
-  kill and monster damage; terrain damage that differs per
-  member; a trap on two members in separate runs; every ESC
-  button and number pad; the Russian program's attribute exchange, Wait and Map;
-  a save made in Enhanced opened in Original and back.
+  kill and monster damage; terrain damage that differs per member; a trap on two
+  members in separate runs; every ESC button and number pad; the Russian program's
+  attribute exchange, Wait and Map; a save made in Enhanced opened in Original and
+  back.
 - Rendered frames of every new control, inspected in both languages.
 - The complete Windows and Linux suites at the end; the `verify` skill before each
   part is called done.
