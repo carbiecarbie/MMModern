@@ -60,7 +60,7 @@ Checked in the input tables and [controls](controls.md).
 
 | Place | Keyboard only | Enhanced |
 | --- | --- | --- |
-| Exploration | Wait (W, and the Wait of Space) | Button: Wait alone, without Space's interaction |
+| Exploration | Wait (W) | Button |
 | Combat | Map (M), automap (=) | Buttons |
 | Spell or item "On who?", Who will, element choice, Lloyd's Beacon | Cancel | ESC button |
 | Other Options, difficulty, a new game whose save failed | Cancel (in the last, any click retries) | ESC button |
@@ -73,7 +73,10 @@ Checked in the input tables and [controls](controls.md).
 | Names, save names, Event words and mirrors | Typing, with its Enter and Escape | Stays on the keyboard |
 
 Reachable another way, so left alone: Quests paging (Up and Down have buttons),
-the smith's R, and duplicate Enter, Space and letter shortcuts. Host keys
+the smith's R, and duplicate Enter, Space and letter shortcuts. Space joins two
+actions in one input, interacting and then waiting; the mouse has both, as a click on
+the view and the Wait button, but as two inputs, so the combination stays a keyboard
+shortcut. Host keys
 (Alt+Enter, F11, Ctrl+Q), F9 and the hidden panel clocks are not player actions of
 the interface. The Russian program has no key for Wait or the combat Map; the
 buttons give it both.
@@ -140,12 +143,18 @@ buttons give it both.
 10. **Damage numbers** are a separate cosmetic list, fed where the result is already
     published, never read back by rules and never saved. The unit is one number per
     resolved attack and victim: the damage applied after resistances, even above the
-    target's remaining hit points. A melee attack with several blows is one number,
-    because the rules add the blows before resistance.
-    - Each entry has the operation, victim, ordinal, value, place and start. The
-      identity stops the repeated publications of one injury (before and after the
-      hit points change, or the accumulated list of a monster's sequence) from
-      showing it twice. A newer number on the same victim replaces the older one.
+    target's remaining hit points. A member's melee attack with several blows is one
+    number, because the rules add the blows before resistance.
+    - Each injury is identified by its operation, source, victim and index in that
+      operation, kept when it is published again (before and after the hit points
+      change, or in the accumulated list of a monster's sequence), so it counts once.
+      The attack number alone is not enough: a monster's natural 20 can hurt the same
+      victim twice in one attack. Those two add up in one number; a later attack on
+      the same victim replaces it.
+    - Monster shots, in exploration and in combat, publish each injury with only its
+      source and victim; the amounts come later, together. The amount and identity
+      travel with the individual publication, or the numbers would replace each other
+      before any is drawn.
     - `HitZeroDamage` alone does not mean 0: it also covers a cast without a target,
       sleep and control spells and a spell with no effect on that species. The 0
       appears only for damage that reached the target and was resisted completely.
@@ -153,11 +162,11 @@ buttons give it both.
       or drawn again.
     - Terrain damage differs per member, but `XeenTerrainArrivalCandidate` drops each
       member's amount. It keeps them until the arrival is published. Trap and event
-      injuries are shown at their final publication, not at intermediate steps.
+      injuries are published one member at a time, and each number goes with its own.
     - The place over a monster comes from its drawn position, for all twelve slots a
       spell can reach, and is taken before a dead monster leaves the scene. The
-      original splat cannot carry this: it has three rows and ignores spells, purely
-      elemental hits and kills.
+      original splat cannot carry this: it has three rows, ignores spells and purely
+      elemental hits, and is cleared when the monster dies.
     - Numbers expire on the presentation clock and extend no hold, so Quick Fight
       keeps its pace.
 11. **Buttons.** Drawn by the project in the stone style, with no original art copied,
@@ -166,8 +175,8 @@ buttons give it both.
     Map at 234..271 and Auto at 273..310 (y 138..147). ESC buttons reuse the resource
     the other dialogs draw; "On who?" becomes {228,106,319,146} with the button at
     (288,109). The element window has no room in its row of four, so it grows to the
-    right. The Bank's pad is {142,46,226,136}; Town Portal and Teleport need another
-    place, because it would cover the town names and the question. A pad key sends
+    right. The Bank's pad is {142,46,226,136}. In Town Portal it would cover the town
+    names, so it needs another place; Teleport's gets its own sketch. A pad key sends
     what its keyboard key sends, including a cancel that costs the spell.
 12. **Clicks in pages** need more than `anyClick`, which only acknowledges, and
     cutscenes ignore the mouse. A click sends the key that the page accepts at that
@@ -205,7 +214,7 @@ setup screen. No part is released alone: Enhanced comes complete.
 | The input loop changes Original | Gestures sit behind the switch; the existing input, scheduling and frame tests pass unchanged, except the one that expects Shift+F11 to change the filter |
 | A drag delivers a stale or duplicated action | Certificate checked at the drop; tests for dialog change, focus loss, second button, queued keys and controller disconnection |
 | A swap loses or duplicates an item | One prepared change; tests over every pair of slots, cursed items, full packs and a refusal after the first removal |
-| A number is wrong, doubled or invented | Identity per injury; tests per source for hit, miss, full resistance, no target and control spells |
+| A number is wrong, doubled or invented | Identity per injury; tests per source for hit, miss, full resistance, no target and control spells, a critical that hurts twice and two shooters on one member |
 | Numbers slow or alter combat | Same seed and inputs in both modes end in the same state, clock and random position |
 | Too much on a 320x200 screen | Sketches first; overlays never cover text being read |
 
@@ -224,11 +233,13 @@ and amend this plan first.
 - **Guard:** the same recorded input, limited to what means the same in both modes, and
   the same controlled clock give identical saves, time and random position. The new
   gestures are compared with the equivalent keys in Original. A comparison opened at a
-  Darkside smith ends like the same wait without it. Original frames keep their
+  Darkside smith ends like the same visit with presses that do nothing, at the same
+  instants and with the same sound state, because a held button stops the animation. Original frames keep their
   digests.
 - **Original data, end to end:** drag, give, swap and compare in and out of combat; a
   fight with melee, several attacks, shot, spell, control spell, full resistance, miss,
-  kill and monster damage; terrain and trap damage that differs per member; every ESC
+  kill and monster damage; terrain damage that differs per
+  member; a trap on two members in separate runs; every ESC
   button and number pad; the Russian program's attribute exchange, Wait and Map;
   a save made in Enhanced opened in Original and back.
 - Rendered frames of every new control, inspected in both languages.
