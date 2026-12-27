@@ -10,7 +10,13 @@ enum class XeenEnhancedText {
     Interface, Enhanced,
     Equip, Give, WrongClass, Cursed, TwoRings, TwoMedals, PackFull, NotNow, NotWearable, AlreadyWorn,
     ThisOne, Equipped, Change, ToHit, Damage, Elemental, Resistance, ArmorClass, Attributes, Special,
-    Classes, EquippedNow
+    Classes, EquippedNow,
+    Wait, Map, Auto, Automap,
+    Shoot, Cast, Rest, Bash, Dismiss, Quests, Info, QuickReference, ControlPanel,
+    QuickFight, Attack, Use, Run, Block, QuickFightOptions,
+    TurnLeft, Forward, TurnRight, StepLeft, Back, StepRight, Left, Up, Right, Down,
+    Light, Levitate, WalkOnWater, Clairvoyance, Bless, Heroism, HolyBonus, PowerShield,
+    FireResistance, ElectricityResistance, ColdResistance, PoisonResistance, SpellsLast
 };
 // In the program's own character set: ASCII or cp866.
 const std::string &xeenEnhancedText(XeenLanguage,XeenEnhancedText);

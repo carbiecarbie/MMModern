@@ -136,9 +136,27 @@ double-click, and press X for the right click.
 
 In the control panel, a click on the **Interface** line returns to Original.
 
-Enhanced also shows [damage numbers](player-guide.md#enhanced-interface).
+Enhanced also has a button or a click for what the original leaves to the keyboard.
+Each does what its key does, with the same cost when a spell is cancelled:
+
+| Mouse | Action |
+| --- | --- |
+| **Wait** in the stone below the view | Wait a turn, as W |
+| **Map** and **Auto** there, in combat | Open the map, and turn the automap on or off, as = |
+| **ESC** | Cancel "On who?", the choice of who will act, the element, Lloyd's Beacon, Other Options, the difficulty and a new game whose save failed |
+| Number pad | Type the Bank amount, the Town Portal or Teleport number, or the Battle Master's level and count; **Del** erases, **OK** confirms |
+| Click on a story, score or opening page, or on a service's notice | The key that the page takes at that moment. Where the original takes none, nothing |
+| Click outside the title menu | Close the menu |
+| Click on an attribute while exchanging, in Russian | Choose that attribute; the original's buttons do nothing there |
+| Rest the pointer on a main button for half a second | Its name and its key |
+
+Names, save names, passwords and mirror words are still typed. Enhanced also shows
+[damage numbers and the active spells](player-guide.md#enhanced-interface).
 
 ## Title and cutscenes
+
+Where this section says that a click does nothing in a page that takes a key, a click
+is that key in the [Enhanced interface](#enhanced-interface).
 
 At launch, the Darkside intro plays the full story until you have watched it to
 the World logo once, then a shorter sequence. Press Escape to skip the story;
@@ -175,7 +193,7 @@ letter for the same button, strafing moves to the х and ъ keys ([ and ]), and
 Ctrl+Left/Right turn. In text entry Left deletes. As in the Russian program,
 Wait has only Space, the Inn's E exit, Item to Gold's G and Lloyd's Beacon's T
 keys cannot be typed (у sets the beacon), Create's attribute-exchange rows work
-by key only, and the hidden panel clocks cannot be opened. The control panel has
+by key only (in Enhanced also by click), and the hidden panel clocks cannot be opened. The control panel has
 no Speech or Text switch and keeps the saved settings. Cutscenes keep the CD
 keys.
 

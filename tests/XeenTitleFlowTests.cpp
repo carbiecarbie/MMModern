@@ -45,6 +45,52 @@ void cutsceneMouse() {
  };
  check(SdlWindow().showInteractive(flow.frame(),"Cutscene ignores held mouse",h,[]{return true;},[&]{now+=20000000;return flow.update();}) && flow.done(),"native cutscene mouse policy");
 }
+// M124 Part C: in the Enhanced interface the same click skips the scene.
+void cutsceneClick(bool enhanced) {
+ std::uint64_t now=0;XeenCutscene scene;XeenCutscene::Segment s;s.name="skipped";s.frames=60;s.ticks=2;
+ s.compose=[](const auto &)->XeenCutscene::Frame{return {};};scene.segments.push_back(s);scene.closing=1;
+ XeenCutsceneFlow::Services providers;providers.clock=[&]{return now;};providers.read=[](const auto &){return std::vector<std::uint8_t>{};};
+ providers.draw=[](auto &,const auto &){};providers.audio=[](const auto &,auto){};providers.digitalBusy=[](auto){return false;};
+ XeenCutsceneFlow flow(std::move(scene),providers);unsigned cycles=0,actions=0;
+ SdlWindow::FrameUpdateHandler h=[](const auto &)->std::optional<IndexedFrame>{throw std::runtime_error("unversioned cutscene click");};
+ h.withPresentedInput=[&](const PlayerAction &action,auto,const auto &p){++actions;return flow.handle(action,p);};
+ h.enhancedControls=[&](const auto &,const auto &){return flow.enhancedControls();};
+ h.ignoreMouse=true;h.protectAllKeys=true;h.presentationClock=[&]{return now;};h.finished=[&]{return flow.done();};
+ h.displayedInput=[] {return std::optional<std::uint64_t>{1};};
+ h.acceptsFrame=[&](const auto &p){return flow.acceptsFrame(p);};h.acceptsInputFrame=[&](const auto &p){return flow.acceptsInput(p);};
+ h.frameCurrent=[&]{return flow.current();};h.inputContext=[&](const auto &p){return flow.inputContext(p);};
+ h.framePresented=[&](const auto &p){flow.presented(p);};h.completeInputHandoff=[&](const auto &p){flow.completeInput(p);};
+ h.beginCycle=[&](auto) {
+  check(++cycles<2000,"clicked cutscene never ends");
+  if(cycles==5){SDL_Event e{};e.type=SDL_MOUSEBUTTONDOWN;e.button.button=SDL_BUTTON_LEFT;sdl_mouse_test::position(e.button,160,100);e.button.timestamp=SDL_GetTicks();check(SDL_PushEvent(&e)==1,"cutscene click");
+   e.type=SDL_MOUSEBUTTONUP;check(SDL_PushEvent(&e)==1,"cutscene release");}
+ };
+ SdlWindow::useInterfaceMode(enhanced?InterfaceMode::Enhanced:InterfaceMode::Original);
+ const bool shown=SdlWindow().showInteractive(flow.frame(),"Cutscene click",h,[]{return true;},[&]{now+=20000000;return flow.update();});
+ SdlWindow::useInterfaceMode(InterfaceMode::Original);
+ check(shown && flow.done() && actions==(enhanced?1u:0u),"clicks taken by a cutscene");
+ check(enhanced==(now<2000000000ull),"a click ends the scene only in the Enhanced interface");
+}
+// While a scene that takes no key is still on screen, a click does not
+// answer the page that comes next.
+void cutscenePageClick() {
+ using I=XeenCutscene::Segment::Input;std::uint64_t now=0;XeenCutscene scene;
+ for(const auto input:{I::Ignore,I::Keyboard,I::Escape,I::Escape}) {
+  XeenCutscene::Segment s;s.name="page";s.frames=2;s.ticks=2;s.input=input;s.compose=[](const auto &)->XeenCutscene::Frame{return {};};scene.segments.push_back(s);
+ }
+ scene.closing=4;
+ XeenCutsceneFlow::Services providers;providers.clock=[&]{return now;};providers.read=[](const auto &){return std::vector<std::uint8_t>{};};
+ providers.draw=[](auto &,const auto &){};providers.audio=[](const auto &,auto){};providers.digitalBusy=[](auto){return false;};
+ XeenCutsceneFlow flow(std::move(scene),providers);auto previous=flow.frame().presentation();bool waited=false,page=false;
+ for(unsigned n=0;n<4000 && !page;++n) {
+  flow.presented(flow.frame().presentation());flow.completeInput(flow.frame().presentation());
+  now+=1000000;flow.update();
+  const auto shown=flow.enhancedControls();const bool prepared=&flow.cutscene().segments[1].name==&flow.segmentName();
+  if(!shown && prepared)waited=true;
+  if(shown){check(prepared,"a click in a scene without input");page=true;}
+ }
+ check(waited && page,"a page took a click before it was shown");
+}
 struct Driver {
  // Several simultaneous ten-save chooser fixtures exceed the Windows Debug
  // stack after v9 adds roster awards. Keep these test owners on the heap.
@@ -516,7 +562,7 @@ int main(int argc,char **argv){try {
  const auto retired=empty.flow.frame().presentation();empty.flow.close();
  check(!empty.flow.current() && !empty.flow.acceptsFrame(retired) && !empty.flow.handle(DialogKeyAction{'s'},retired),"closed title callbacks retained authority");
  section("titleFlow");
- cutsceneMouse();
+ cutsceneMouse();cutsceneClick(false);cutsceneClick(true);cutscenePageClick();
  }
  const auto nativeBegan=std::chrono::steady_clock::now();titleApplicationControls(argv[1],argc>2?argv[2]:nullptr,part);
  std::cerr<<"titleApplicationControls: "<<std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-nativeBegan).count()<<" ms\n";

@@ -19,6 +19,7 @@ Steps, one per line or separated by ';' ('#' starts a comment):
   click X Y           left click, in the game's 320x200 coordinates
   dclick X Y          double click
   rclick X Y          right click
+  move X Y            rest the pointer there, for example to see a hint
   drag X Y X2 Y2      press, move, take a picture, release
   wait SECONDS        let animations, speech or monsters run
   save                F9, then list the save fields changed since the last one
@@ -273,6 +274,10 @@ class Game:
         elif verb == "dclick" and len(words) == 2:
             x, y = self.point(int(words[0]), int(words[1]))
             self.x("xdotool", "mousemove", "--window", self.window, x, y, "click", "--repeat", "2", "--delay", "200", "1")
+        elif verb == "move" and len(words) == 2:
+            x, y = self.point(int(words[0]), int(words[1]))
+            self.x("xdotool", "mousemove", "--window", self.window, x, y)
+            time.sleep(1)
         elif verb == "rclick" and len(words) == 2:
             x, y = self.point(int(words[0]), int(words[1]))
             self.x("xdotool", "mousemove", "--window", self.window, x, y, "click", "3")

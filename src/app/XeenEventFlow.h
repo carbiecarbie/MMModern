@@ -18,6 +18,7 @@
 #include "app/XeenEncounterFlow.h"
 #include <memory>
 #include "core/DamageNumbers.h"
+#include "core/EnhancedControls.h"
 #include "core/InputContext.h"
 #include "games/xeen/XeenTextInput.h"
 #include "games/xeen/XeenCharacterCreation.h"
@@ -158,6 +159,10 @@ public:
 	std::optional<ItemDetailsView> itemDetailsView(std::uint64_t item, std::optional<unsigned> portrait) const;
 	// M124 Enhanced: the damage noted since the last call, as pictures.
 	DamageNumberViews damageNumberViews(bool wanted) const;
+	// M124 Enhanced: the buttons and windows it adds to the shown frame, the
+	// same object while they are the same, and the name of the one at a point.
+	std::shared_ptr<const EnhancedControls> enhancedControls(const IndexedFrame &shown, const InputContext &context);
+	std::optional<MouseHint> mouseHint(int x, int y, const IndexedFrame &shown, const InputContext &context);
 	std::function<std::optional<std::array<int,4>>(const XeenDrawnMonster &)> monsterBounds;
 	// Explicit single-writer notification, including byte-identical owner replacement.
 	void invalidateInventory();
@@ -558,6 +563,21 @@ private:
 	IndexedFrame drawQuickFightOptions(const IndexedFrame &) const;
 	IndexedFrame handleQuickFightOptions(const PlayerAction &);
 	IndexedFrame _summaryUnderlay;
+	// What Info covers, for the wider Enhanced one (M124), and its draws so far.
+	mutable IndexedFrame _infoUnderlay;
+	mutable unsigned _infoDraws=0;
+	struct EnhancedState {
+		enum class Screen { None, Strip, OnWhom, Element, WhoWill, Beacon, TownPortal, Teleport, Bank,Arena, Notice, Info } screen=Screen::None;
+		unsigned detail=0;
+		bool behind=false; // The strip still shows beside a window.
+		std::array<std::uint8_t,768> palette{};
+		std::shared_ptr<const EnhancedControls> controls;
+		// The stone under the strip as the main screen last showed it, its
+		// brightness there, and whether combat's buttons stood on it.
+		std::vector<std::uint8_t> stone;
+		unsigned brightness=0,stoneDetail=0;
+	} _enhanced;
+	std::string wizardEyeName() const;
 	XeenJournalUi _journalUi;
 	std::vector<std::string> _journalStrings;
 	void openJournal(bool awards);

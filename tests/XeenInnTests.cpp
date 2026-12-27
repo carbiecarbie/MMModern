@@ -436,7 +436,11 @@ void createTiming(Inputs &in) {
     check(out.size()==33 && inLevels.size()==33 && v.w.sessionState().journeyRandom()==random,"return uses two argument-four fades without RNG");
 }
 void createReturnRecovery(Inputs &in) {
-    auto s=source(in,28);Visit v(in,s);v.sign();
+    auto s=source(in,28);Visit v(in,s);
+    // M124 Enhanced: the stone button of the main screen stays out of the Inn.
+    const auto added=[&]{return v.flow->enhancedControls(v.flow->frame(),v.flow->inputContext(v.flow->frame().presentation()));};
+    const auto wait=added();check(wait && wait->buttons.size()==1,"Wait beside the tavern door");
+    v.sign();check(!added(),"Wait drawn in the Inn");
     enterCreate(v);XeenInnTestAccess::staleRoll(*v.flow);v.present(XeenInnTestAccess::refresh(*v.flow));
     v.key('r');v.key(InputKey::Space);const auto ending=v.w.sessionState().journeyRandom();
     auto before=v.saves.back();before.journey->random=ending;unsigned attempts=0;const auto save=v.flow->saveInn;

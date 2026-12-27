@@ -160,6 +160,8 @@ switch whenever you like.
 
 You can then drag items to a portrait to equip or give them, double-click to
 equip or remove, and right-click to compare an item with what is equipped.
+Everything but typed names and words has a button or a click: Wait, the map in
+combat, the number pads and an ESC button wherever the original only takes the key.
 [Controls](controls.md#enhanced-interface) lists every action.
 
 Damage appears for a second as a number: white above a monster, red on the
@@ -167,6 +169,12 @@ portrait of a party member. It counts blows, shots, spells, traps and dangerous
 ground. A 0 means the damage was resisted completely; a miss shows nothing. To
 play without them, turn off **Damage numbers** in the launcher or the Linux
 setup screen, or set `damage_numbers=off` in `window.ini`.
+
+Resting the pointer on a button of the main screen shows its name and key. Turn it
+off with **Mouse hints** in the same places, or `mouse_hints=off`.
+
+Info also lists Bless, Heroism, Holy Bonus, Power Shield and Wizard Eye while they
+are active, beside the spells the original already lists there.
 
 ## Russian
 

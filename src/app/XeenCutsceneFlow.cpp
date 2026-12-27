@@ -1,4 +1,5 @@
 #include "app/XeenCutsceneFlow.h"
+#include "app/XeenEnhancedControls.h"
 #include "app/XeenAudio.h"
 #include "formats/xeen/XeenAssetSource.h"
 #include "formats/xeen/XeenCompressedFrame.h"
@@ -141,7 +142,7 @@ void XeenCutsceneFlow::compose() {
 void XeenCutsceneFlow::presented(const IndexedFrame::Presentation &p) {
  if(!acceptsFrame(p))throw std::logic_error("Stale cutscene presentation");
  if(!_publicationReady)return; // A redraw of the previous upload cannot acquire prepared content.
- if(_acquired)return;_acquired=true;trace("flip");
+ if(_acquired)return;_acquired=true;_shown=_segment;trace("flip");
  const auto &s=_scene.segments[_segment];const auto now=_services.clock();
  if(_holdPublication){_holdPublication=false;return;}
  if(_fade) {
@@ -177,6 +178,19 @@ std::optional<IndexedFrame> XeenCutsceneFlow::handle(const PlayerAction &action,
  if(auto k=std::get_if<DialogKeyAction>(&action))_keys.push_back(k->key);
  else if(std::holds_alternative<CancelInteractionAction>(action))_keys.push_back(27);
  return {};
+}
+std::shared_ptr<const EnhancedControls> XeenCutsceneFlow::enhancedControls() const {
+ static const std::shared_ptr<const EnhancedControls> escape=xeenClickControls(InputKey::Escape),any=xeenClickControls(InputKey::Enter);
+ if(_done || _closed)return {};
+ // A click answers what is on screen, never the page still to be shown.
+ const auto input=_scene.segments[_segment].input;
+ if(_shown!=_segment && (input!=XeenCutscene::Segment::Input::Escape || _scene.segments[_shown].input!=input))return {};
+ switch(input) {
+ case XeenCutscene::Segment::Input::Escape:return _segment<_scene.closing?escape:nullptr;
+ case XeenCutscene::Segment::Input::Keyboard:case XeenCutscene::Segment::Input::BoundaryHold:return any;
+ case XeenCutscene::Segment::Input::Scroll:return _terminal?nullptr:any;
+ default:return {};
+ }
 }
 bool XeenCutsceneFlow::poll() {
  using I=XeenCutscene::Segment::Input;const auto &s=_scene.segments[_segment];

@@ -34,6 +34,8 @@ std::optional<XeenSessionEntry> showTitle(XeenTitleFlow &flow,XeenAssetSource &a
  handler.failed=[&]{flow.close();};handler.closed=[&]{flow.close();};
  handler.protectAllKeys=true;handler.cursorImage=[&]{return assets.cursorImage(XeenSceneArchive::DarksideOnly);};
  handler.keyboard=assets.uiText().keyboard();
+ handler.enhancedControls=[&](const auto &shown,const auto &){return flow.enhancedControls(shown);};
+ handler.mouseHint=[&](int x,int y,const auto &shown,const auto &context){return flow.mouseHint(x,y,shown,context);};
  handler.nextPresentationDeadline=[&]{auto next=flow.nextPresentationDeadline();const auto sound=audio.deadline();if(sound && (!next||*sound<*next))next=sound;return next;};
  handler.drawButton=[&](IndexedFrame &frame,const InputButton &button){flow.drawButton(frame,button);};
  if(!SdlWindow().showInteractive(flow.frame(),"MMModern",handler,[]{return true;},
@@ -49,6 +51,7 @@ bool showCutscene(XeenCutsceneFlow &flow,XeenAssetSource &assets,XeenAudio &audi
  if(flow.cutscene().timedControlQuit)h.cutsceneControlQuitReady=[&]{return flow.controlQuitReady();};
  h.acceptsFrame=[&](const auto &p){return flow.acceptsFrame(p);};h.acceptsInputFrame=[&](const auto &p){return flow.acceptsInput(p);};
  h.inputContext=[&](const auto &p){return flow.inputContext(p);};h.framePresented=[&](const auto &p){flow.presented(p);};
+ h.enhancedControls=[&](const auto &,const auto &){return flow.enhancedControls();};
  h.completeInputHandoff=[&](const auto &p){flow.completeInput(p);};h.frameCurrent=[&]{return flow.current();};h.finished=[&]{return flow.done();};
  h.failed=[&]{flow.close();};h.closed=[&]{flow.close();};
  h.cursorImage=[&]{return assets.cursorImage(XeenSceneArchive::DarksideOnly);}; // Native pointer hidden; context suppresses the game pointer.

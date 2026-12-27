@@ -1,4 +1,5 @@
 #include "app/XeenTitleFlow.h"
+#include "app/XeenEnhancedControls.h"
 #include "formats/xeen/XeenSaveFormat.h"
 #include "formats/xeen/XeenAssetSource.h"
 #include "games/xeen/XeenEnhancedText.h"
@@ -346,6 +347,23 @@ void XeenTitleFlow::render(bool semantic) {
 InputContext XeenTitleFlow::inputContext(const IndexedFrame::Presentation &origin) const {
  InputContext context;context.contextId=_context;context.readyForAction=acceptsInput(origin) && !_entry && _fadeLevel==128 && _fadeAcquired && !_firstTitle;
  context.dialog=std::make_shared<DialogInput>(dialog());return context;
+}
+std::shared_ptr<const EnhancedControls> XeenTitleFlow::enhancedControls(const IndexedFrame &shown) {
+ if(_controlsScreen==_screen && _controlsPalette==shown.palette)return _controls;
+ const XeenControlArt art{_services.text,_services.font,shown,_services.draw,!_services.panel};
+ std::shared_ptr<const EnhancedControls> controls;
+ switch(_screen) {
+ case Screen::Menu:controls=xeenClickControls(InputKey::Escape);break;
+ case Screen::Other:controls=xeenOtherOptionsControls(art,unsigned(endingRows().size()));break;
+ case Screen::Difficulty:controls=xeenDifficultyControls(art);break;
+ case Screen::PublicationFailure:controls=xeenSaveFailureControls(art);break;
+ default:break;
+ }
+ _controlsScreen=_screen;_controlsPalette=shown.palette;_controls=std::move(controls);
+ return _controls;
+}
+std::optional<MouseHint> XeenTitleFlow::mouseHint(int x,int y,const IndexedFrame &shown,const InputContext &context) {
+ return xeenMouseHint(_services.text.language(),_services.font,_services.text.keyboard().get(),enhancedControls(shown).get(),context,x,y);
 }
 void XeenTitleFlow::presented(const IndexedFrame::Presentation &p) {
  if(!acceptsFrame(p))throw std::logic_error("Stale title presentation");

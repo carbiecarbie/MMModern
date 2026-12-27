@@ -1,7 +1,7 @@
 # Milestone 124 plan - Enhanced mode
 
 **Tier A. Status: design and sketches approved by the maintainer on 2026-12-27.
-Parts A and B implemented the same day; Part C not authorized.** Step 1.2 of the
+Parts A, B and C implemented the same day; play-test and acceptance pending.** Step 1.2 of the
 [road to 1.5](roadmap.md#15-enhanced). The design comes from reading the code
 at `b5c9ed4`, before anything was built.
 
@@ -65,11 +65,11 @@ Checked in the input tables and [controls](controls.md).
 | Spell or item "On who?", Who will, element choice, Lloyd's Beacon | Cancel | ESC button |
 | Other Options, difficulty, a new game whose save failed | Cancel (in the last, any click retries) | ESC button |
 | Title menu | Escape hides the menu and shows the title picture | Click outside its buttons |
-| Bank amount, Town Portal, Teleport | Digits, erase, confirm, cancel | Number pad |
+| Bank amount, Town Portal, Teleport, the Battle Master's level and count | Digits, erase, confirm, cancel | Number pad |
 | Attribute exchange in Create, Russian program | The second attribute: its buttons send Latin letters that the program does not accept | The click chooses the attribute |
 | Intro and story skip, score and World opening pages | Escape or any key | Click |
 | Service failure notices | Enter, Escape | Click |
-| Temple upgrade notice | Escape only | ESC button |
+| Temple upgrade notice | Escape only | Click; it also ends by itself at the next pass |
 | Names, save names, Event words and mirrors | Typing, with its Enter and Escape | Stays on the keyboard |
 
 Reachable another way, so left alone: Quests paging (Up and Down have buttons),
@@ -181,8 +181,10 @@ buttons give it both.
     the other dialogs draw; "On who?" becomes {228,106,319,146} with the button at
     (288,109). The element window has no room in its row of four, so it grows to the
     right. The Bank's pad is {142,46,226,136}. In Town Portal it would cover the town
-    names, so it needs another place; Teleport's gets its own sketch. A pad key sends
-    what its keyboard key sends, including a cancel that costs the spell.
+    names, so it needs another place; Teleport's gets its own sketch, and the Battle
+    Master's stands in the same place. A pad key sends what its keyboard key sends,
+    including a travel cancel, which costs the spell. The strip belongs to the main
+    screen: the Inn and the endings do not show it.
 12. **Clicks in pages** need more than `anyClick`, which only acknowledges, and
     cutscenes ignore the mouse. A click sends the key that the page accepts at that
     moment: Escape where only Escape skips, an ordinary key in keyboard, hold and

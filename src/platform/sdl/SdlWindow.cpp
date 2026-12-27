@@ -46,6 +46,7 @@ constexpr int itemDragDistance = 4;
 constexpr std::uint64_t damageDuration = 1000000000;
 constexpr std::uint32_t itemDoubleClickTime = 500;
 constexpr int itemNameX = 9, itemNameY = 3;
+constexpr std::uint64_t hintDelay = 500000000;
 // Marks the button release that a lost controller makes for the player: it
 // ends a press as ever, but never a drag.
 constexpr Uint32 lostClickSource = SDL_TOUCH_MOUSEID - 1;
@@ -121,8 +122,17 @@ private:
 	OverlayImage image_;
 };
 
+void drawPicture(std::vector<std::uint32_t> &pixels, int width, int height, const EnhancedPicture &picture) {
+	for (int y = std::max(0, -picture.y); y < picture.image.height && picture.y + y < height; ++y)
+		for (int x = std::max(0, -picture.x); x < picture.image.width && picture.x + x < width; ++x)
+			if (const auto color = picture.image.pixels[std::size_t(y) * picture.image.width + x])
+				pixels[std::size_t(picture.y + y) * width + picture.x + x] = color;
+}
+
+// The frame with the Enhanced interface's controls over it (M124).
 bool uploadFrame(SDL_Texture *texture, const IndexedFrame &frame,
-		int expectedWidth, int expectedHeight, std::vector<std::uint32_t> &pixels) {
+		int expectedWidth, int expectedHeight, std::vector<std::uint32_t> &pixels,
+		const EnhancedControls *controls = nullptr, const EnhancedButton *pressed = nullptr) {
 	if (!frame.isValid() || frame.width != expectedWidth || frame.height != expectedHeight) {
 		std::cerr << "Invalid indexed framebuffer or changed dimensions.\n";
 		return false;
@@ -135,6 +145,8 @@ bool uploadFrame(SDL_Texture *texture, const IndexedFrame &frame,
 			(static_cast<std::uint32_t>(frame.palette[paletteOffset + 1]) << 8) |
 			frame.palette[paletteOffset + 2];
 	}
+	if (controls) for (const auto &picture : controls->pictures) drawPicture(pixels, frame.width, frame.height, picture);
+	if (pressed) drawPicture(pixels, frame.width, frame.height, pressed->pressed);
 	if (SDL_UpdateTexture(texture, nullptr, pixels.data(),
 			frame.width * static_cast<int>(sizeof(std::uint32_t))) != 0) {
 		std::cerr << "SDL_UpdateTexture failed: " << SDL_GetError() << '\n';
@@ -528,6 +540,18 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
     std::vector<ShownDamage> shownDamage;
     std::uint64_t damagePlace=0;
     bool sceneDamage=false,portraitDamage=false;
+    // M124 Enhanced: the controls in the uploaded picture, the one held down,
+    // and the name of the button where the pointer rests.
+    std::shared_ptr<const EnhancedControls> controls;
+    const EnhancedButton *pressedControl=nullptr;
+    bool controlsFailed=false;
+    std::optional<MouseHint> hint;
+    OverlayTexture hintPicture;
+    std::uint64_t hintContext=0;
+    std::pair<int,int> hintPoint;
+    std::optional<std::uint64_t> hintDue; // None once asked, until the pointer moves.
+    bool hintPointKnown=false,hintPressed=false; // A press ends it until the pointer moves.
+    const auto closeHint=[&] {hint.reset();hintPicture.clear();};
     const auto drawOverlays = [&](PictureRect rect, std::optional<std::pair<int,int>> mouse) {
         const auto draw = [&](SDL_Texture *overlay, int x, int y, int w, int h) {
             const int left = x * rect.width / initialFrame.width;
@@ -582,6 +606,12 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         } catch (const std::exception &error) {
             cancelItemPress();closeItemDetails();
             std::cerr << "Item gesture ended: " << error.what() << '\n';
+        }
+        if (hint && hintPicture.texture()) try {
+            draw(hintPicture.texture(), hint->picture.x, hint->picture.y, hintPicture.width(), hintPicture.height());
+        } catch (const std::exception &error) {
+            closeHint();
+            std::cerr << "Hint ended: " << error.what() << '\n';
         }
         if (labelUntil && hostNow() >= *labelUntil) labelUntil.reset();
         if (labelUntil && resources.label)
@@ -672,7 +702,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
 		const auto bound = supplied.presentation();
 		if (!accepts(bound)) return true;
 		const auto &content = bound ? *bound : supplied;
-		if (!uploadFrame(texture, content, initialFrame.width, initialFrame.height, pixels)) return false;
+		if (!uploadFrame(texture, content, initialFrame.width, initialFrame.height, pixels, controls.get(), pressedControl)) return false;
 		displayContent=content;
 		uploadedFrame = bound;
 		uploaded = true;
@@ -699,7 +729,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
 	bool spaceDown = false, blockDown = false, revisitDown = false, inspectDown = false;
 	std::array<bool,SDL_NUM_SCANCODES> journeyKeys{};
 	std::uint32_t readyAt = SDL_GetTicks();
-    struct PendingAction { PlayerAction action; std::uint64_t context; bool repeat; std::optional<InputButton> button; int scan=0; std::uint64_t press=0; unsigned mouse=0; std::optional<SDL_KeyboardEvent> key; };
+    struct PendingAction { PlayerAction action; std::uint64_t context; bool repeat; std::optional<InputButton> button; int scan=0; std::uint64_t press=0; unsigned mouse=0; std::optional<SDL_KeyboardEvent> key; bool enhanced=false; };
     std::deque<PendingAction> pendingActions;
     struct HeldKey {
         std::optional<PlayerAction> action;
@@ -712,7 +742,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
     std::array<HeldKey,SDL_NUM_SCANCODES> heldKeys{};
     std::uint64_t pressIdentity=0,lastRepeat=0,heldContext=0;
     Uint16 heldModifiers=0;
-    struct StrictMouse {PlayerAction action;std::optional<std::uint64_t> input;IndexedFrame::Presentation frame;std::uint64_t context;};
+    struct StrictMouse {PlayerAction action;std::optional<std::uint64_t> input;IndexedFrame::Presentation frame;std::uint64_t context;bool enhanced=false;};
     std::optional<StrictMouse> strictMouse;
     std::optional<InputButton> mouseFeedback;
     bool actionUsed = false;
@@ -791,10 +821,67 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         return handler.acceptsInputFrame ? handler.acceptsInputFrame(origin) :
             uploaded && uploadedFrame == origin && accepts(origin);
     };
+    const auto redrawPicture = [&](const IndexedFrame &frame) {
+        return uploadFrame(texture,frame,initialFrame.width,initialFrame.height,pixels,controls.get(),pressedControl);
+    };
     const auto restoreMouseFeedback = [&] {
-        if(!mouseFeedback)return;
-        if(!uploadFrame(texture,displayContent,initialFrame.width,initialFrame.height,pixels))throw std::runtime_error("Mouse feedback restoration failed");
+        if(!mouseFeedback && !pressedControl)return;
+        pressedControl=nullptr;
+        if(!redrawPicture(displayContent))throw std::runtime_error("Mouse feedback restoration failed");
         present();mouseFeedback.reset();
+    };
+    const auto askControls = [&](const InputContext &context) -> std::shared_ptr<const EnhancedControls> {
+        if(controlsFailed || !handler.enhancedControls || initialFrame.width!=320 || initialFrame.height!=200 ||
+            placement.placement.interfaceMode!=InterfaceMode::Enhanced)return {};
+        try {return handler.enhancedControls(displayContent,context);}
+        catch(const std::exception &error) {
+            // Without them the screen is the Original one; the game goes on.
+            controlsFailed=true;
+            std::cerr<<"Enhanced controls unavailable: "<<error.what()<<'\n';
+            return {};
+        }
+    };
+    // These uploads are only for the added controls: one that fails gives them
+    // up, and only the Original picture failing too ends the game.
+    const auto drawControls = [&] {
+        if(redrawPicture(displayContent))return;
+        controlsFailed=true;controls.reset();pressedControl=nullptr;
+        std::cerr<<"Enhanced controls unavailable: "<<SDL_GetError()<<'\n';
+        if(!redrawPicture(displayContent))throw std::runtime_error("Frame upload failed");
+    };
+    // Before each presentation: the controls of the frame about to be shown.
+    const auto refreshControls = [&] {
+        auto wanted=askControls(contextFor(presentedFrame));
+        if(wanted==controls)return;
+        controls=std::move(wanted);pressedControl=nullptr;
+        if(!mouseFeedback)drawControls();
+    };
+    const auto pressControl = [&](const EnhancedButton &button) {
+        pressedControl=&button;drawControls();
+        present();
+    };
+    const auto refreshHint = [&] {
+        const bool wanted=placement.placement.interfaceMode==InterfaceMode::Enhanced && placement.placement.mouseHints &&
+            handler.mouseHint && !mouseButtons && !itemPress && !itemDetails;
+        const auto point=wanted?cursorPoint():std::nullopt;
+        if(!point) {closeHint();hintPointKnown=false;hintDue.reset();return;}
+        if(hintPressed) {hintPressed=false;hintPointKnown=true;hintPoint=*point;hintDue.reset();}
+        const auto context=contextFor(presentedFrame);
+        if(hint && (hintContext!=context.contextId || *point!=hintPoint))closeHint();
+        const auto now=hostNow();
+        if(!hintPointKnown || *point!=hintPoint) {
+            hintPointKnown=true;hintPoint=*point;hintDue=PresentationClock::checkedAdd(now,hintDelay);
+        }
+        if(hint || !hintDue || now<*hintDue)return;
+        hintDue.reset();
+        try {
+            hint=handler.mouseHint(point->first,point->second,displayContent,context);
+            hintContext=context.contextId;
+            if(hint)hintPicture.set(renderer,std::move(hint->picture.image));
+        } catch(const std::exception &error) {
+            closeHint();
+            std::cerr<<"Hint unavailable: "<<error.what()<<'\n';
+        }
     };
     const auto feedback = [&](const InputButton &button,const IndexedFrame::Presentation &origin,bool restore=true) {
         if(handler.drawButton && inputCurrent(origin)) {
@@ -810,7 +897,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
                 present();
             };
             const auto presentButton=[&](const IndexedFrame &frame) {
-                if(!uploadFrame(texture,frame,initialFrame.width,initialFrame.height,pixels))
+                if(!redrawPicture(frame))
                     throw std::runtime_error("Button feedback upload failed");
                 presentButtonTexture();
             };
@@ -1006,7 +1093,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
                     SDL_SetTextureBlendMode(resources.cursor,SDL_BLENDMODE_BLEND);
                 }
                 createLabelTexture();
-                shownDamage.clear();
+                shownDamage.clear();closeHint();
                 try {itemName.rebuild(renderer);itemLabel.rebuild(renderer);itemWindow.rebuild(renderer);}
                 catch(const std::exception &error) {
                     cancelItemPress();closeItemDetails();
@@ -1015,7 +1102,18 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             }
             return;
         }
-        if(handler.ignoreMouse && (event.type==SDL_MOUSEBUTTONDOWN || event.type==SDL_MOUSEBUTTONUP))return;
+        if(handler.ignoreMouse && (event.type==SDL_MOUSEBUTTONDOWN || event.type==SDL_MOUSEBUTTONUP)) {
+            // M124 Enhanced: a click in a page is the key it takes now, sent as
+            // that key is. The page still knows nothing of the mouse.
+            if(event.type==SDL_MOUSEBUTTONUP || (event.button.button!=SDL_BUTTON_LEFT && event.button.button!=SDL_BUTTON_RIGHT))return;
+            const auto context=contextFor(batchFrame);
+            const auto page=askControls(context);
+            if(!page || !page->elsewhere || !context.readyForAction || !inputCurrent(batchFrame) || context.contextId!=batchContext.contextId ||
+                static_cast<std::int32_t>(event.button.timestamp-readyAt)<0)return;
+            if(!context.acceptsQueuedInput)deliver(*page->elsewhere,batchInput,batchFrame);
+            else if(pendingActions.size()<5)pendingActions.push_back({*page->elsewhere,context.contextId,false,{},0,0,0,{},true});
+            return;
+        }
         if(event.type==SDL_AUDIODEVICEREMOVED && !event.adevice.iscapture) {
             SdlAudioDevice::removed(event.adevice.which);return;
         }
@@ -1036,12 +1134,12 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             if(!event.key.repeat) {
                 auto &mode=placementMemory().placement.interfaceMode;
                 mode=mode==InterfaceMode::Enhanced?InterfaceMode::Original:InterfaceMode::Enhanced;savePlacement();
-                cancelItemPress();closeItemDetails();shownDamage.clear();
-                // Nor does one still waiting to be sent cross the switch.
-                const auto gesture=[](const PlayerAction &action){return std::holds_alternative<ItemGestureAction>(action);};
-                if(strictMouse && gesture(strictMouse->action))strictMouse.reset();
-                pendingActions.erase(std::remove_if(pendingActions.begin(),pendingActions.end(),
-                    [&](const auto &pending){return gesture(pending.action);}),pendingActions.end());
+                cancelItemPress();closeItemDetails();shownDamage.clear();closeHint();
+                // What only Enhanced takes and still waits to be sent, held
+                // down or not, does not cross the switch.
+                const auto enhanced=[](const auto &waiting){return waiting.enhanced || std::holds_alternative<ItemGestureAction>(waiting.action);};
+                if(strictMouse && enhanced(*strictMouse))strictMouse.reset();
+                pendingActions.erase(std::remove_if(pendingActions.begin(),pendingActions.end(),enhanced),pendingActions.end());
                 labelImage=pictureFilterLabelImage("Interface: "+std::string(interfaceLabel(mode)));
                 createLabelTexture();
                 labelUntil=PresentationClock::checkedAdd(hostNow(),labelDuration);
@@ -1077,6 +1175,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             return;
         }
         if(event.type==SDL_KEYDOWN)lastItemClick.reset();
+        if(event.type==SDL_KEYDOWN || event.type==SDL_MOUSEBUTTONDOWN) {closeHint();hintPressed=true;}
         if(itemDetails && itemDetailsInput(event,contextFor(batchFrame)))return;
         if (event.type == SDL_QUIT) {
             pendingActions.clear(); running = false;
@@ -1170,9 +1269,25 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
                 (action && std::get_if<DialogKeyAction>(&*action) ? context.dialog->button(std::get<DialogKeyAction>(*action).key) : std::nullopt) :
                 mouse ? xeenMainScreenButtonAt(mouseX,mouseY,context.mainScreen) :
                     xeenMainScreenKeyButton(action,inputKey(event.key,context),context.mainScreen);
+            // M124 Enhanced: its own buttons, and the clicks the screen ignores.
+            const EnhancedButton *control=nullptr;
+            bool enhanced=false;
+            if(mouse) {
+                const auto current=askControls(context);
+                control=current?current->at(mouseX,mouseY):nullptr;
+                // A button that is not in the picture yet, or no longer.
+                if((control || (controls && controls->at(mouseX,mouseY))) && current!=controls)return;
+                if(control || (!action && current && current->elsewhere)) {
+                    action=control?control->action:*current->elsewhere;button.reset();enhanced=true;
+                }
+            }
             // A Russian button whose value no dispatch case matches shows its
-            // press, then does nothing.
-            if(mouse && russianKeyboard && context.dialog && context.dialog->keySet && action)
+            // press, then does nothing. In Enhanced, the attribute exchange of
+            // Create takes the clicked attribute instead.
+            const bool exchange=context.dialog && context.dialog->keySet && std::string_view(context.dialog->keySet)=="CREATE_EXCHANGE" &&
+                placement.placement.interfaceMode==InterfaceMode::Enhanced;
+            enhanced|=mouse && exchange && russianKeyboard;
+            if(mouse && russianKeyboard && context.dialog && context.dialog->keySet && action && !control && !exchange)
                 if(auto *clicked=std::get_if<DialogKeyAction>(&*action))
                     clicked->key=russianKeyboard->click(context.dialog->keySet,clicked->key);
             if(!mouse && !context.dialog && !russianKeyboard && (event.key.keysym.mod & KMOD_CTRL)) {
@@ -1200,7 +1315,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             // M124: item rows of the Enhanced interface. The right button opens
             // the details; the left one, admitted exactly as the click it may
             // still become, waits for its release.
-            if(mouse && enhancedItems(context))if(const auto *row=context.dialog->itemAt(mouseX,mouseY)) {
+            if(mouse && !control && enhancedItems(context))if(const auto *row=context.dialog->itemAt(mouseX,mouseY)) {
                 const bool admitted=action && context.readyForAction && inputCurrent(batchFrame) &&
                     context.contextId==batchContext.contextId && static_cast<std::int32_t>(event.button.timestamp-readyAt)>=0;
                 if(event.button.button==SDL_BUTTON_RIGHT && handler.itemDetails) {
@@ -1238,9 +1353,11 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
                 if (dialogPresses && (!context.readyForAction || !inputCurrent(batchFrame) ||
                     static_cast<std::int32_t>(event.common.timestamp-readyAt)<0 || (!mouse && mouseButtons))) return;
                 if (mouse) {
-                    if (pendingActions.size() < 5) {
-                        if(button)feedback(*button,batchFrame,false);
-                        pendingActions.push_back({*action,context.contextId,false,{},0,0,SDL_BUTTON(event.button.button)});
+                    // An added button has the room of its key.
+                    if (pendingActions.size() < (control && (context.retainEventKeys || context.mainScreen==MainScreen::Exploration)?10u:5u)) {
+                        if(control)pressControl(*control);
+                        else if(button)feedback(*button,batchFrame,false);
+                        pendingActions.push_back({*action,context.contextId,false,{},0,0,SDL_BUTTON(event.button.button),{},enhanced});
                     }
                     return;
                 }
@@ -1280,8 +1397,9 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
                 if(context.dialog && context.readyForAction && inputCurrent(batchFrame) &&
                     context.contextId==batchContext.contextId && static_cast<std::int32_t>(event.button.timestamp-readyAt)>=0 && action)
                 {
-                    if(button)feedback(*button,batchFrame,false);
-                    strictMouse=StrictMouse{*action,batchInput,batchFrame,context.contextId};
+                    if(control)pressControl(*control);
+                    else if(button)feedback(*button,batchFrame,false);
+                    strictMouse=StrictMouse{*action,batchInput,batchFrame,context.contextId,enhanced};
                 }
                 return;
             }
@@ -1459,6 +1577,10 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             wait=std::min(wait,int(std::min<std::uint64_t>(1000,PresentationClock::ceilMilliseconds(*nextRepeat-repeatSample))));
         // M115 Part B: only while the right stick moves the pointer.
         if(controllerPointer && pointerAxesActive())wait=std::min(wait,controllerPointerWait);
+        if(hintDue && !hintPressed && !mouseButtons) {
+            const auto now=hostNow();
+            wait=std::min(wait,*hintDue<=now?0:int(PresentationClock::ceilMilliseconds(*hintDue-now)));
+        }
         if (SDL_WaitEventTimeout(&event, wait)) {
 			do {
 				dispatchEvent(event,batchInput,batchFrame,batchContext);
@@ -1556,6 +1678,8 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         if(itemPress && stickPointer())moveItemPress(keptPointer());
         refreshItemViews();
         refreshDamage();
+        refreshControls();
+        refreshHint();
 		present();
         if(mouseButtons)continue; // Release wait transports cursor pixels only.
 		if (handler.frameCurrent && !handler.frameCurrent()) throw std::runtime_error("Stale presented frame");

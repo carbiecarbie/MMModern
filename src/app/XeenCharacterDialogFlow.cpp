@@ -48,6 +48,7 @@ IndexedFrame XeenEventFlow::drawSummary(const IndexedFrame &base) const {
         return drawXeenMap(_world,_camera,_summaryUnderlay,_inventoryFont,dosText(),drawDialogSprite,_mapPhase,_mapName);
     if(*_summary==SummaryDialog::Info) {
         if(!_party.encounterContext)throw std::logic_error("Info requires gameplay context");
+        _infoUnderlay=base;++_infoDraws;
         return drawXeenPopup(base,_inventoryFont,xeenInfoPopup(dosText(),*_party.encounterContext));
     }
     std::vector<std::size_t> members;

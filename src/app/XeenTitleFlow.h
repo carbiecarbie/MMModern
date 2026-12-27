@@ -1,6 +1,7 @@
 #ifndef MMODERN_APP_XEEN_TITLE_FLOW_H
 #define MMODERN_APP_XEEN_TITLE_FLOW_H
 #include "app/XeenSession.h"
+#include "core/EnhancedControls.h"
 #include "core/InputContext.h"
 #include "games/xeen/XeenDialogView.h"
 #include "platform/XeenSaveFile.h"
@@ -45,6 +46,9 @@ public:
  InputContext inputContext(const IndexedFrame::Presentation &) const;
  bool acceptsFrame(const IndexedFrame::Presentation &p) const {return !_closed && p==_frame.presentation();}
  bool acceptsInput(const IndexedFrame::Presentation &p) const {return !_closed && p && p==_inputFrame;}
+ // M124 Enhanced: the way back that these screens give only to Escape.
+ std::shared_ptr<const EnhancedControls> enhancedControls(const IndexedFrame &shown);
+ std::optional<MouseHint> mouseHint(int x,int y,const IndexedFrame &shown,const InputContext &);
  void presented(const IndexedFrame::Presentation &p);
  void completeInput(const IndexedFrame::Presentation &p);
  std::optional<IndexedFrame> handle(const PlayerAction &,const IndexedFrame::Presentation &);
@@ -101,6 +105,9 @@ private:
  unsigned _fadeLevel=0,_fadeStep=4;
  bool _fadeAcquired=false,_animationAcquired=false;
  bool _closed=false;
+ std::shared_ptr<const EnhancedControls> _controls; // Of this screen and palette.
+ std::optional<Screen> _controlsScreen;
+ std::array<std::uint8_t,768> _controlsPalette{};
  bool _panelEnhanced=false; // The panel on screen has the Interface line.
  IndexedFrame _frame;
  IndexedFrame::Presentation _inputFrame;

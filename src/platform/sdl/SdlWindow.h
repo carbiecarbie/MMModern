@@ -3,6 +3,7 @@
 
 #include "core/IndexedFrame.h"
 #include "core/DamageNumbers.h"
+#include "core/EnhancedControls.h"
 #include "core/PlayerAction.h"
 #include "core/InputContext.h"
 #include "core/XeenKeyboard.h"
@@ -79,6 +80,11 @@ public:
         // M124 Enhanced: the damage dealt since the last call, asked for before
         // every presentation. Unless wanted, it is only forgotten.
         std::function<DamageNumberViews(bool wanted)> damageNumbers;
+        // M124 Enhanced: the controls it adds to the shown frame, asked for
+        // before every presentation and at a click; the same object while they
+        // are the same. The hint is asked for once the pointer rests.
+        std::function<std::shared_ptr<const EnhancedControls>(const IndexedFrame &shown,const InputContext &)> enhancedControls;
+        std::function<std::optional<MouseHint>(int x,int y,const IndexedFrame &shown,const InputContext &)> mouseHint;
 		bool protectAllKeys = false;
         // XEEN.EXE scene polls never read mouse buttons, including release waits.
         bool ignoreMouse = false;

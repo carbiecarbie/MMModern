@@ -1,6 +1,7 @@
 #ifndef MMODERN_XEEN_CUTSCENE_FLOW_H
 #define MMODERN_XEEN_CUTSCENE_FLOW_H
 #include "games/xeen/XeenCutscene.h"
+#include "core/EnhancedControls.h"
 #include "core/IndexedFrame.h"
 #include "core/InputContext.h"
 #include "core/PresentationClock.h"
@@ -43,13 +44,16 @@ public:
  void presented(const IndexedFrame::Presentation &);
  void completeInput(const IndexedFrame::Presentation &p) {if(acceptsFrame(p))_input=p;}
  std::optional<IndexedFrame> handle(const PlayerAction &,const IndexedFrame::Presentation &);
+ // M124 Enhanced: a click as the key this segment takes, or nothing.
+ std::shared_ptr<const EnhancedControls> enhancedControls() const;
  std::optional<IndexedFrame> update();
  std::optional<std::uint64_t> nextPresentationDeadline() const;
  const XeenCutscene &cutscene() const {return _scene;}
  const std::string &segmentName() const {return _scene.segments.at(_segment).name;}
 private:
  XeenCutscene _scene;Services _services;
- std::size_t _segment=0;unsigned _iteration=0,_level=128,_holdTicks=0;
+ std::size_t _segment=0,_shown=0; // The current one, and the one last seen.
+ unsigned _iteration=0,_level=128,_holdTicks=0;
  // EXE writer state cs:0xc08 persists between writes (0x188a7..0x188b8).
  XeenTextAlignment _textAlignment=XeenTextAlignment::Left;
  std::uint64_t _reset=0,_deadline=0;

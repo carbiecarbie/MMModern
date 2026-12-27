@@ -161,7 +161,20 @@ void waitsForAcknowledgment(Fixture &f,XeenArenaPhase p) {
     const auto input=f.flow->inputContext(f.flow->frame().presentation()).dialog;
     check(input && input->anyKey && input->anyClick,"Battle Master acknowledgement must accept ordinary keys/mouse");
 }
-void number(Fixture &f,const std::string &digits) {answer(f,TextInputAction{digits});answer(f,DialogKeyAction{InputKey::Enter});}
+void number(Fixture &f,const std::string &digits) {
+    // M124 Enhanced: the number pad beside the question types the same.
+    const auto pad=f.flow->enhancedControls(f.flow->frame(),f.flow->inputContext(f.flow->frame().presentation()));
+    check(pad && pad->buttons.size()==13,"Battle Master question without a number pad");
+    if(digits.size()==1) {
+        const EnhancedButton *digit=nullptr,*confirm=nullptr;
+        for(const auto &b:pad->buttons) {
+            if(const auto *text=std::get_if<TextInputAction>(&b.action);text && text->text==digits)digit=&b;
+            if(const auto *key=std::get_if<DialogKeyAction>(&b.action);key && key->key==InputKey::Enter)confirm=&b;
+        }
+        check(digit && confirm,"Number pad keys");answer(f,digit->action);answer(f,confirm->action);return;
+    }
+    answer(f,TextInputAction{digits});answer(f,DialogKeyAction{InputKey::Enter});
+}
 void generated(Fixture &f) {
     const auto time=*f.p.encounterContext;
     offer(f);answer(f,DialogKeyAction{'y'});phase(f,XeenArenaPhase::Level);

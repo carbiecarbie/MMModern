@@ -146,7 +146,7 @@ void layouts(XeenAssetSource &assets,const XeenLearnedSpellNames &names,const st
     const auto catalog=loadXeenItemCatalog(assets).catalog;
     const XeenItemPictures art{assets.uiText(),font,catalog,frame.palette};
     const XeenTextRenderer renderer(font);
-    for(unsigned id=0;id<=unsigned(T::EquippedNow);++id)
+    for(unsigned id=0;id<=unsigned(T::SpellsLast);++id)
         check(!xeenEnhancedText(assets.language(),T(id)).empty() && renderer.textWidth(xeenEnhancedText(assets.language(),T(id)),XeenFontSize::Reduced)>0,"missing word");
     auto c=knight();
     c.weapons[0]={66,1,3,1};c.armor[0]={86,8,0,2};c.armor[1]={35,2,0,3};

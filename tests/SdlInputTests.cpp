@@ -762,6 +762,115 @@ void damageNumbers(){
  expect(!count(off,&Seen::monster) && std::none_of(asked.begin(),asked.end(),[](bool value){return value;}),"the setting turns them off");
 }
 
+// M124 Part C: the added buttons take a click as the screen's own do, the
+// clicks a screen ignores become its key, and a hint names what the pointer
+// rests on. Original has none of it.
+void enhancedControls(){
+ using H=QueueHarness;
+ struct Seen {bool drawn=false,pressed=false,hint=false;std::uint64_t firstHint=0;};
+ bool hintNow=false,hintOpen=false,hintAfter=false;
+ const auto picture=[](int x,int y,int w,int h,std::uint32_t color){return EnhancedPicture{{w,h,std::vector<std::uint32_t>(std::size_t(w)*h,color)},x,y};};
+ const auto made=[&](bool elsewhere=false){
+  auto c=std::make_shared<EnhancedControls>();c->pictures.push_back(picture(100,60,20,20,0xff00ff00u));
+  c->buttons.push_back({100,60,120,80,WaitAction{},picture(100,60,20,20,0xffff0000u),"Wait","w"});
+  if(elsewhere)c->elsewhere=DialogKeyAction{InputKey::Escape};return c;
+ };
+ const auto play=[&](const char *name,bool enhanced,std::shared_ptr<const EnhancedControls> controls,const std::function<void(H &)> &script,
+   const std::string &actions,const std::function<void(SdlWindow::FrameUpdateHandler &)> &extend={}){
+  Seen seen;H h;h.ready=true;SdlWindow::useInterfaceMode(enhanced?InterfaceMode::Enhanced:InterfaceMode::Original);
+  h.extend=[&](auto &handler){
+   handler.enhancedControls=[&](const IndexedFrame &,const InputContext &){return controls;};
+   handler.mouseHint=[&](int x,int y,const IndexedFrame &,const InputContext &)->std::optional<MouseHint>{
+    if(x<100 || x>=120 || y<60 || y>=80)return {};return MouseHint{100,60,120,80,picture(60,40,20,10,0xff0000feu)};};
+   handler.cursorImage=[]{IndexedFrame image;image.width=image.height=2;image.pixels={1,1,1,1};return image;};
+   if(extend)extend(handler);
+  };
+  beforePresent=[&](SDL_Renderer *renderer){
+   int ww,wh,ow,oh;SDL_GetWindowSize(sdl_mouse_test::window(),&ww,&wh);SDL_GetRendererOutputSize(renderer,&ow,&oh);
+   const auto at=[&](int x,int y){
+    const auto p=frameToWindow(x,y,ww,wh,ow,oh,320,200,PictureAspect::FourThree);std::uint32_t pixel=0;
+    const SDL_Rect one{p->first*ow/ww,p->second*oh/wh,1,1};
+    if(SDL_RenderReadPixels(renderer,&one,SDL_PIXELFORMAT_ARGB8888,&pixel,4)!=0)throw std::runtime_error("enhanced control pixel");return pixel&0xffffffu;};
+   const auto control=at(102,62),hint=at(64,44);
+   seen.drawn|=control==0x00ff00;seen.pressed|=control==0xff0000;
+   hintNow=hint==0x0000fe;
+   if(hint==0x0000fe && !seen.hint){seen.hint=true;seen.firstHint=h.clock;}
+  };
+  const auto stop=[]{beforePresent={};SdlWindow::useInterfaceMode(InterfaceMode::Original);};
+  try {h.run(name,[&](H &harness){script(harness);if(harness.stage==20)harness.quit();});} catch(...) {stop();throw;}
+  stop();const std::string got(h.delivered.begin(),h.delivered.end());
+  if(got!=actions)throw std::runtime_error(std::string(name)+": actions are "+got);
+  return seen;
+ };
+ const auto expect=[](bool value,const char *what){if(!value)throw std::runtime_error(std::string("enhanced controls: ")+what);};
+ // Over the view, where the Original interface takes a click as Space.
+ const auto once=[](int x,int y){return [x,y](H &h){h.screen=MainScreen::Exploration;if(h.stage==3)H::click(x,y);};};
+ const auto pressed=play("enhanced-button",true,made(),once(110,70),".");
+ expect(pressed.drawn && pressed.pressed,"a click presses the button");
+ play("enhanced-button-right",true,made(),[](H &h){h.screen=MainScreen::Exploration;if(h.stage==3)H::click(110,70,SDL_BUTTON_RIGHT);},".");
+ play("enhanced-button-beside",true,made(true),once(130,70)," ");
+ const auto original=play("enhanced-button-in-Original",false,made(true),once(110,70)," ");
+ expect(!original.drawn && !original.pressed && !original.hint,"the Original interface shows or takes one");
+ // Over the game's own buttons, in the queue with their clicks, in order.
+ play("enhanced-button-queue",true,made(),[](H &h){h.screen=MainScreen::Exploration;if(h.stage==2)h.ready=false;if(h.stage==3){H::click(110,70);H::click(247,85);H::click(110,70);}if(h.stage==6)h.ready=true;},".F.");
+ // A window that waits: the button, and elsewhere its key.
+ DialogInput window;window.keys={InputKey::Escape,'s'};window.hits={{150,60,170,80,'s'}};
+ const auto dialog=std::make_shared<const DialogInput>(window);
+ const auto asks=[&](int x,int y){return [&,x,y](H &h){h.dialog=dialog;h.queueable=false;if(h.stage==3)H::click(x,y);};};
+ play("enhanced-button-in-a-window",true,made(true),asks(110,70),".");
+ play("enhanced-click-elsewhere",true,made(true),asks(20,20),"E");
+ play("enhanced-window-button",true,made(true),asks(160,70),"s");
+ play("enhanced-click-ignored",true,made(false),asks(20,20),"");
+ // Shift+F11 first: the click is the Original one again.
+ play("enhanced-switch-then-click",true,made(true),[](H &h){h.screen=MainScreen::Exploration;
+  if(h.stage==3){H::key(SDLK_F11,SDL_KEYDOWN,0,99,KMOD_LSHIFT);H::key(SDLK_F11,SDL_KEYUP);}if(h.stage==6)H::click(110,70);}," ");
+ // Released, but not sent yet when the switch comes in the same batch.
+ const auto flip=[]{H::key(SDLK_F11,SDL_KEYDOWN,0,99,KMOD_LSHIFT);H::key(SDLK_F11,SDL_KEYUP);};
+ play("enhanced-click-then-switch",true,made(true),[&](H &h){h.dialog=dialog;h.queueable=false;if(h.stage==3){H::click(110,70);flip();}},"");
+ play("enhanced-elsewhere-then-switch",true,made(true),[&](H &h){h.dialog=dialog;h.queueable=false;if(h.stage==3){H::click(20,20);flip();}},"");
+ play("enhanced-window-button-then-switch",true,made(true),[&](H &h){h.dialog=dialog;h.queueable=false;if(h.stage==3){H::click(160,70);flip();}},"s");
+ play("enhanced-queued-then-switch",true,made(),[&](H &h){h.screen=MainScreen::Exploration;if(h.stage==2)h.ready=false;
+  if(h.stage==3){H::click(110,70);H::click(247,85);flip();}if(h.stage==6)h.ready=true;},"F");
+ // Wait has the ten places of its key; the screen's own buttons keep five.
+ play("enhanced-queue-room",true,made(),[&](H &h){h.screen=MainScreen::Exploration;if(h.stage==2)h.ready=false;
+  if(h.stage==3){for(int n=0;n<7;++n)H::click(247,85);for(int n=0;n<7;++n)H::click(110,70);}if(h.stage==4)h.ready=true;if(h.stage==20)h.stage=21;if(h.stage==40)H::quit();},"FFFFF.....");
+ // A window whose picture has no button yet: a click where it will be does
+ // nothing, instead of what the original does there.
+ {
+  std::shared_ptr<const EnhancedControls> table;DialogInput page;page.anyKey=page.anyClick=true;const auto notice=std::make_shared<const DialogInput>(page);const auto ready=made();
+  play("enhanced-button-not-drawn-yet",true,{},[&](H &h){h.dialog=notice;h.queueable=false;
+   if(h.stage==3)h.duringPresentation=[&]{h.duringPresentation={};H::click(110,70);table=ready;};},"",
+   [&](auto &handler){handler.enhancedControls=[&](const IndexedFrame &,const InputContext &){return table;};});
+ }
+ // The Russian exchange of two attributes: its buttons do nothing in the
+ // Original interface and choose the attribute in Enhanced.
+ auto russian=std::make_shared<XeenKeyboard>();russian->sets["CREATE_EXCHANGE"].clicks={{'s','x'}};
+ DialogInput trade=window;trade.keySet="CREATE_EXCHANGE";const auto trading=std::make_shared<const DialogInput>(trade);
+ const auto exchange=[&](H &h){h.dialog=trading;h.queueable=false;if(h.stage==3)H::click(160,70);};
+ const auto keyboard=[&](auto &handler){handler.keyboard=russian;};
+ play("enhanced-exchange",true,made(),exchange,"s",keyboard);
+ play("enhanced-exchange-Original",false,made(),exchange,"x",keyboard);
+ // Pages without a mouse: one click is one key, and none where none is taken.
+ const auto page=[](auto &handler){handler.ignoreMouse=true;};
+ play("enhanced-page-click",true,made(true),once(20,20),"E",page);
+ play("enhanced-page-silent",true,made(false),once(20,20),"",page);
+ play("enhanced-page-Original",false,made(true),once(20,20),"",page);
+ static const auto pointAt=[](int x,int y){SDL_MouseButtonEvent at{};sdl_mouse_test::position(at,x,y);SDL_WarpMouseInWindow(sdl_mouse_test::window(),at.x,at.y);};
+ // Hints: after half a second at rest, not while a button is held or off.
+ const auto rest=[](int x,int y,unsigned until=100){return [=](H &h){if(h.stage<until)pointAt(x,y);};};
+ const auto hint=play("enhanced-hint",true,made(),rest(110,70),"");
+ expect(hint.hint && hint.firstHint>=600000000 && hint.firstHint<=900000000,"a hint after half a second");
+ expect(!play("enhanced-hint-nowhere",true,made(),rest(20,20),"").hint,"a hint over nothing");
+ expect(!play("enhanced-hint-Original",false,made(),rest(110,70),"").hint,"a hint in the Original interface");
+ expect(!play("enhanced-hint-moving",true,made(),[&](H &h){pointAt(101+int(h.stage)%18,70);},"").hint,"a hint under a moving pointer");
+ const auto moved=play("enhanced-hint-move",true,made(),[&](H &h){pointAt(h.stage<14?110:112,70);if(h.stage==14)hintOpen=hintNow;if(h.stage==16)hintAfter=hintNow;},"");
+ expect(moved.hint && hintOpen && !hintAfter,"a move on the same button closes the hint");
+ SdlWindow::useMouseHints(false);const auto off=play("enhanced-hint-off",true,made(),rest(110,70),"");SdlWindow::useMouseHints(true);
+ expect(!off.hint && off.drawn,"the setting turns only the hints off");
+ // A failing provider leaves the Original screen, not a stopped game.
+ play("enhanced-controls-failure",true,made(),once(110,70)," ",[](auto &handler){handler.enhancedControls=[](const IndexedFrame &,const InputContext &)->std::shared_ptr<const EnhancedControls>{throw std::runtime_error("test");};});
+}
+
 void mouseHitAreas(){
  struct Area {int l,t,r,b;PlayerAction exploration,combat;};
  const auto u=[](const char *s)->PlayerAction{return UnsupportedMainScreenAction{s};};
@@ -1105,7 +1214,7 @@ void pushKey(std::atomic<bool> &finished, SDL_Keycode key, std::uint8_t repeat,
 
 int main(int argc,char **) {
 	probe_fired::expect("SDL_GetTicks");
- if(argc>1){journalKeys();itemGestures();damageNumbers();mouseHitAreas();mouseQueuePolicies();strictDialogPolicies();pressedButtonFeedback();strafeAndSummaryKeys();quickFightKeys();combatButtonClicks();callerEscapeAndAcknowledgment();
+ if(argc>1){journalKeys();itemGestures();damageNumbers();enhancedControls();mouseHitAreas();mouseQueuePolicies();strictDialogPolicies();pressedButtonFeedback();strafeAndSummaryKeys();quickFightKeys();combatButtonClicks();callerEscapeAndAcknowledgment();
   const auto directory=std::filesystem::temp_directory_path() / ("mmodern-square-mouse-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
   const auto settings=directory/"window.ini";
   if(!writeWindowPlacement(settings,{false,960,600,PictureAspect::Square}))throw std::runtime_error("square fixture settings");

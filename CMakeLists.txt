@@ -213,6 +213,8 @@ add_library(mmodern_app STATIC
 	src/app/XeenInventoryFlow.cpp
 	src/app/XeenItemGestureFlow.cpp
 	src/app/XeenDamageNumberFlow.cpp
+	src/app/XeenEnhancedControls.cpp
+	src/app/XeenEnhancedControlsFlow.cpp
 	src/app/XeenCharacterDialogFlow.cpp
 	src/app/XeenNavigationFlow.cpp
 )
@@ -1015,7 +1017,13 @@ endif()
 	mmodern_part_a_test(NAME xeen_damage_numbers COMMAND mmodern_damage_number_tests)
 	mmodern_data_test(NAME xeen_damage_numbers_original COMMAND mmodern_damage_number_tests "${MMODERN_XEEN_DATA_DIR}")
 	mmodern_test_properties(xeen_damage_numbers xeen_damage_numbers_original PROPERTIES LABELS "fast")
+	add_executable(mmodern_enhanced_controls_tests tests/XeenEnhancedControlsTests.cpp)
+	target_link_libraries(mmodern_enhanced_controls_tests PRIVATE mmodern_app mmodern_xeen)
+	mmodern_data_test(NAME xeen_enhanced_controls_original COMMAND mmodern_enhanced_controls_tests "${MMODERN_XEEN_DATA_DIR}")
+	mmodern_test_properties(xeen_enhanced_controls_original PROPERTIES LABELS "fast")
 	if(MMODERN_RU_DATA_DIR)
+		mmodern_data_test(NAME xeen_enhanced_controls_russian COMMAND mmodern_enhanced_controls_tests "${MMODERN_XEEN_DATA_DIR}" "${MMODERN_RU_DATA_DIR}")
+		mmodern_test_properties(xeen_enhanced_controls_russian PROPERTIES LABELS "fast")
 		mmodern_data_test(NAME xeen_enhanced_interface_russian COMMAND mmodern_enhanced_interface_tests "${MMODERN_XEEN_DATA_DIR}" "${MMODERN_RU_DATA_DIR}")
 		mmodern_test_properties(xeen_enhanced_interface_russian PROPERTIES LABELS "fast")
 	endif()

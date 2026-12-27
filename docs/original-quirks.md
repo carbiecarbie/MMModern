@@ -1120,12 +1120,25 @@ stays documented here and in the plan that implements it.
   victim, after resistances and even above the hit points left, 0 only when damage was
   resisted completely, nothing for a miss or for healing. Nothing waits for the numbers.
   They hide while a window covers their place, and one not seen yet starts its second
-  when the window closes; a number on a portrait follows its member. The control panel
-  shows one more line only in Enhanced. The new words are MMModern's, in English and in
+  when the window closes; a number on a portrait follows its member. Enhanced also draws
+  buttons for what DOS leaves to the keyboard: Wait, or Map and Auto in combat, on the
+  stone below the view; ESC in the windows whose cancel has no button; and number pads
+  for the Bank, Town Portal, Teleport and the Battle Master. Each sends the action of its
+  key, so a cancel spends or refunds the same, and the pad types into the original field. In
+  pages that take no mouse, a click sends the key the page takes at that moment, and in
+  the Russian program's attribute exchange a click chooses the attribute, where the
+  original button value matches no case. After half a second at rest on a main-screen
+  button (`mouse_hints=on`, the default), a hint gives its name and the key of the
+  program of the selected language; the Russian program has none for Wait or for the map
+  in combat, so there the hint is the name alone. Info gains two columns with Bless,
+  Heroism, Holy Bonus, Power Shield and Wizard Eye, and the line that says when spells
+  end; with no spell active it is the original window. All of it is drawn over the
+  finished frame, never in it. The control panel shows one more line only in Enhanced. The new words are MMModern's, in English and in
   Russian: neither original program nor the Russian translation has them. Rules, game
   time, random draws, saves and the Original interface are the same. MMModern:
   `XeenItemGestureFlow`, `XeenEnhancedItems`, `XeenEnhancedText`, `XeenDamageNumbers`,
-  `XeenDamageNumberFlow`, `xeenPrepareEquipmentSwap`, `showLoop` (`SdlWindow.cpp`),
+  `XeenDamageNumberFlow`, `XeenEnhancedControls`, `XeenEnhancedControlsFlow`,
+  `XeenTitleFlow::enhancedControls`, `xeenPrepareEquipmentSwap`, `showLoop` (`SdlWindow.cpp`),
   `XeenTitleFlow::drawEnhancedPanel`. **ScummVM:** the pin has only the original's
   select-then-act items (`engines/mm/xeen/dialogs/dialogs_items.cpp`) and shows damage
   only as the original splats. Pin: differs; master not rechecked.
