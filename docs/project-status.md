@@ -1,8 +1,8 @@
 # MMModern - Project Status
 
 The latest completed milestone is [M123 — Fidelity sweep](milestone-123-plan.md),
-accepted on 2026-12-27. Its corrections are on `main`, after the latest release,
-[1.0.0](https://github.com/carbiecarbie/MMModern/releases/tag/v1.0.0).
+accepted on 2026-12-27 and released in
+[1.1.0](https://github.com/carbiecarbie/MMModern/releases/tag/v1.1.0), the latest release.
 In [M120](milestone-120-plan.md) Windows and Fedora both resumed one named v26
 save from each of the six Windows releases from 0.16.0 through 0.20.1.
 Current saves also worked in both directions after a quest payment, a

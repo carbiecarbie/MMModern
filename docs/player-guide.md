@@ -1,6 +1,6 @@
 # Player guide
 
-Get the [1.0.0 release](https://github.com/carbiecarbie/MMModern/releases/tag/v1.0.0).
+Get the [1.1.0 release](https://github.com/carbiecarbie/MMModern/releases/tag/v1.1.0).
 [Install and play](../README.md#install-and-play) covers each platform.
 If you already play, [back up your saves before upgrading](#upgrading).
 See [controls](controls.md) for the full keyboard and controller layouts.
@@ -257,7 +257,7 @@ the Inn returns to that menu, so leaving it can overwrite the loaded slot.
 
 ### Which saves work?
 
-Version 1.0.0 uses the same format as every release since 0.16.0. Every later
+Version 1.1.0 uses the same format as every release since 0.16.0. Every later
 1.x version will also open saves made by 0.16.0 or later, as long as the game
 files are the same. A save made by a newer version may not open in an older one.
 
@@ -335,8 +335,8 @@ AppImages normally use a Linux feature called FUSE, which some systems lack.
 This command starts MMModern without it. Open a terminal in the download folder.
 
 ```bash
-chmod +x MMModern-1.0.0-x86_64.AppImage
-./MMModern-1.0.0-x86_64.AppImage --appimage-extract-and-run
+chmod +x MMModern-1.1.0-x86_64.AppImage
+./MMModern-1.1.0-x86_64.AppImage --appimage-extract-and-run
 ```
 
 The AppImage bundles its own FUSE library, so it does not need `libfuse2`

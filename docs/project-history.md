@@ -499,4 +499,4 @@ the documentation on 2026-12-26. Save v26 unchanged.
 steps were played in DOSBox and MMModern. Ten differences from DOS and two defects
 of MMModern were fixed, among them keys lost in Darkside services. An automatic
 player took one party from New Game to all three endings and nothing blocked it.
-Save v26 unchanged. [Plan](milestone-123-plan.md).
+Released in 1.1.0. Save v26 unchanged. [Plan](milestone-123-plan.md).

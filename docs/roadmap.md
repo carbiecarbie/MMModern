@@ -14,7 +14,7 @@ Approved quality-of-life options are off unless the player enables them.
 
 <a id="current-planning-state"></a><a id="m28---durable-bounded-encounter-completion-and-revisit"></a><a id="approved-m33-m35-arc"></a>
 
-The latest public release is [1.0.0](https://github.com/carbiecarbie/MMModern/releases/tag/v1.0.0).
+The latest public release is [1.1.0](https://github.com/carbiecarbie/MMModern/releases/tag/v1.1.0).
 The English World of Xeen CD edition runs on Windows, Linux and Steam Deck.
 Players can opt into the old-games.ru Russian translation, a game controller
 or either CRT profile. All three endings work. The [campaign pilot](milestone-118-plan.md)
@@ -62,7 +62,7 @@ Points marked **(proposed)** are the planner's and stay open to change.
 | Step | Content |
 | --- | --- |
 | First | [Lighter working rules](#15-rules), no release. Done |
-| 1.1 | [Fidelity sweep](#15-fidelity). Done, not released yet |
+| 1.1 | [Fidelity sweep](#15-fidelity). Done, released in 1.1.0 |
 | 1.2 | [Enhanced mode](#15-enhanced) |
 | 1.3 | [Sound](#15-sound) |
 | 1.4 | [Picture and motion](#15-picture) |

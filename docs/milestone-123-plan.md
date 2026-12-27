@@ -1,7 +1,9 @@
 # Milestone 123 - Fidelity sweep
 
 **Tier B. Status: completed and accepted by the maintainer (2026-12-27).**
-Implemented in `aabe07d`. Step 1.1 of [the road to 1.5](roadmap.md#15-fidelity).
+Implemented in `aabe07d` and released in
+[1.1.0](https://github.com/carbiecarbie/MMModern/releases/tag/v1.1.0). Step 1.1 of
+[the road to 1.5](roadmap.md#15-fidelity).
 Save v26, Journey schema 9 and content 14 are unchanged.
 
 ## Scope

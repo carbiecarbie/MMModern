@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <b><a href="https://github.com/carbiecarbie/MMModern/releases/download/v1.0.0/MMModern-1.0.0-windows-x64.zip">Download for Windows</a></b>
-  · <b><a href="https://github.com/carbiecarbie/MMModern/releases/download/v1.0.0/MMModern-1.0.0-x86_64.AppImage">Download for Linux and Steam Deck</a></b><br>
-  <a href="https://github.com/carbiecarbie/MMModern/releases/tag/v1.0.0">What's new in 1.0.0</a>
+  <b><a href="https://github.com/carbiecarbie/MMModern/releases/download/v1.1.0/MMModern-1.1.0-windows-x64.zip">Download for Windows</a></b>
+  · <b><a href="https://github.com/carbiecarbie/MMModern/releases/download/v1.1.0/MMModern-1.1.0-x86_64.AppImage">Download for Linux and Steam Deck</a></b><br>
+  <a href="https://github.com/carbiecarbie/MMModern/releases/tag/v1.1.0">What's new in 1.1.0</a>
   · <a href="https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md">Player guide</a>
   · <a href="https://github.com/carbiecarbie/MMModern/blob/main/docs/controls.md">Controls</a>
 </p>
@@ -42,8 +42,8 @@ timing, screens, music and voices. You don't need DOSBox.
   CD speech that comes with GOG's version.
 - **Your progress.** Keep up to ten saved games.
 
-We tested the endings with prepared parties. Nobody has yet confirmed a full
-campaign with one party, from New Game through all three endings. See the
+An automatic player has taken one party from New Game through all three
+endings. No person has confirmed a full campaign yet. See the
 [known gaps][gaps] for what is still missing.
 
 A few extras are there if you want them:
@@ -91,8 +91,8 @@ installed folder from Windows.
 Prefer the terminal? Run this in the download folder:
 
 ```bash
-chmod +x MMModern-1.0.0-x86_64.AppImage
-./MMModern-1.0.0-x86_64.AppImage
+chmod +x MMModern-1.1.0-x86_64.AppImage
+./MMModern-1.1.0-x86_64.AppImage
 ```
 
 If nothing opens, [start it this other way][fuse].
@@ -161,7 +161,7 @@ different letters used in Russian.
 **Don't see your saves?** Stop before you start a new game or save, and
 [follow these steps][restore].
 
-Version 1.0.0 opens saves from every release since 0.16.0, and so will every
+Version 1.1.0 opens saves from every release since 0.16.0, and so will every
 later 1.x version, as long as the game files are the same. Saves from DOS or ScummVM
 don't work.
 
@@ -185,7 +185,7 @@ and compare the results with DOSBox recordings.
   [roadmap][roadmap] and the [history][history].
 - **Building it?** Follow the steps for [Windows][windows], [Fedora][fedora] or
   [Ubuntu under WSL][wsl]. The [development guide][dev] covers tests and
-  developer tools. For the source of this release, use the `v1.0.0` tag.
+  developer tools. For the source of this release, use the `v1.1.0` tag.
 
 [![CI on main](https://github.com/carbiecarbie/MMModern/actions/workflows/ci.yml/badge.svg?branch=main)][ci]
 [![License: GPL-3.0-or-later](https://img.shields.io/github/license/carbiecarbie/MMModern)][license]
@@ -198,8 +198,8 @@ ZIP lists the bundled libraries in `THIRD-PARTY.txt`.
 [explore]: https://raw.githubusercontent.com/carbiecarbie/MMModern/main/docs/images/explore.png
 [combat]: https://raw.githubusercontent.com/carbiecarbie/MMModern/main/docs/images/combat.png
 [guild]: https://raw.githubusercontent.com/carbiecarbie/MMModern/main/docs/images/guild.png
-[zip]: https://github.com/carbiecarbie/MMModern/releases/download/v1.0.0/MMModern-1.0.0-windows-x64.zip
-[appimage]: https://github.com/carbiecarbie/MMModern/releases/download/v1.0.0/MMModern-1.0.0-x86_64.AppImage
+[zip]: https://github.com/carbiecarbie/MMModern/releases/download/v1.1.0/MMModern-1.1.0-windows-x64.zip
+[appimage]: https://github.com/carbiecarbie/MMModern/releases/download/v1.1.0/MMModern-1.1.0-x86_64.AppImage
 [restore]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#restoring-a-backup
 [proton]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#upgrading-on-proton
 [saves]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#saves
