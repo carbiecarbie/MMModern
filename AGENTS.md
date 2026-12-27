@@ -107,13 +107,20 @@ it: refuse them with a clear message and add no reader for them.
 The maintainer starts each milestone explicitly. Roadmap approval does not
 authorize implementation. State the tier in the plan per `docs/AGENTS.md`.
 - **Tier A - core** (save format, RNG, timing/scheduling,
-  ownership/architecture, ScummVM integration): an independent review of the
-  plan and of the implementation is mandatory. These scheduled reviews are part
-  of the workflow and need no separate authorization.
+  ownership/architecture, ScummVM integration): the plan gets an independent
+  review before implementation.
 - **Tier B - content, UI, services** (areas, Events, monsters, items, spells,
-  services, UI, presentation): no mandatory independent review. If a
-  significant risk appears, ask the maintainer to authorize one.
-- Any other, unplanned mid-task review needs the maintainer's authorization.
+  services, UI, presentation): the plan needs no review.
+
+**Review.** Every change to game code, in a milestone or not, gets one
+independent review before it is pushed. Documentation, text and trivial
+adjustments do not. These reviews need no separate authorization.
+- Astra (`gpt-6.3-astra`, effort `high`, read-only) reviews. If you are Codex or
+  Astra cannot run, use a fresh agent without this conversation. Give it the goal,
+  the diff and the project rules, not your opinion.
+- Confirm each finding, fix the real ones and rerun the affected tests. Ask for a
+  second review only after a large fix. If no review can run, do not push.
+- The coordinating agent asks for it; delegated agents and reviewers do not.
 
 Read `docs/project-status.md`, the plan and the relevant code and tests.
 Planning and implementation may share a Tier B task. Stop and report any
@@ -121,8 +128,8 @@ scope mismatch. Cover changed rules with unit tests and real gameplay with
 a few original-data end-to-end tests. Do not add a separate process-continuation
 witness per feature.
 
-Build and pass the complete suites below. The maintainer then play-tests
-and accepts the result. Only then record acceptance in the plan's status
+Both complete suites below pass at the end of the milestone. The maintainer then
+play-tests and accepts the result. Only then record acceptance in the plan's status
 line as specified in `docs/AGENTS.md`.
 
 **Play-tests.** Maintainer play-time is the scarcest resource; spend it only
@@ -142,14 +149,18 @@ where nothing cheaper settles a change, without lowering the evidence bar.
 
 **Maintenance tasks.** Small defects, flaky tests and documentation fixes
 need only a scoped request. Run targeted checks for code or test fixes
-and the checks below. Tier A fixes require independent review.
+and the checks below.
 If the issue grows or recurs, stop and propose a milestone.
 
 ## Building and testing
 
-- Changes to production code, tests, CMake or test tools require passing
-  complete suites on Windows and Linux under `tools/AGENTS.md`. Follow its
-  rules for batching, reruns and pending platforms.
+- A change to the game, including build files that affect it, passes the complete
+  Windows suite before it is pushed. The complete Linux suite runs at the end of
+  each milestone, before a release, and for Linux-specific changes to the game.
+  A change only to tests, test tools or CI runs the affected tests and
+  `ctest -L fast`. `tools/AGENTS.md` has the procedure.
+- Before calling a change to game behavior done, check it in the real game with
+  the `verify` skill (`.claude/skills/verify/SKILL.md`).
 - Develop, test and play on native Windows with MSYS2 UCRT64, Ninja and
   `build-rel`. Use RelWithDebInfo with `-O2 -g` and assertions. The
   game retains debug information; `MMODERN_TEST_DEBUG_INFO=ON` also keeps it
@@ -190,12 +201,17 @@ tag and an item in `docs/scummvm-differences.md`.
 - `main` is the stable branch. Prefer focused commits with clear messages.
 - Never force-push or rewrite history. Do not commit build directories or
   original data.
-- Do not commit, push or tag without the maintainer's explicit authorization.
+- Commit and push requested work, to `main` too, once its required checks and
+  review pass; no separate authorization is needed. If one fails or cannot run,
+  do not push: report it. A delegated agent commits or pushes only when its
+  request says so.
+- Starting or accepting a milestone, tags and releases need the maintainer's
+  explicit word.
 - When two agents work at the same time, give each its own `git worktree` and
   build directory; at most one agent writes to a given checkout. The one
   exception is the complete suite, which runs in the main agent's checkout
   (`tools/AGENTS.md`).
-- After an authorized push, report branch, `git rev-parse HEAD`,
+- After a push, report branch, `git rev-parse HEAD`,
   `git rev-parse origin/main` and `git status --short`. If the tree is dirty or
   diverged before new work, stop and report it; do not repair it silently.
 

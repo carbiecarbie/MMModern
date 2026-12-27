@@ -201,7 +201,8 @@ Windows run `ctest --test-dir build-rel -L fast -j 8` while iterating, and the
 full suite with `./tools/validate-windows-suite.ps1 -BuildDir build-rel`. On
 Linux use `bash tools/run-full-ctest.sh --build-dir build-linux-rel`, which
 rebuilds. Both check the checkout identity. Keep serial and locked tests under
-CTest. Run the two platforms sequentially against the same snapshot. See [Linux
+CTest. [When each platform is due](../tools/AGENTS.md#when) depends on the change;
+when both are, run them sequentially against the same snapshot. See [Linux
 under WSL](dependencies.md#linux-build-under-wsl-build-linux-rel), [Windows
 verification](dependencies.md#validating-the-same-snapshot-on-windows) and [test
 protocol](../tools/AGENTS.md). A [native Fedora

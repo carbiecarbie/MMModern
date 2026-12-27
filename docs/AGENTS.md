@@ -52,8 +52,8 @@ Tier scope, reviews and acceptance are defined in the root `AGENTS.md`.
 - In sessions authorized to write, create or refresh the local `docs/handoff.md`
   when another agent needs a decision, result or next step to continue. Update
   it before switching agents or ending the session. Keep a current snapshot of
-  the checkout, branch, base revision, relevant local edits, validation and
-  pending work. Read-only findings belong in the conversation.
+  the checkout, branch, base revision, relevant local edits, validation (one line,
+  as in `tools/AGENTS.md`) and pending work. Read-only findings belong in the conversation.
 - Describe capabilities in player terms ("the Temple heals and resurrects"),
   not as lists of contract numbers or acceptance matrices.
 - Update `project-status.md` only when a milestone closes, except for narrow

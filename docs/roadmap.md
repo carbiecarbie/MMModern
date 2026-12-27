@@ -60,7 +60,7 @@ Points marked **(proposed)** are the planner's and stay open to change.
 
 | Step | Content |
 | --- | --- |
-| First | [Lighter working rules](#15-rules), no release |
+| First | [Lighter working rules](#15-rules), no release. Done |
 | 1.1 | [Fidelity sweep](#15-fidelity) |
 | 1.2 | [Enhanced mode](#15-enhanced) |
 | 1.3 | [Sound](#15-sound) |
@@ -83,21 +83,18 @@ Points marked **(proposed)** are the planner's and stay open to change.
 
 ### Lighter working rules
 
-Approved by the maintainer. The first task writes them into the root, `docs/` and
-`tools/` `AGENTS.md`; until then the current rules apply.
+**Done (2026-12-26).** Approved by the maintainer and written into the root,
+`docs/` and `tools/` `AGENTS.md`, which hold the rules:
 
-| Subject | New rule |
-| --- | --- |
-| Commit and push | Requested work is committed and pushed, to `main` too, once its checks pass. No separate authorization |
-| Complete Windows suite | Before pushing a change to the game, build files that affect it included. A change only to tests, test tools or CI runs the affected tests and `ctest -L fast` |
-| Complete Linux suite | At the end of each milestone, before a release, and for Linux-specific changes to the game. Linux-only tests run by themselves |
-| Review | One Astra review before pushing a change to game code. Tier A also has its plan reviewed |
-| Evidence | One line with the commit and the result. Full records (hashes, folders, counts) only for published releases |
+- Requested work is committed and pushed once its checks pass.
+- The complete Windows suite runs before pushing a change to the game; the Linux
+  one at the end of each milestone, before a release and for Linux-specific changes.
+- One independent review before pushing a change to game code. Tier A also has its
+  plan reviewed.
+- One line of evidence per suite. Full records only for published releases.
 
-Save compatibility, fidelity as the default, checking in the real game before
-calling work done, and the maintainer's word for milestones, tags and releases
-stay as they are. Known risk: a defect that shows only on Linux with original data
-can wait until the milestone ends, because GitHub CI has no original data.
+Known risk: a defect that shows only on Linux with original data can wait until the
+milestone ends, because GitHub CI has no original data.
 
 <a id="15-fidelity"></a>
 

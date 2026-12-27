@@ -178,10 +178,14 @@ workflow for the distributed AppImage and its glibc 2.35 baseline.
 
 ### Validating the same snapshot on Windows
 
+[tools/AGENTS.md](../tools/AGENTS.md#when) says when each platform's complete suite
+is due. The hash comparison between hosts below is for a release or for pending
+changes copied between machines.
+
 Use Windows natively in dual boot, in a KVM/QEMU or equivalent Windows VM,
 or on a separate Windows machine. Each has its own checkout, MSYS2 UCRT64
-toolchain, original inputs and fresh `build-rel`. Run the two complete suites
-sequentially. Use a clean immutable Git commit for transfer when possible.
+toolchain, original inputs and fresh `build-rel`. When both complete suites are
+due, run them sequentially. Use a clean immutable Git commit for transfer when possible.
 Start a fresh build after importing each snapshot, especially a copy that
 preserves old file modification times. For pending changes, transfer the full
 binary patch including relevant new
@@ -974,7 +978,7 @@ under WSL 2:
 
   In the published Linux `summary.txt`, match `Source checkout` to the
   resolved source path and `Synced HEAD` and `Synced diff SHA-256` to the
-  two fingerprint lines. For acceptance compare the raw working bytes as well,
+  two fingerprint lines. For a release compare the raw working bytes as well,
   as in [native validation](#validating-the-same-snapshot-on-windows). A moved
   source, failed comparison or incomplete suite leaves validation pending.
   `--sync-only` still prepares the clone for separate builds. Retain its

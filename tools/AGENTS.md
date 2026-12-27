@@ -6,11 +6,16 @@ rerunning its failed tests, and when acting as its test runner. The root
 
 ## When
 
-- Changes to production code, tests, CMake or test tools require two complete
-  original-data suites after the final build. Run native Windows UCRT64
-  (`build-rel`) and Linux in Ubuntu under WSL 2 (`build-linux-rel`) **sequentially**.
-  Run the available platform first. Record an unavailable platform as pending.
-  Real-clock tests require machine isolation even across boots, VMs and WSL.
+- **Windows** (native UCRT64, `build-rel`): the complete original-data suite passes
+  on the final build before a change to the game is pushed. The game includes
+  production code and build files that affect it.
+- **Linux** (Ubuntu under WSL 2, `build-linux-rel`): the complete suite runs at the
+  end of each milestone, before a release, and before pushing a Linux-specific change
+  to the game. Until then say that Linux is pending; that does not block other pushes.
+- **Tests, test tools and CI only:** run the affected tests and `ctest -L fast` on the
+  platform they concern, no complete suite.
+- When both suites are due, run them **sequentially**. Real-clock tests require
+  machine isolation even across boots, VMs and WSL.
 - Use the [Windows procedure](../docs/dependencies.md#validating-the-same-snapshot-on-windows)
   and the [WSL setup](../docs/dependencies.md#linux-build-under-wsl-build-linux-rel).
   A [native Fedora](../docs/dependencies.md#native-fedora-development) host can
@@ -28,8 +33,8 @@ rerunning its failed tests, and when acting as its test runner. The root
   branch is a defect of that branch.
 - Batch fixes: collect the review and play-test fixes of one round and run one
   complete suite for the whole batch, not one per fix. Each fix still gets its
-  affected tests and `ctest -L fast` while iterating; no fix of the batch is
-  complete until the batch suite passes.
+  affected tests and `ctest -L fast` while iterating; the batch is pushed only
+  after its suite passes.
 
 ## How it runs
 
@@ -43,11 +48,11 @@ rerunning its failed tests, and when acting as its test runner. The root
   after it and after CTest. Keep its `build.log`, `full.log` and `summary.txt`.
   The default is half of `nproc`, bounded to 1..8. Use `-j 1..256` for an
   explicit setting. Retain the conservative default until benchmarked.
-- On independent machines freeze matching snapshots. Compare HEAD, full
-  binary diff SHA-256 (including relevant untracked files) and working-byte
-  SHA-256. Compare each build with its own source, cache and executable.
-  After importing a snapshot, use a fresh build directory: preserved source
-  mtimes can otherwise hide changes from Ninja. Use
+- Both platforms test the same commit or content; the runners check their own
+  source, cache and executable. For a release on independent machines, also compare
+  HEAD, full binary diff SHA-256 (including relevant untracked files) and
+  working-byte SHA-256. After importing a snapshot, use a fresh build directory:
+  preserved source mtimes can otherwise hide changes from Ninja. Use
   `tools/validate-windows-suite.ps1 -BuildDir build-rel` for Windows evidence.
   Only the disposable WSL clone uses `--sync-from` or `--sync-only`.
 - The Windows suite runs `tools/run-full-ctest.ps1 -BuildDir <build>` using the local
@@ -101,13 +106,15 @@ rerunning its failed tests, and when acting as its test runner. The root
 When the preferred executor is unavailable, use an equivalent that can run
 the prescribed script to completion. If the environment, isolation or
 completion evidence cannot be secured, report full-suite validation pending.
-A passing complete suite remains required for production changes.
+A passing complete Windows suite remains required before pushing a change to the
+game.
 
-## Handoff
+## Evidence
 
-Record the checkout and build, actual command and executor, how completion
-was observed, result counts, failure or skip names, and evidence paths. For
-each host record its local build provenance, HEAD and both portable hashes.
+Record one line per suite: the platform, the commit (or its base plus "pending
+changes") and the result, naming failures and skips. Only a published release keeps
+the full record for each host: checkout and build, command and executor, counts,
+evidence paths, HEAD and both portable hashes.
 
 ## M44 digest audits
 
