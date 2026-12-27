@@ -164,8 +164,13 @@ Everything but typed names and words has a button or a click: Wait, the map in
 combat, the number pads and an ESC button wherever the original only takes the key.
 [Controls](controls.md#enhanced-interface) lists every action.
 
+Casting opens straight on your list of spells: double-click one to cast it, or
+right-click it to read what it does. The star below the view casts the last spell
+again, and the mouse wheel moves long lists.
+
 Damage appears for a second as a number: white above a monster, red on the
-portrait of a party member. It counts blows, shots, spells, traps and dangerous
+portrait of a party member, orange when the monster landed a critical hit. Green is
+the hit points that a spell gave back. It counts blows, shots, spells, traps and dangerous
 ground. A 0 means the damage was resisted completely; a miss shows nothing. To
 play without them, turn off **Damage numbers** in the launcher or the Linux
 setup screen, or set `damage_numbers=off` in `window.ini`.

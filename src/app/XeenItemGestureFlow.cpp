@@ -40,7 +40,7 @@ std::optional<XeenEventFlow::ItemList> XeenEventFlow::shownItems() const {
 void XeenEventFlow::declareItemRows(DialogInput &input) const {
     const auto list=shownItems();if(!list)return;
     for(const auto &hit:input.hits)if(hit.key>='1' && hit.key<='9' && list->occupied(hit.key-'1'))
-        input.items.push_back({hit.left,hit.top,hit.right,hit.bottom,hit.key,list->token(hit.key-'1'),list->draggable,34});
+        input.items.push_back({hit.left,hit.top,hit.right,hit.bottom,hit.key,list->token(hit.key-'1'),list->draggable,34,hit.top-1,312});
 }
 std::optional<ItemDragView> XeenEventFlow::itemDragView(std::uint64_t wanted,std::optional<unsigned> portrait) const {
     const auto list=shownItems();const auto slot=list?list->find(wanted):std::nullopt;
@@ -59,6 +59,8 @@ std::optional<ItemDragView> XeenEventFlow::itemDragView(std::uint64_t wanted,std
     return xeenItemDragView({dosText(),_inventoryFont,_catalog,_frame.palette},list->category,item,label);
 }
 std::optional<ItemDetailsView> XeenEventFlow::itemDetailsView(std::uint64_t wanted,std::optional<unsigned> portrait) const {
+    if(_castingUi || (_encounter && _encounter->combat() && _encounter->combat()->cast()))
+        return portrait?std::nullopt:spellDetailsView(wanted); // No member to compare: a portrait closes it.
     const auto list=shownItems();const auto slot=list?list->find(wanted):std::nullopt;
     if(!slot)return {};
     const auto member=portrait?dialogMember(*portrait):std::optional<std::size_t>{list->member};

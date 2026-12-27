@@ -20,6 +20,7 @@ Steps, one per line or separated by ';' ('#' starts a comment):
   dclick X Y          double click
   rclick X Y          right click
   move X Y            rest the pointer there, for example to see a hint
+  wheel STEPS         turn the mouse wheel where the pointer is, negative is down
   drag X Y X2 Y2      press, move, take a picture, release
   wait SECONDS        let animations, speech or monsters run
   save                F9, then list the save fields changed since the last one
@@ -281,6 +282,9 @@ class Game:
         elif verb == "rclick" and len(words) == 2:
             x, y = self.point(int(words[0]), int(words[1]))
             self.x("xdotool", "mousemove", "--window", self.window, x, y, "click", "3")
+        elif verb == "wheel" and len(words) == 1:
+            steps = int(words[0])
+            self.x("xdotool", "click", "--repeat", str(abs(steps)), "--delay", "20", "5" if steps < 0 else "4")
         elif verb == "drag" and len(words) == 4:
             x, y = self.point(int(words[0]), int(words[1]))
             self.x("xdotool", "mousemove", "--window", self.window, x, y, "mousedown", "1")

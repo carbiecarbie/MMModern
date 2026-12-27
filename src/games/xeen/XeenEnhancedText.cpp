@@ -35,6 +35,11 @@ constexpr Words kWords[]{
     {T::Map,"Map","Карта"},
     {T::Auto,"Auto","Авто"},
     {T::Automap,"Automap","Автокарта"},
+    {T::Repeat,"Repeat","Снова:"},
+    {T::SpellInfo,"Info","Что"}, // Its first letter is the main screen's Info key.
+    {T::SpellCost,"Cost","Цена"},
+    {T::SpellPoints,"SP","маны"},
+    {T::Gems,"gems","самоцв."},
     {T::Shoot,"Shoot","Стрелять"},
     {T::Cast,"Cast","Колдовать"},
     {T::Rest,"Rest","Отдых"},

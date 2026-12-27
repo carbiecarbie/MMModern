@@ -11,7 +11,7 @@ enum class XeenEnhancedText {
     Equip, Give, WrongClass, Cursed, TwoRings, TwoMedals, PackFull, NotNow, NotWearable, AlreadyWorn,
     ThisOne, Equipped, Change, ToHit, Damage, Elemental, Resistance, ArmorClass, Attributes, Special,
     Classes, EquippedNow,
-    Wait, Map, Auto, Automap,
+    Wait, Map, Auto, Automap, Repeat, SpellInfo, SpellCost, SpellPoints, Gems,
     Shoot, Cast, Rest, Bash, Dismiss, Quests, Info, QuickReference, ControlPanel,
     QuickFight, Attack, Use, Run, Block, QuickFightOptions,
     TurnLeft, Forward, TurnRight, StepLeft, Back, StepRight, Left, Up, Right, Down,

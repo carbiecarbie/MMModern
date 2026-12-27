@@ -422,7 +422,7 @@ void xeenNoteInjuries(XeenDamageNumbers &numbers,std::uint64_t operation,const X
         const auto &injury=result.injury(i);
         if(injury.attackOrdinal!=previous) {previous=injury.attackOrdinal;index=0;}
         // attacks() is a byte, so the two never collide.
-        numbers.member(operation,source*256+injury.attackOrdinal,injury.owner,index++,injury.amount);
+        numbers.member(operation,source*256+injury.attackOrdinal,injury.owner,index++,injury.amount,injury.critical);
     }
 }
 void xeenNoteInjuries(XeenDamageNumbers &numbers,const XeenTypedDamageCandidate &candidate) noexcept {
@@ -605,7 +605,7 @@ bool XeenEnemyAttackCandidate::service(XeenConsequenceDraw &draw) {
 		case Step::Injury: {
 			auto &c=characters[target];
 			XeenCombatDamage injury; injury.owner=c.rosterId; injury.amount=damage;
-			injury.attackOrdinal=attackOrdinal;
+			injury.attackOrdinal=attackOrdinal;injury.critical=afterInjury==Step::Parameter;
 			injury.beforeHp=before->currentHp; injury.beforeAc=beforeDamageAc;
 			injury.beforeSp=before->currentSp; injury.beforeAge=before->temporaryAge;
 			xeenApplyPhysicalInjury(c,damage,year,draw.fmEffect);

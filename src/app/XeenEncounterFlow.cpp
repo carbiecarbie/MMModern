@@ -197,12 +197,15 @@ void XeenEncounterFlow::authorizeCombatCastFrame(const Ticket &t,std::uint64_t i
     _castFrameTicket=t;_castFrame=frame;_castInput=input;
 }
 bool XeenEncounterFlow::respondCombatCast(const PlayerAction &action,std::uint64_t input,
-        const IndexedFrame::Presentation &frame,const std::function<XeenLearnedSpellNames()> &prepare) {
+        const IndexedFrame::Presentation &frame,const std::function<XeenLearnedSpellNames()> &prepare,const EnhancedCast &enhanced) {
     if(_busy || !_combat || !_castFrameTicket || !_castFrame || _castFrame!=frame ||
         _castInput!=input || !current(*_castFrameTicket))return false;
     using CI=XeenCombatCastInput;
     const bool quick=std::holds_alternative<QuickFightAction>(action) && !_combat->cast();
-    const bool begin=(std::holds_alternative<CastSpellAction>(action) || quick) && !_combat->cast();
+    const auto *repeat=std::get_if<RepeatSpellAction>(&action);
+    // The star names what it showed; another member or spell is not its turn.
+    if(repeat && (!enhanced.on || _combat->cast() || _combat->phase()!=XeenCombatPhase::PlayerReady || repeat->spell!=enhanced.ready))return false;
+    const bool begin=(std::holds_alternative<CastSpellAction>(action) || quick || repeat) && !_combat->cast();
     std::optional<CI> response;unsigned index=0;
     if(_combat->cast()) {
         const auto phase=_combat->cast()->phase;
@@ -241,6 +244,31 @@ bool XeenEncounterFlow::respondCombatCast(const PlayerAction &action,std::uint64
         }
         if(phase==XeenCombatCastPhase::Result && (_combat->cast()->result.failed || _combat->cast()->information))response=CI::Enter;
     }
+    // M124 Enhanced: what follows the first step, on the condition it needs.
+    struct Step {CI input;unsigned index=0;};
+    std::vector<Step> next;
+    std::optional<unsigned> wanted; // The spell slot to be made ready on the way.
+    if(repeat)next={{CI::Enter}};
+    if(const auto cast=_combat->cast();cast && enhanced.on && !cast->quick && cast->phase==XeenCombatCastPhase::Learned && cast->refusal.empty()) {
+        const auto rows=XeenLearnedSpellRules::castRows(_party.roster.at(cast->owner),_party.encounterContext->year,_camera.mapId);
+        const auto *key=std::get_if<DialogKeyAction>(&action);
+        if(const auto *twice=std::get_if<ItemGestureAction>(&action)) {
+            const auto row=twice->kind==ItemGestureAction::Kind::DoubleClick?enhanced.row(twice->item):std::nullopt;
+            if(!row)return false;
+            response=CI::SelectRow;index=unsigned(*row-cast->top);wanted=unsigned(rows.at(*row));
+            next={{CI::Select},{CI::Enter}};
+        } else if(const auto *scroll=std::get_if<ListScrollAction>(&action)) {
+            if(scroll->list!=enhanced.list)return false;
+            response=CI::ScrollTo;index=unsigned(std::min(scroll->first,rows.size()));
+        } else if(key && key->key=='c') {
+            if(cast->selection && *cast->selection<rows.size()) {response=CI::Select;wanted=unsigned(rows[*cast->selection]);}
+            else response=CI::Escape;
+            next={{CI::Enter}};
+        } else if(response==CI::Escape)next={{CI::Escape}};
+        else if(response==CI::New) {response=CI::Escape;next={{CI::New}};}
+    }
+    // A window that the Original left on its Cast panel finds the list again.
+    if(const auto cast=_combat->cast();cast && enhanced.on && !cast->quick && cast->phase==XeenCombatCastPhase::Confirm && !response)response=CI::List;
     if(!begin && !response)return false;
     Busy busy(_busy);
     auto source=*_castFrameTicket->combat;
@@ -264,6 +292,20 @@ bool XeenEncounterFlow::respondCombatCast(const PlayerAction &action,std::uint64
     if(quick && _combat->cast() && result.status!=XeenCombatStatus::Refused) {
         XeenCombat::CastResponse confirm(_combat->ticket());
         result=_combat->respondCast(confirm,CI::Enter,0,prepare);
+    }
+    // Each step has a fresh ticket and runs only from the state it expects.
+    for(const auto &step:next) {
+        const auto cast=_combat->cast();
+        if(result.status!=XeenCombatStatus::Advanced || !cast || !cast->refusal.empty() ||
+            cast->phase!=(step.input==CI::Select?XeenCombatCastPhase::Learned:XeenCombatCastPhase::Confirm) ||
+            (step.input==CI::Enter && wanted && cast->slot!=*wanted))break;
+        XeenCombat::CastResponse follow(_combat->ticket());
+        result=_combat->respondCast(follow,step.input,step.index,prepare);
+    }
+    if(const auto cast=_combat->cast();cast && enhanced.on && !cast->quick && cast->phase==XeenCombatCastPhase::Confirm &&
+        result.status==XeenCombatStatus::Advanced) {
+        XeenCombat::CastResponse list(_combat->ticket());
+        result=_combat->respondCast(list,CI::List,0,prepare);
     }
     if(result.status==XeenCombatStatus::Refused) {
         _combatCastRefusal=result.failure==XeenCombatFailure::Preparation ? "Unable to prepare the spell. Press C to retry." : "This spell is not supported yet here.";
@@ -383,7 +425,7 @@ bool XeenEncounterFlow::observeCombat() {
         if(r.operation==XeenCombatOperation::PlayerAttack && r.damage>0 && !r.actorHpAfter &&
             r.attackStage==XeenCombatAttackStage::None)presentation.splats[_hitRow]={};
         if(r.operation==XeenCombatOperation::Cast && _combat->cast()) {
-            const auto &cast=_combat->cast()->result;
+            const auto cast=_combat->cast()->result; // cast() returns a copy.
             if((XeenLearnedSpellRules::target(cast.spell)==XeenSpellTarget::Contact) && _combat->cast()->phase==XeenCombatCastPhase::Projectile) {
                 _castProjectile=XeenProjectileAppearance{false,_combat->cast()->projectileRow,0,3,{},_combat->cast()->projectile};
                 _castProjectile->active=_combat->cast()->projectileRow<=3;

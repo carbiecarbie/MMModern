@@ -4,6 +4,7 @@
 #include "core/ItemGesture.h"
 #include "formats/xeen/XeenDosText.h"
 #include "formats/xeen/XeenFontFormat.h"
+#include "games/xeen/XeenDamageNumbers.h"
 #include "games/xeen/XeenEnhancedText.h"
 #include "games/xeen/XeenEquipment.h"
 #include "games/xeen/XeenItemCatalog.h"
@@ -51,10 +52,12 @@ struct XeenItemPictures {
     const std::array<std::uint8_t,IndexedFrame::kPaletteSize> &palette;
 };
 // A damage number as it appears over a member's portrait or over a monster.
-OverlayImage xeenDamageNumberImage(const XeenFontFormat &,int amount,bool member);
+OverlayImage xeenDamageNumberImage(const XeenFontFormat &,const XeenDamageNumber &);
 ItemDragView xeenItemDragView(const XeenItemPictures &,XeenInventoryCategory,const XeenItem &,
     std::optional<XeenEnhancedText> label);
 ItemDetailsView xeenItemDetailsView(const XeenItemPictures &,const XeenLearnedSpellNames &,
     const XeenCharacter &member,XeenInventoryCategory,const XeenItem &,const XeenItemComparison &);
+// What the Guild says of a spell, and its cost to this caster.
+ItemDetailsView xeenSpellDetailsView(const XeenItemPictures &,const std::string &name,const std::string &description,XeenSpellCost);
 }
 #endif

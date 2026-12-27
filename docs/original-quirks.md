@@ -1118,7 +1118,9 @@ stays documented here and in the plan that implements it.
   `damage_numbers=on` (the default), Enhanced also shows the damage of each attack for
   one second, white above the monster and red on the portrait: one number per attack and
   victim, after resistances and even above the hit points left, 0 only when damage was
-  resisted completely, nothing for a miss or for healing. Nothing waits for the numbers.
+  resisted completely, nothing for a miss. The number is orange when the monster rolled
+  the natural 20 that hits twice, and green for the hit points a spell or item gave back,
+  nothing when it gave none. Nothing waits for the numbers.
   They hide while a window covers their place, and one not seen yet starts its second
   when the window closes; a number on a portrait follows its member. Enhanced also draws
   buttons for what DOS leaves to the keyboard: Wait, or Map and Auto in combat, on the
@@ -1127,7 +1129,12 @@ stays documented here and in the plan that implements it.
   key, so a cancel spends or refunds the same, and the pad types into the original field. In
   pages that take no mouse, a click sends the key the page takes at that moment, and in
   the Russian program's attribute exchange a click chooses the attribute, where the
-  original button value matches no case. After half a second at rest on a main-screen
+  original button value matches no case. Casting shows the original list of spells with the
+  original Cast panel beside it, instead of one after the other: a double click or Cast
+  makes a spell ready and casts it, New becomes Info, with the Guild's description of the
+  spell, and closing a refusal returns to the list. A star on the stone casts the ready
+  spell again. Each is the original's own steps in one input, with its checks, costs and
+  refusals. The wheel and a box between the arrows move the list and the Guild's. After half a second at rest on a main-screen
   button (`mouse_hints=on`, the default), a hint gives its name and the key of the
   program of the selected language; the Russian program has none for Wait or for the map
   in combat, so there the hint is the name alone. Info gains two columns with Bless,

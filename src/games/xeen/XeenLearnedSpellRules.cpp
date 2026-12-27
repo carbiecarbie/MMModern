@@ -255,6 +255,19 @@ std::uint32_t XeenLearnedSpellRules::purchasePrice(std::uint8_t id,XeenCharacter
     const unsigned base=kSp[id]<0?500*unsigned(-kSp[id]):100*unsigned(kSp[id]);
     return base*((c==XeenCharacterClass::Paladin || c==XeenCharacterClass::Archer || c==XeenCharacterClass::Ranger)?2:1);
 }
+std::vector<std::size_t> XeenLearnedSpellRules::castRows(const XeenCharacter &c,std::uint32_t year,XeenMapIdentity map) {
+    return XeenCharacterRules::maxSp(c,{year})?rows(c,false,false,map):std::vector<std::size_t>{};
+}
+XeenLearnedSpellRules::ListPlace XeenLearnedSpellRules::listPlace(const std::vector<std::size_t> &rows,std::size_t slot,std::size_t top) noexcept {
+    ListPlace place{top<rows.size()?top:0,{}};
+    for(std::size_t i=0;i<rows.size();++i)if(rows[i]==slot) {
+        place.selection=i;
+        if(i<place.top)place.top=i;
+        else if(i>=place.top+10)place.top=i-9;
+        break;
+    }
+    return place;
+}
 std::vector<std::size_t> XeenLearnedSpellRules::rows(const XeenCharacter &c,bool guild,bool info,XeenMapIdentity map) {
     std::vector<std::size_t> result;const auto category=categoryForClass(c.characterClass);
     if(!category || !c.learnedSpells)return result;

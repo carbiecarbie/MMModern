@@ -22,7 +22,7 @@ DamageNumberViews XeenEventFlow::damageNumberViews(bool wanted) const {
     }
     for(const auto &number:numbers) {
         DamageNumberView view;view.portrait=!number.monster;
-        view.image=xeenDamageNumberImage(_inventoryFont,number.amount,view.portrait);
+        view.image=xeenDamageNumberImage(_inventoryFont,number);
         if(number.monster) {
             const auto &id=*number.monster;
             view.victim=std::uint64_t{1}<<63|std::uint64_t(XeenSide(id.mapId.side))<<62|std::uint64_t(id.mapId.number)<<32|std::uint64_t(id.recordIndex);

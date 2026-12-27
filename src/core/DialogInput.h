@@ -51,6 +51,11 @@ struct DialogInput {
     std::optional<unsigned> missKey;
     // The item rows on screen (M124). Only the Enhanced interface reads them.
     std::vector<ItemRow> items;
+    // The key and button that explain one of those rows, where there is one; the
+    // window opens it itself, like the right button on the row.
+    struct Details {unsigned key;std::uint64_t item;};
+    std::optional<Details> details;
+    std::optional<ScrollList> list;
     // It waits for the player, unlike the empty input of an animation.
     bool waits() const {return anyKey || anyClick || textEntry || !keys.empty() || !hits.empty();}
     const ItemRow *itemAt(int x,int y) const {

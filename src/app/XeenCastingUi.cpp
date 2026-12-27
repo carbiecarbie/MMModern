@@ -1,5 +1,6 @@
 #include "app/XeenEventFlow.h"
 #include "games/xeen/XeenCharacterRules.h"
+#include "games/xeen/XeenEnhancedItems.h"
 #include "games/xeen/XeenJumpRules.h"
 #include <algorithm>
 
@@ -219,12 +220,15 @@ IndexedFrame XeenEventFlow::handleSpellItems(const PlayerAction &action,std::uin
     if(!_encounter->respondSpellItem(_encounter->ticket(),picked,input,responseFrame())) {ui.waiting=false;return frameCopy();}
     return renderEncounter();
 }
+// DOS 0x33051..0x3307d: a remembered index inside the party is used even for
+// a noncaster; otherwise the last member with spells is chosen and stored.
+std::optional<std::size_t> XeenEventFlow::rememberedCaster() const {
+    if(_program.lastCaster<_party.party.size())return _program.lastCaster;
+    for(std::size_t i=_party.party.size();i>0;--i)if(_party.party.member(_party.roster,i-1).hasSpells)return i-1;
+    return {};
+}
 void XeenEventFlow::initializeCaster() {
-    auto &ui=*_castingUi;
-    // DOS 0x33051..0x3307d: a remembered index inside the party is used even for
-    // a noncaster; otherwise the last member with spells is chosen and stored.
-    if(_program.lastCaster<_party.party.size())ui.caster=_program.lastCaster;
-    else for(std::size_t i=_party.party.size();i>0;--i)if(_party.party.member(_party.roster,i-1).hasSpells){ui.caster=_program.lastCaster=i-1;break;}
+    if(const auto caster=rememberedCaster())_castingUi->caster=_program.lastCaster=*caster;
 }
 std::shared_ptr<const DialogInput> XeenEventFlow::castingDialogInput() const {
     if(_spellItemsUi)return spellItemsInput();
@@ -232,18 +236,19 @@ std::shared_ptr<const DialogInput> XeenEventFlow::castingDialogInput() const {
     if(_castingUi) {
         using P=CastingUi::Phase;const auto &ui=*_castingUi;
         if((ui.phase==P::Settling && _encounter->_casting && _encounter->_casting->information) || !ui.refusal.empty())input.anyKey=input.anyClick=input.keyMouseWait=true;
-        else if(ui.phase==P::New)input=xeenSpellListInput(true);
+        else if(ui.phase==P::New)input=enhanced()?xeenSpellPanelInput(true):xeenSpellListInput(true);
         else if(ui.phase==P::Cast)input=xeenCastInput();
         else if(ui.phase==P::ChooseTarget)input=xeenSpellTargetInput();
         else if(ui.phase==P::ChooseElement)input=xeenElementInput();
     } else if(_encounter && _encounter->combat())if(const auto v=_encounter->combat()->cast()) {
         using P=XeenCombatCastPhase;
         if(!v->refusal.empty() || (v->phase==P::Result && (v->result.failed || v->information)))input.anyKey=input.anyClick=input.keyMouseWait=true;
-        else if(v->phase==P::Learned)input=xeenSpellListInput(true,false);
+        else if(v->phase==P::Learned)input=enhanced()?xeenSpellPanelInput(false):xeenSpellListInput(true,false);
         else if(v->phase==P::Confirm)input=xeenCastInput(false);
         else if(v->phase==P::PartyTarget)input=xeenSpellTargetInput();
         else if(v->phase==P::Element)input=xeenElementInput();
     }
+    if(enhanced())declareSpells(input);
     return std::make_shared<const DialogInput>(std::move(input));
 }
 IndexedFrame XeenEventFlow::drawCasting(const IndexedFrame &base) const {
@@ -304,62 +309,180 @@ IndexedFrame XeenEventFlow::handleCombatCasting(const PlayerAction &action,std::
         }
         return names;
     };
-    if(!_encounter->respondCombatCast(action,input,responseFrame(),prepare))return frameCopy();
+    XeenEncounterFlow::EnhancedCast mode;mode.on=enhanced();
+    if(mode.on) {
+        if(const auto ready=readySpell())mode.ready=ready->id;
+        if(const auto list=shownSpells()) {mode.list=list->id();mode.row=[list](std::uint64_t spell){return list->find(spell,true);};}
+    }
+    if(!_encounter->respondCombatCast(action,input,responseFrame(),prepare,mode))return frameCopy();
     if(const auto cast=_encounter->combat()->cast();cast && cast->phase==XeenCombatCastPhase::Items && !_spellItemsUi)
         openSpellItems(static_cast<XeenLearnedSpell>(cast->result.spell),*cast->itemMember);
     return renderEncounter();
 }
 IndexedFrame XeenEventFlow::handleCasting(const PlayerAction &action,std::uint64_t input) {
     if(!_castingUi || !_encounter->castingFrameCurrent(input,responseFrame()))return frameCopy();
-    auto &ui=*_castingUi;using P=CastingUi::Phase;const auto key=castKey(action);
-    if(!ui.refusal.empty()){ui.refusal.clear();return renderEncounter();}
+    return (enhanced()?enhancedCasting(action,input):castingStep(castKey(action),input))?renderEncounter():frameCopy();
+}
+bool XeenEventFlow::enhancedCasting(const PlayerAction &action,std::uint64_t input) {
+    auto &ui=*_castingUi;using P=CastingUi::Phase;auto key=castKey(action);
+    const auto ready=[&]{return ui.phase==P::Cast && ui.refusal.empty();};
+    bool changed=true;
+    if(ui.phase!=P::New || !ui.refusal.empty())changed=castingStep(key,input);
+    else {
+        const auto list=*shownSpells();
+        if(const auto *scroll=std::get_if<ListScrollAction>(&action)) {
+            if(scroll->list!=list.id())return false;
+            ui.list.top=std::min<std::size_t>(scroll->first,list.rows.size()>10?list.rows.size()-10:0);return true;
+        }
+        if(const auto *twice=std::get_if<ItemGestureAction>(&action)) {
+            const auto row=twice->kind==ItemGestureAction::Kind::DoubleClick?list.find(twice->item,true):std::nullopt;
+            if(!row)return false;
+            ui.list.selection=*row;key='c';
+        }
+        const bool member=key>=InputKey::F1 && key<InputKey::F1+_party.party.size();
+        if(key=='c') {
+            const auto wanted=ui.list.selection && *ui.list.selection<list.rows.size()?std::optional<std::size_t>{list.rows[*ui.list.selection]}:std::nullopt;
+            changed=castingStep(wanted?'s':InputKey::Escape,input);
+            if(changed && ready() && (!wanted || std::size_t(list.member->currentSpell)==*wanted))castingStep('c',input);
+        } else if(key==InputKey::Escape || key=='n') {
+            castingStep(InputKey::Escape,input);
+            if(ready())castingStep(key,input);
+        } else {
+            changed=castingStep(key,input);
+            if(member) {ui.list={};ui.phase=P::Cast;} // Below: that member's list.
+        }
+    }
+    // Back on the list, with the ready spell marked and any refusal over it.
+    if(_castingUi && ui.phase==P::Cast && !_travelUi) {
+        const auto &c=_party.party.member(_party.roster,ui.caster);
+        const auto place=XeenLearnedSpellRules::listPlace(XeenLearnedSpellRules::castRows(c,_party.encounterContext->year,_camera.mapId),c.currentSpell,ui.list.top);
+        ui.list={place.top,place.selection};ui.phase=P::New;changed=true;
+    }
+    return changed;
+}
+std::optional<std::size_t> XeenEventFlow::SpellList::marked() const {
+    if(selection && *selection<rows.size())return rows[*selection];
+    const auto ready=std::find(rows.begin(),rows.end(),std::size_t(member->currentSpell));
+    return ready==rows.end()?std::nullopt:std::optional<std::size_t>{*ready};
+}
+std::optional<std::size_t> XeenEventFlow::SpellList::find(std::uint64_t spell,bool visible) const {
+    for(std::size_t row=visible?top:0;row<rows.size() && (!visible || row<top+10);++row)if(spellId(owner,rows[row])==spell)return row;
+    return {};
+}
+std::optional<XeenEventFlow::SpellList> XeenEventFlow::shownSpells(bool refused) const {
+    if(_travelUi || _spellItemsUi || !_party.encounterContext)return {};
+    const auto list=[&](std::uint8_t owner,const XeenSpellListUi &ui) {
+        const auto &c=_party.roster.at(owner);
+        return SpellList{&c,owner,XeenLearnedSpellRules::castRows(c,_party.encounterContext->year,_camera.mapId),ui.top,ui.selection,false,false};
+    };
+    if(_castingUi) {
+        const auto &ui=*_castingUi;
+        if(ui.phase!=CastingUi::Phase::New || ui.refusal.empty()==refused)return {};
+        return list(_party.party.activeRosterIds()[ui.caster],ui.list);
+    }
+    if(_encounter && _encounter->combat())if(const auto v=_encounter->combat()->cast()) {
+        if(v->phase!=XeenCombatCastPhase::Learned || v->refusal.empty()==refused)return {};
+        return list(std::uint8_t(v->owner),{v->top,v->selection});
+    }
+    if(!refused && _smithUi && _smithUi->mode==SmithUi::Mode::Guild && _smithUi->phase==SmithUi::Phase::Browse && !_smithUi->goodbye &&
+        _smithUi->feedback.empty() && _smithUi->member<_party.party.size()) {
+        const auto owner=_party.party.activeRosterIds()[_smithUi->member];const auto &c=_party.roster.at(owner);
+        return SpellList{&c,owner,XeenLearnedSpellRules::rows(c,true,_smithUi->spellInfo,_camera.mapId),_smithUi->spells.top,{},true,_smithUi->spellInfo};
+    }
+    return {};
+}
+void XeenEventFlow::declareSpells(DialogInput &input) const {
+    const auto list=shownSpells();if(!list)return;
+    input.list=xeenSpellScroll(list->id(),list->top,list->rows.size());
+    if(list->guild)return;
+    const auto shown=[&](const DialogHit &hit)->std::optional<std::size_t> {
+        const auto row=hit.key>='0' && hit.key<='9'?XeenSpellListUi{list->top,{}}.row(hit.key,list->rows.size()):std::nullopt;
+        return row?std::optional<std::size_t>{list->rows[*row]}:std::nullopt;
+    };
+    const auto row=[&](const DialogHit &hit,std::size_t slot) {
+        ItemRow item{hit.left,hit.top,hit.right,hit.bottom,hit.key,spellId(list->owner,slot),false};
+        item.doubleClick=true;return item;
+    };
+    const auto marked=list->marked();
+    for(const auto &hit:input.hits)if(const auto slot=shown(hit))input.items.push_back(row(hit,*slot));
+    if(!marked)return;
+    input.details=DialogInput::Details{'i',spellId(list->owner,*marked)};
+    // Info explains it even where the list has moved past its row.
+    if(!input.item(input.details->item))input.items.push_back(row({0,0,0,0,0,{}},*marked));
+}
+std::optional<ItemDetailsView> XeenEventFlow::spellDetailsView(std::uint64_t spell) const {
+    const auto list=shownSpells();const auto row=list && !list->guild?list->find(spell,false):std::nullopt;
+    if(!row)return {};
+    if(!loadSpellDescriptions)throw std::runtime_error("Missing spell descriptions provider");
+    const auto id=*XeenLearnedSpellRules::spellForSlot(*XeenLearnedSpellRules::categoryForClass(list->member->characterClass),list->rows[*row]);
+    return xeenSpellDetailsView({dosText(),_inventoryFont,_catalog,_frame.palette},_encounter->journeySavePreimage().learnedNames->names[id],
+        xeenSpellDescriptions(loadSpellDescriptions(),_inventoryFont.language()).at(id),XeenLearnedSpellRules::cost(id,list->member->currentLevel()));
+}
+std::optional<XeenEventFlow::ReadySpell> XeenEventFlow::readySpell() const {
+    if(!journey())return {};
+    std::optional<std::size_t> member;
+    if(const auto *combat=_encounter->combat()) {if(combat->participant()>=0)member=std::size_t(combat->participant());}
+    else member=rememberedCaster();
+    if(!member || *member>=_party.party.size())return {};
+    const auto owner=_party.party.activeRosterIds()[*member];const auto &c=_party.roster.at(owner);
+    const auto category=XeenLearnedSpellRules::categoryForClass(c.characterClass);
+    if(!category || !XeenLearnedSpellRules::known(c,c.currentSpell))return {};
+    const auto spell=XeenLearnedSpellRules::spellForSlot(*category,c.currentSpell);
+    if(!spell || !XeenCharacterRules::maxSp(c,{_party.encounterContext->year}))return {};
+    // In combat it is for this turn only.
+    const auto turn=_encounter->combat()?_encounter->combat()->cycle()&0xffffffffu:0;
+    return ReadySpell{&c,spellId(owner,c.currentSpell)|turn<<16,*spell};
+}
+bool XeenEventFlow::castingStep(unsigned key,std::uint64_t input) {
+    auto &ui=*_castingUi;using P=CastingUi::Phase;
+    if(!ui.refusal.empty()){ui.refusal.clear();return true;}
     if(ui.phase==P::Settling) {
         if(_encounter->_casting && _encounter->_casting->information) {
             _encounter->journeySavePreimage().check();
             _encounter->_casting->information.reset();
-            return renderEncounter();
+            return true;
         }
-        return frameCopy();
+        return false;
     }
     if(key>=InputKey::F1 && key<InputKey::F1+_party.party.size() && ui.phase!=P::ChooseTarget && ui.phase!=P::ChooseElement) {
-        ui.caster=_program.lastCaster=key-InputKey::F1;return renderEncounter();
+        ui.caster=_program.lastCaster=key-InputKey::F1;return true;
     }
     if(ui.phase==P::New) {
-        if(key==InputKey::Escape){ui.phase=P::Cast;ui.list.selection.reset();return renderEncounter();}
+        if(key==InputKey::Escape){ui.phase=P::Cast;ui.list.selection.reset();return true;}
         const auto &c=_party.party.member(_party.roster,ui.caster);
-        const auto rows=XeenCharacterRules::maxSp(c,{_party.encounterContext->year})?XeenLearnedSpellRules::rows(c,false,false,_camera.mapId):std::vector<std::size_t>{};
+        const auto rows=XeenLearnedSpellRules::castRows(c,_party.encounterContext->year,_camera.mapId);
         ui.list.scroll(key,rows.size());
         if(const auto row=ui.list.row(key,rows.size()))ui.list.selection=*row;
         if((key=='s' || key==InputKey::Enter) && ui.list.selection && *ui.list.selection<rows.size()) {
-            if(!_encounter->rememberSpell(_encounter->ticket(),ui.caster,rows[*ui.list.selection]))return frameCopy();
+            if(!_encounter->rememberSpell(_encounter->ticket(),ui.caster,rows[*ui.list.selection]))return false;
             ui.phase=P::Cast;ui.list.selection.reset();
         }
-        return renderEncounter();
+        return true;
     }
     if(ui.phase==P::Cast) {
         if(key==InputKey::Escape) {
-            if(!_encounter->cancelCasting(_encounter->ticket(),input,responseFrame()))return frameCopy();
-            _castingUi.reset();return renderEncounter();
+            if(!_encounter->cancelCasting(_encounter->ticket(),input,responseFrame()))return false;
+            _castingUi.reset();return true;
         }
-        if(key=='n'){ui.phase=P::New;ui.list={};return renderEncounter();}
-        if(key!='c')return frameCopy();
-        const auto &c=_party.party.member(_party.roster,ui.caster);if(!c.canAct()){ui.refusal="disabled";return renderEncounter();}
+        if(key=='n'){ui.phase=P::New;ui.list={};return true;}
+        if(key!='c')return false;
+        const auto &c=_party.party.member(_party.roster,ui.caster);if(!c.canAct()){ui.refusal="disabled";return true;}
         const auto category=XeenLearnedSpellRules::categoryForClass(c.characterClass);
         const auto selected=category?XeenLearnedSpellRules::spellForSlot(*category,c.currentSpell):std::nullopt;
         const auto id=selected.value_or(76);
         if(id==40) {
           XeenRestoreGuard::Providers providers(_encounter->journeySavePreimage(),_world);
           const auto jump=xeenJumpPreflight(_world,_camera);_encounter->journeySavePreimage().check();
-          if(jump.admission==XeenJumpAdmission::Unsupported) {ui.refusal="Spell not supported yet";return renderEncounter();}
+          if(jump.admission==XeenJumpAdmission::Unsupported) {ui.refusal="Spell not supported yet";return true;}
         }
         using Q=XeenQuickSpellCheck;const auto admission=XeenLearnedSpellRules::check(c,c.currentSpell,_party.purse->gems,false);
         if(admission!=Q::Supported) {
              if(admission==Q::InsufficientSp || admission==Q::InsufficientGems)_encounter->fmEffect(21);
             ui.refusal=admission==Q::NoSpell?"":admission==Q::InsufficientSp?"SP":admission==Q::InsufficientGems?"gems":"Spell not supported yet";
-            return renderEncounter();
+            return true;
         }
         if((id==44 || id==71 || id==69) && !_travelChoice &&
-            beginTravelDialog(*XeenLearnedSpellRules::supported(id),c.rosterId,false))return renderEncounter();
+            beginTravelDialog(*XeenLearnedSpellRules::supported(id),c.rosterId,false))return true;
         if(XeenLearnedSpellRules::target(id)==XeenSpellTarget::Contact) {
           XeenRestoreGuard::Providers providers(_encounter->journeySavePreimage(),_world);
           for(unsigned type=2;type<=(id==18?5u:2u);++type) {
@@ -370,7 +493,7 @@ IndexedFrame XeenEventFlow::handleCasting(const PlayerAction &action,std::uint64
         }
         if(!_encounter->confirmCasting(_encounter->ticket(),ui.caster,c.currentSpell,input,responseFrame(),_travelChoice.value_or(0))) {
             if(!_encounter->_journeyRefusal.empty())ui.refusal=_encounter->_journeyRefusal;
-            return renderEncounter();
+            return true;
         }
         if(XeenLearnedSpellRules::target(id)==XeenSpellTarget::Party || XeenLearnedSpellRules::target(id)==XeenSpellTarget::Relocation) {
             if(!_encounter->publishAwaken(_encounter->ticket()))throw std::logic_error("Awaken publication failed");
@@ -378,23 +501,23 @@ IndexedFrame XeenEventFlow::handleCasting(const PlayerAction &action,std::uint64
             if(_encounter->_casting->failed)ui.refusal="failed";
         } else if(XeenLearnedSpellRules::target(id)==XeenSpellTarget::Contact)ui.phase=P::Settling;
         else ui.phase=XeenLearnedSpellRules::target(id)==XeenSpellTarget::Element?P::ChooseElement:P::ChooseTarget;
-        return renderEncounter();
+        return true;
     }
     if(ui.phase==P::ChooseElement) {
         const auto element=xeenElementSelection(key);
-        if(key!=InputKey::Escape && !element)return frameCopy();
-        if(!_encounter->respondCastingTarget(_encounter->ticket(),element,input,responseFrame()))return frameCopy();
-        ui.phase=P::Settling;return renderEncounter();
+        if(key!=InputKey::Escape && !element)return false;
+        if(!_encounter->respondCastingTarget(_encounter->ticket(),element,input,responseFrame()))return false;
+        ui.phase=P::Settling;return true;
     }
     if(ui.phase==P::ChooseTarget) {
         const bool escape=key==InputKey::Escape;
-        if(!escape && !(key>=InputKey::F1 && key<InputKey::F1+_party.party.size()))return frameCopy();
-        if(!_encounter->respondCastingTarget(_encounter->ticket(),escape?std::nullopt:std::optional<std::size_t>{key-InputKey::F1},input,responseFrame()))return frameCopy();
+        if(!escape && !(key>=InputKey::F1 && key<InputKey::F1+_party.party.size()))return false;
+        if(!_encounter->respondCastingTarget(_encounter->ticket(),escape?std::nullopt:std::optional<std::size_t>{key-InputKey::F1},input,responseFrame()))return false;
         if(!escape && XeenLearnedSpellRules::target(static_cast<std::uint8_t>(_encounter->_casting->spell))==XeenSpellTarget::Item) {
             openSpellItems(_encounter->_casting->spell,key-InputKey::F1);ui.phase=P::Items;
         } else {ui.phase=P::Settling;if(_encounter->_casting->failed)ui.refusal="failed";}
-        return renderEncounter();
+        return true;
     }
-    return frameCopy();
+    return false;
 }
 } // namespace mmodern

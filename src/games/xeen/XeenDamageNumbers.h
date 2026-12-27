@@ -12,7 +12,7 @@
 #include <vector>
 namespace mmodern {
 // M124 Enhanced damage numbers (approved deviation dev-enhanced). The places
-// that publish an injury note it here; only the window's overlays read it. No
+// that publish an injury or a spell's healing note it here; only the window's overlays read it. No
 // rule reads it back, and it is never saved.
 
 // A monster as the last composed scene drew it.
@@ -29,6 +29,8 @@ struct XeenDamageNumber {
     std::optional<XeenMonsterIdentity> monster; // Else the member `owner`.
     unsigned owner=0;                           // Roster identity.
     int amount=0;
+    bool critical=false;                        // A monster's natural 20 is in it.
+    bool healing=false;
     std::optional<XeenDrawnMonster> drawn;      // Where the monster was when hit.
     bool sameVictim(const XeenDamageNumber &other) const {
         return monster.has_value()==other.monster.has_value() && (monster?*monster==*other.monster:owner==other.owner);
@@ -41,9 +43,16 @@ public:
     std::uint64_t operation(std::uint64_t &held) noexcept {if(!held)held=++_operation;return held;}
     std::uint64_t operation() noexcept {return ++_operation;}
     // `index` counts the injuries of that attack: one published again counts once.
-    void member(std::uint64_t operation,unsigned attack,unsigned owner,unsigned index,int amount) noexcept {
+    void member(std::uint64_t operation,unsigned attack,unsigned owner,unsigned index,int amount,bool critical=false) noexcept {
         XeenDamageNumber number;number.operation=operation;number.attack=attack;number.owner=owner;number.amount=amount;
+        number.critical=critical;
         note(number,index);
+    }
+    // A published spell effect, with the hit points around it.
+    void healed(unsigned owner,int before,int after) noexcept {
+        if(after<=before)return;
+        XeenDamageNumber number;number.operation=operation();number.owner=owner;number.amount=after-before;number.healing=true;
+        note(number,0);
     }
     void monster(std::uint64_t operation,XeenMonsterIdentity id,int amount) noexcept {
         XeenDamageNumber number;number.operation=operation;number.monster=id;number.amount=amount;
@@ -82,7 +91,7 @@ private:
             auto &entry=at(i);
             if(entry.number.operation!=number.operation || entry.number.attack!=number.attack || !entry.number.sameVictim(number))continue;
             if(entry.injuries&bit)return;
-            entry.injuries|=bit;entry.number.amount+=number.amount;entry.pending=true;
+            entry.injuries|=bit;entry.number.amount+=number.amount;entry.number.critical|=number.critical;entry.pending=true;
             return;
         }
         if(_count==_entries.size())_first=(_first+1)%_entries.size();else ++_count;

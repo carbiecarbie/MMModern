@@ -331,6 +331,17 @@ DialogInput xeenSpellListInput(bool selecting,bool switching) {
     if(selecting) {button(input,132,123,168,133,'s');input.keys.push_back(InputKey::Enter);}
     if(switching)partyButtons(input);return input;
 }
+DialogInput xeenSpellPanelInput(bool switching) {
+    // Cast, Info and ESC come first: Escape shows the press of its button.
+    auto input=xeenCastInput(false);input.keySet="SPELL_PANEL";
+    for(auto &hit:input.hits)if(hit.key=='n')hit.key='i';
+    input.keys.push_back('i');
+    const auto list=xeenSpellListInput(true,switching);
+    input.hits.insert(input.hits.end(),list.hits.begin(),list.hits.end());
+    input.keys.insert(input.keys.end(),list.keys.begin(),list.keys.end());
+    return input;
+}
+ScrollList xeenSpellScroll(std::uint64_t id,std::size_t first,std::size_t count) {return {id,188,37,197,111,first,count};}
 DialogInput xeenSpellTargetInput() {DialogInput input;partyButtons(input);input.keys.push_back(InputKey::Escape);return input;}
 IndexedFrame drawXeenProtectionCorners(const IndexedFrame &base,const XeenGameplayContext &context,const XeenDialogSpriteDraw &draw) {
     auto frame=base;if(draw)for(unsigned i=0;i<4;++i)
@@ -358,11 +369,18 @@ DialogInput xeenSpellConfirmInput(bool info) {
     return input;
 }
 IndexedFrame drawXeenCast(const XeenDosText &text,const IndexedFrame &base,const XeenFontFormat &font,
-        const XeenCharacter &c,std::size_t member,const XeenLearnedSpellNames &names,const XeenDialogSpriteDraw &draw) {
+        const XeenCharacter &c,std::size_t member,const XeenLearnedSpellNames &names,const XeenDialogSpriteDraw &draw,std::string_view newLabel) {
     const auto category=XeenLearnedSpellRules::categoryForClass(c.characterClass);
     const auto id=category?XeenLearnedSpellRules::spellForSlot(*category,c.currentSpell):std::nullopt;
     const auto cost=XeenLearnedSpellRules::cost(id.value_or(76),c.currentLevel());
-    auto frame=render(base,font,xeenDialogFormat(text.scalar("CAST_SPELL_DETAILS"),{xeenLiteralText(c.name),names.names[id.value_or(76)],n(cost.sp),n(cost.gems),n(c.currentSp)}),{226,0,319,146},{234,8,311,138});
+    std::string details(text.scalar("CAST_SPELL_DETAILS"));
+    if(!newLabel.empty()) {
+        // The label of the second button, from its tab to the next one's.
+        const auto from=details.find("\t040"),to=from==std::string::npos?from:details.find('\t',from+4);
+        if(to==std::string::npos)throw std::runtime_error("Unexpected Cast panel labels");
+        details.replace(from+4,to-from-4,newLabel);
+    }
+    auto frame=render(base,font,xeenDialogFormat(details,{xeenLiteralText(c.name),names.names[id.value_or(76)],n(cost.sp),n(cost.gems),n(c.currentSp)}),{226,0,319,146},{234,8,311,138});
     if(draw)for(const auto &hit:xeenCastInput().hits)if(hit.button) {const auto &b=*hit.button;draw(frame,b.resource,b.frame,b.x,b.y);}
     if(draw)draw(frame,"border.icn",52,215,32); // Window 10 covers the right statue.
     highlight(frame,member,draw);return frame;

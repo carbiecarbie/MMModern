@@ -367,6 +367,7 @@ std::string label(const PlayerAction &action) {
     if (const auto *g = std::get_if<ItemGestureAction>(&action))
         return (g->kind == ItemGestureAction::Kind::Drop ? "drop:" : "double:") + std::to_string(g->item) +
             (g->portrait ? ">" + std::to_string(*g->portrait) : "");
+    if (const auto *s = std::get_if<ListScrollAction>(&action)) return "scroll:" + std::to_string(s->list) + ":" + std::to_string(s->first);
     if (const auto *k = std::get_if<ExplorationKeyAction>(&action)) return "ex:" + std::to_string(k->key);
     return "?" + std::to_string(action.index());
 }
@@ -1228,7 +1229,7 @@ void itemGestures() {
         Loop loop;loop.screen = MainScreen::None;loop.queueable = false;loop.cursor = true;
         DialogInput input;input.keys = {'1', InputKey::Escape, InputKey::F1, InputKey::F1 + 1};
         input.hits = {{8, 20, 200, 28, '1'}, {10, 150, 42, 182, InputKey::F1}, {45, 150, 77, 182, InputKey::F1 + 1}};
-        input.items = {{8, 20, 200, 28, '1', 71, true, 34}};
+        input.items = {{8, 20, 200, 28, '1', 71, true, 34, 19, 312}};
         loop.dialog = std::make_shared<const DialogInput>(std::move(input));
         V seen;bool moving = false;
         loop.extend = [&](SdlWindow::FrameUpdateHandler &handler) {
@@ -1272,6 +1273,35 @@ void itemGestures() {
     play("x-item-details", Case::Look, {"key:49"}, {"look:71"});
     play("x-beside-the-items", Case::LookElsewhere, {}, {});
     play("x-in-Original", Case::Original, {}, {});
+    // RT and the right stick move the scroll box of a long list the same way.
+    for (const bool unplugged : {false, true}) {
+        auto &pointer = SdlController::instance().pointer();
+        pointer.stick = true;pointer.known = true;pointer.x = 192;pointer.y = 45;
+        SdlWindow::useInterfaceMode(InterfaceMode::Enhanced);
+        Loop loop;loop.screen = MainScreen::None;loop.queueable = false;loop.cursor = true;
+        DialogInput input;input.keys = {'1', InputKey::Escape, InputKey::PageUp, InputKey::PageDown};
+        input.hits = {{40, 30, 180, 38, '1'}, {187, 36, 198, 73, InputKey::PageUp}, {187, 73, 198, 111, InputKey::PageDown}};
+        input.list = ScrollList{9, 188, 37, 197, 111, 0, 39};
+        loop.dialog = std::make_shared<const DialogInput>(std::move(input));
+        bool moving = false;std::size_t last = 0;
+        loop.extend = [&](SdlWindow::FrameUpdateHandler &handler) {
+            handler.presentationClock = [&] { if (moving) loop.clock += 5000000;return loop.clock; };
+            handler.listPicture = [&](std::uint64_t, std::size_t first, const IndexedFrame &) -> std::optional<EnhancedPicture> {
+                last = first;
+                if (first == 29) {
+                    moving = false;axis(7, SDL_CONTROLLER_AXIS_RIGHTY, 0);axis(7, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 0);
+                    if (unplugged) removed(7);
+                }
+                return EnhancedPicture{{1, 1, {~0u}}, 188, 40};
+            };
+        };
+        loop.run(unplugged ? "rt-scroll-box-unplugged" : "rt-scroll-box", [&](Loop &l) {
+            if (l.stage == 0) { axis(7, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 32767);axis(7, SDL_CONTROLLER_AXIS_RIGHTY, 32767);moving = true; }
+            else if (l.stage == 8) quit();
+        });
+        SdlWindow::useInterfaceMode(InterfaceMode::Original);
+        check(last == 29 && loop.delivered == (unplugged ? V{} : V{"scroll:9:29"}), "RT on the scroll box: " + joined(loop.delivered));
+    }
     // The X that looks at an item is no key, and makes no release later.
     ControllerTracker t;
     auto rows = xeenControllerContext(contextOf(MainScreen::None, dialogWith({'1', InputKey::Escape})), nullptr);

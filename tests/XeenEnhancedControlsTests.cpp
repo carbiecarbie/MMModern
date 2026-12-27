@@ -6,7 +6,11 @@
 #include "app/XeenEnhancedControls.h"
 #include "app/XeenTitleFlow.h"
 #include "formats/xeen/XeenRussianTranslation.h"
+#include "formats/xeen/XeenVoc.h"
+#include "games/xeen/XeenCharacterRules.h"
+#include "games/xeen/XeenLearnedSpellRules.h"
 #include "platform/sdl/XeenMainScreenInput.h"
+#include "games/xeen/XeenEnhancedItems.h"
 #include "games/xeen/XeenEnhancedText.h"
 #include <fstream>
 #include <iostream>
@@ -38,7 +42,7 @@ bool inside(const EnhancedPicture &p) {
 char code(const PlayerAction &action) {
     if(const auto *text=std::get_if<TextInputAction>(&action))return text->text.size()==1?text->text[0]:'?';
     if(const auto *key=std::get_if<DialogKeyAction>(&action))return key->key==InputKey::Escape?'e':key->key==InputKey::Enter?'o':key->key==8?'d':'?';
-    return std::holds_alternative<WaitAction>(action)?'w':std::holds_alternative<MapAction>(action)?'m':std::holds_alternative<ToggleAutomapAction>(action)?'=':'?';
+    return std::holds_alternative<WaitAction>(action)?'w':std::holds_alternative<MapAction>(action)?'m':std::holds_alternative<ToggleAutomapAction>(action)?'=':std::holds_alternative<RepeatSpellAction>(action)?'*':'?';
 }
 void layout(const std::string &name,const IndexedFrame &frame,const XeenControls &controls,const std::string &codes) {
     expect(bool(controls),name+": no controls");
@@ -47,7 +51,7 @@ void layout(const std::string &name,const IndexedFrame &frame,const XeenControls
     picture(frame,name,drawn);
     for(const auto &b:controls->buttons) {
         found+=code(b.action);
-        expect(b.left>=0 && b.top>=0 && b.right<=320 && b.bottom<=200 && b.right-b.left>=20 && b.bottom-b.top>=10,name+": button place");
+        expect(b.left>=0 && b.top>=0 && b.right<=320 && b.bottom<=200 && b.right-b.left>=(code(b.action)=='*'?14:20) && b.bottom-b.top>=10,name+": button place");
         expect(inside(b.pressed),name+": pressed picture");
         // Pressing shows, and the whole button and nothing else answers.
         expect(std::any_of(b.pressed.image.pixels.begin(),b.pressed.image.pixels.end(),[](auto p){return p!=0;}),name+": press is invisible");
@@ -69,6 +73,31 @@ void layouts(XeenAssetSource &assets,const std::string &language) {
     layout(language+"-wait",frame,xeenStripControls(art,false,true,1),"w");
     layout(language+"-combat",frame,xeenStripControls(art,true,true,1),"m=");
     expect(xeenStripControls(art,true,false,1)->buttons.empty() && xeenStripControls(art,true,false,1)->pictures[0].image.pixels==xeenStripControls(art,true,true,1)->pictures[0].image.pixels,"buttons that only show");
+    // The star, with the longest names it can have, and the list's own window.
+    const XeenStripSpell star{1,"Protection from Elements","WWWWWWWWWWWWWWW"};
+    layout(language+"-wait-star",frame,xeenStripControls(art,false,true,1,star),"w*");
+    layout(language+"-combat-star",frame,xeenStripControls(art,true,true,1,star),"m=*");
+    for(const std::size_t count:{0u,10u,11u,39u})for(const std::size_t first:{std::size_t(0),std::size_t(count>10?count-10:0)}) {
+        const auto controls=xeenSpellControls(art,&frame,xeenSpellScroll(1,first,count));
+        expect(controls->pictures.size()==(count>10?2u:1u) && controls->buttons.empty(),language+": spell window");
+        for(const auto &p:controls->pictures)expect(inside(p),language+": spell window outside the screen");
+        // The game's own buttons stay in sight, to show their press.
+        const auto &p=controls->pictures[0];
+        for(int y=108;y<128;++y)for(int x=234;x<259;++x)expect(!p.image.pixels[std::size_t(y-p.y)*p.image.width+x-p.x],"the Cast button is covered");
+    }
+    for(const auto spell:{XeenEnhancedText::SpellInfo})expect(!xeenEnhancedText(assets.language(),spell).empty(),"Info has no word");
+    // Every description of the Guild fits its window.
+    {
+        const auto texts=xeenSpellDescriptions(assets.readArchiveResource("spldesc.bin"),assets.language());
+        const auto names=XeenLearnedSpellNames::parse(*assets.readLearnedSpellNamesFromDarkArchive());
+        const auto catalog=XeenItemCatalog::unavailable();
+        for(unsigned id=0;id<76 && id<texts.size();++id) {
+            const auto view=xeenSpellDetailsView({assets.uiText(),font,catalog,frame.palette},names.names[id],texts[id],XeenLearnedSpellRules::cost(std::uint8_t(id),50));
+            const EnhancedPicture window{view.window,view.x,view.y};
+            expect(inside(window),language+": description window "+std::to_string(id));
+            picture(frame,language+"-spell-"+std::to_string(id),{&window});
+        }
+    }
     layout(language+"-on-whom",frame,xeenOnWhomControls(art),"e");
     layout(language+"-element",frame,xeenElementControls(art),"e");
     for(unsigned members=1;members<=6;++members)layout(language+"-who-will",frame,xeenWhoWillControls(art,members),"e");
@@ -103,7 +132,9 @@ void layouts(XeenAssetSource &assets,const std::string &language) {
     const auto &keyboard=assets.uiText().keyboard();
     std::set<std::vector<std::uint32_t>> images;
     for(const auto screen:{MainScreen::Exploration,MainScreen::Combat}) {
-        InputContext input;input.mainScreen=screen;const auto strip=xeenStripControls(art,screen==MainScreen::Combat,true,1);unsigned count=0;
+        InputContext input;input.mainScreen=screen;unsigned count=0;
+        XeenStripSpell shownStar=star;if(screen==MainScreen::Combat)shownStar.caster.clear();
+        const auto strip=xeenStripControls(art,screen==MainScreen::Combat,true,1,shownStar);
         std::set<std::pair<int,int>> places;std::vector<EnhancedPicture> shown;
         for(int y=0;y<200;++y)for(int x=0;x<320;++x) {
             const auto button=xeenMainScreenButtonAt(x,y,screen);const auto *added=strip->at(x,y);
@@ -120,12 +151,23 @@ void layouts(XeenAssetSource &assets,const std::string &language) {
             expect(hint->picture.y+hint->picture.image.height<=hint->top || hint->picture.y>=hint->bottom,"hint over its button");
             shown.push_back(hint->picture);images.insert(hint->picture.image.pixels);
         }
-        expect(count>=(screen==MainScreen::Combat?13u:17u),"hints of a screen: "+std::to_string(count));
+        expect(count>=(screen==MainScreen::Combat?14u:18u),"hints of a screen: "+std::to_string(count));
         for(std::size_t n=0;n<shown.size();++n)picture(frame,language+(screen==MainScreen::Combat?"-hint-combat-":"-hint-")+std::to_string(n),{&shown[n]});
         input.dialog=std::make_shared<const DialogInput>();
         expect(!xeenMouseHint(assets.language(),font,keyboard.get(),nullptr,input,246,85),"hint under a window");
     }
     expect(images.size()>=20,"hints repeat");
+    // The star names any spell on the screen; the caster gives way first.
+    const auto spellNames=XeenLearnedSpellNames::parse(*assets.readLearnedSpellNamesFromDarkArchive());
+    InputContext exploring;exploring.mainScreen=MainScreen::Exploration;
+    const auto width=[&](const std::string &spell,const std::string &caster) {
+        const auto strip=xeenStripControls(art,false,true,1,XeenStripSpell{1,spell,caster});const auto &b=strip->buttons.back();
+        const auto hint=xeenMouseHint(assets.language(),font,keyboard.get(),strip.get(),exploring,b.left+2,b.top+2);
+        expect(hint && inside(hint->picture) && hint->picture.image.width<=316,"the star's hint for "+spell);return hint->picture.image.width;
+    };
+    for(unsigned id=0;id<76;++id)if(!spellNames.names[id].empty())
+        expect(width(spellNames.names[id],"Rebecca")>width(spellNames.names[id],""),"the hint has no caster for "+spellNames.names[id]);
+    width("Protection from Elements","WWWWWWWWWWWWWWW");
     std::cout<<language<<": buttons, pads, Info and hints fit\n";
 }
 // Runs one screen as the window does.
@@ -219,6 +261,306 @@ void mainScreen(Inputs &in) {
     buttons.act(AcknowledgeAction{});
     expect(XeenSaveFormat::encode(buttons.snapshot())==before,"the controls changed the game");
 }
+// Part D: the casting window that stays on its list, against the Original's
+// keys. Both end in the same game, whatever the spell asks or answers.
+struct Caster:Play {
+    bool enhanced;
+    Caster(Inputs &in,const XeenSaveSnapshot &save,bool on,const XeenEventFile *city=nullptr):Play(in,save,city),enhanced(on) {
+        flow->enhancedInterface=[this]{return enhanced;};
+        flow->drawGuildArt=[&in](auto &image){in.assets.drawGuild(image);};
+        flow->loadRestDream=[&in]{return in.assets.restDreamImage();};
+        flow->loadSampleDuration=[&in](const char *name,XeenSceneArchive archive){return xeenVocDurationNanoseconds(in.assets.readArchiveResource(name,archive));};
+    }
+    const XeenCombat *combat(){return flow->encounter()->combat();}
+    void key(unsigned k){act(DialogKeyAction{k});}
+    const XeenCharacter &member(unsigned n=0){return p.roster.at(p.party.activeRosterIds()[n]);}
+    std::vector<std::size_t> rows(unsigned n=0){return XeenLearnedSpellRules::castRows(member(n),p.encounterContext->year,c.mapId);}
+    std::shared_ptr<const DialogInput> dialog(){return input().dialog;}
+    bool lists(){const auto d=dialog();return d && d->list && d->details;}
+    // The identity of a row in sight, by its digit.
+    std::uint64_t row(unsigned digit){const auto shown=dialog();for(const auto &item:shown->items)if(item.key==digit)return item.item;throw std::runtime_error("no such row in the list");}
+    static unsigned digit(std::size_t row){return row==9?'0':unsigned('1'+row);}
+    std::size_t place(std::size_t slot,unsigned n=0){const auto all=rows(n);const auto at=std::find(all.begin(),all.end(),slot);expect(at!=all.end(),"the spell is not in the list");return std::size_t(at-all.begin());}
+    void twice(std::uint64_t id){act(ItemGestureAction{ItemGestureAction::Kind::DoubleClick,id,{}});}
+    // Another spell than the ready one, from the closed window to its result:
+    // in Enhanced by a double click, or marked and cast with C.
+    void cast(std::size_t slot,unsigned n=0,bool marked=false) {
+        act(CastSpellAction{});if(!combat())act(SelectMemberAction{n});
+        const auto at=place(slot,n);
+        if(enhanced) {
+            expect(lists(),"Enhanced did not open on the list");
+            const auto list=*dialog()->list;const auto top=std::min(at,list.last());
+            if(top!=list.first)act(ListScrollAction{list.id,top});
+            expect(dialog()->list->first==top,"the list did not scroll");
+            if(marked){key(digit(at-top));key('c');}else twice(row(digit(at-top)));
+        } else {
+            key('n');std::size_t top=0;for(;at>=top+10;++top)key(InputKey::Down);
+            key(digit(at-top));key('s');key('c');
+        }
+    }
+    void again() {
+        if(!enhanced){act(CastSpellAction{});key('c');return;}
+        press('*',"star");
+    }
+    std::optional<std::uint64_t> star() {
+        const auto shown=controls();if(shown)for(const auto &b:shown->buttons)if(const auto *repeat=std::get_if<RepeatSpellAction>(&b.action))return repeat->spell;
+        return {};
+    }
+    // The others and the monsters, until the first member's next turn.
+    bool nextTurn() {
+        for(unsigned n=0;n<40 && combat();++n) {
+            for(unsigned p=0;p<3000 && combat() && !(combat()->phase()==XeenCombatPhase::PlayerReady && !combat()->cast());++p)pulse();
+            if(!combat())return false;
+            if(n && !combat()->participant())return true;
+            act(BlockAction{});
+        }
+        return false;
+    }
+    std::vector<std::uint8_t> saved(){return flow->canSave()?XeenSaveFormat::encode(snapshot()):std::vector<std::uint8_t>{};}
+    void closed(){for(unsigned n=0;n<20 && dialog() && dialog()->waits() && (combat()?bool(combat()->cast()):!flow->canSave());++n)key(InputKey::Escape);}
+    void fight() {
+        act(NavigationAction::MoveForward);quiet("walk");act(ShootAction{});quiet("shot");act(NavigationAction::MoveForward);turn();
+    }
+    void turn(){for(unsigned n=0;n<3000;++n){if(combat() && combat()->phase()==XeenCombatPhase::PlayerReady && !combat()->cast())return;pulse();}throw std::runtime_error("no turn in combat");}
+    // The same fight to its end, so that a different draw shows.
+    void finish() {
+        for(unsigned n=0;n<6000 && combat();++n) {
+            if(combat()->phase()==XeenCombatPhase::PlayerReady && !combat()->cast())act(AttackAction{});
+            else {if(const auto d=input().dialog;d && d->anyKey)act(AcknowledgeAction{});pulse();}
+        }
+        for(unsigned n=0;n<2000 && !flow->canSave();++n) {
+            const auto d=dialog();if(d && d->key('y'))key('y');else if(d)act(AcknowledgeAction{});pulse();
+        }
+        expect(flow->canSave(),"the fight did not end");
+    }
+    std::vector<int> state() {
+        std::vector<int> all{int(p.encounterContext->minutes),int(p.purse->gems),combat()?int(combat()->participant()):-1};
+        if(combat()){const auto drawn=combat()->random();all.push_back(int(drawn.state()));all.push_back(int(drawn.position()));}
+        for(auto owner:p.party.activeRosterIds()){const auto &m=p.roster.at(owner);all.insert(all.end(),{m.currentHp,m.currentSp,int(m.currentSpell)});}
+        return all;
+    }
+};
+XeenSaveSnapshot spells(XeenSaveSnapshot s,XeenCharacterClass cls,int ready) {
+    auto &c=s.characters[s.activeRosterIds[0]];
+    c.characterClass=cls;c.weapons={};c.armor={};c.accessories={};c.miscellaneous={};c.miscellaneous[0]={1,3,2,0};c.hasSpells=true;c.learnedSpells.emplace();c.learnedSpells->fill(1);
+    c.conditions.fill(0);c.currentHp=1000;c.currentSp=300;c.currentSpell=std::uint8_t(ready);s.journey->purse->gems=1000;return s;
+}
+XeenSaveSnapshot peaceful(Inputs &in) {
+    auto s=in.service();
+    for(auto &m:s.maps)if(m.monsters)for(auto &a:m.monsters->slots){a.x=a.y=-128;a.lifecycle=XeenActorLifecycle::Defeated;a.accounted=true;}
+    return s;
+}
+XeenSaveSnapshot fighters(Inputs &in) {
+    auto s=in.base();
+    for(unsigned n=0;n<s.activeRosterIds.size();++n){const auto owner=s.activeRosterIds[n];s.journey->supplements[owner].inputs.speed={n?30:100,0};s.characters[owner].currentHp=1000;}
+    return s;
+}
+constexpr auto kSorcerer=XeenCharacterClass::Sorcerer,kCleric=XeenCharacterClass::Cleric,kDruid=XeenCharacterClass::Druid;
+void casting(Inputs &in) {
+    // Every spell of each kind of caster, answered in turn by the first member
+    // and by Escape, and once more by the star.
+    unsigned cast=0,refused=0,asked=0;
+    for(const bool fight:{false,true})for(const auto cls:{kSorcerer,kCleric,kDruid}) {
+        const auto source=spells(fight?fighters(in):peaceful(in),cls,0);
+        const auto slots=[&]{Caster look(in,source,false);return look.rows();}();
+        for(const auto slot:slots)for(const bool escape:{false,true}) {
+            // Only a spell that asks something can be answered with Escape.
+            const auto id=*XeenLearnedSpellRules::spellForSlot(*XeenLearnedSpellRules::categoryForClass(cls),slot);
+            const auto target=XeenLearnedSpellRules::target(id);
+            if(escape && (target==XeenSpellTarget::Contact || target==XeenSpellTarget::Party))continue;
+            const std::string what=std::string(fight?"combat":"exploration")+", class "+std::to_string(int(cls))+", spell slot "+std::to_string(slot)+(escape?", Escape":", first member");
+            Caster keys(in,source,false),clicks(in,source,true);
+            if(fight){keys.fight();clicks.fight();}
+            for(const bool again:{false,true}) {
+                bool gone=false;
+                for(auto *play:{&keys,&clicks}) {
+                    if(!again)play->cast(slot,0,(slot+escape)%2);
+                    else {if(fight && (slot%3 || !play->nextTurn())){gone=true;continue;}if(!fight && !play->flow->canSave()){gone=true;continue;}play->again();}
+                    // Whatever the spell asks: one answer for both.
+                    for(unsigned n=0;n<400;++n) {
+                        const auto d=play->dialog();
+                        if(d && d->waits() && !play->lists() && !d->anyKey) {
+                            if(play==&clicks && !n)++asked;
+                            if(d->key('n') && d->key('c'))break; // The Original's own Cast window.
+                            play->key(!escape && d->key(InputKey::F1) && n<3?unsigned(InputKey::F1):unsigned(InputKey::Escape));
+                        } else if(d && d->anyKey && !play->lists()) {if(play==&clicks)++refused;play->act(AcknowledgeAction{});}
+                        else if(d && d->waits())break;
+                        else if(fight?!play->combat() || (play->combat()->phase()==XeenCombatPhase::PlayerReady && !play->combat()->cast()):play->flow->canSave())break;
+                        play->pulse();
+                    }
+                    play->closed();
+                }
+                if(gone)break;
+                if(keys.state()!=clicks.state() || keys.saved()!=clicks.saved())throw std::runtime_error(what+(again?", repeated":"")+": the game differs from the keys");
+                ++cast;
+            }
+            if(slot%13==0) {
+                if(fight){keys.finish();clicks.finish();}else {keys.quiet(what);clicks.quiet(what);}
+                expect(XeenSaveFormat::encode(keys.snapshot())==XeenSaveFormat::encode(clicks.snapshot()),what+": the saved game differs from the keys");
+            }
+        }
+    }
+    const std::string tried="spells cast "+std::to_string(cast)+", refused "+std::to_string(refused)+", asked "+std::to_string(asked);
+    expect(cast>=400 && refused>=20 && asked>=60,tried);std::cerr<<tried<<'\n';
+}
+void unchangedCost(Caster &play,const std::vector<int> &before,const std::string &where) {
+    if(play.state()!=before)throw std::runtime_error(where+": a failed preparation changed the game");
+}
+void castingWindow(Inputs &in) {
+    // What stops a cast is said over the list, and closing it goes back there.
+    for(const bool fight:{false,true}) {
+        const std::string where=fight?"combat, ":"exploration, ";
+        const auto source=[&](int ready){return spells(fight?fighters(in):peaceful(in),kSorcerer,ready);};
+        const auto start=[&](Caster &play){if(fight)play.fight();};
+        const auto open=[&](Caster &play){play.act(CastSpellAction{});if(!fight)play.act(SelectMemberAction{0});};
+        const auto unchanged=[&](Caster &play,const std::vector<int> &before,const std::string &what){if(play.state()!=before)throw std::runtime_error(where+what+": the game changed");};
+        {   // Neither points nor gems.
+            for(const bool points:{true,false}) {
+                auto s=source(0);if(points)s.characters[s.activeRosterIds[0]].currentSp=0;else s.journey->purse->gems=0;
+                Caster play(in,s,true);start(play);open(play);expect(play.lists(),where+"list");
+                const auto rows=play.rows();std::size_t dear=0;
+                for(std::size_t n=0;n<rows.size();++n)if(XeenLearnedSpellRules::cost(*XeenLearnedSpellRules::spellForSlot(XeenSpellCategory::Wizardry,rows[n]),50).gems)dear=n;
+                const auto list=*play.dialog()->list;const auto top=std::min(dear,list.last());play.act(ListScrollAction{list.id,top});
+                const auto before=play.state();play.twice(play.row(Caster::digit(dear-top)));
+                expect(!play.lists() && play.dialog() && play.dialog()->anyKey,where+"no refusal");
+                const auto under=play.controls();expect(under && under->pictures.size()>=2 && under->buttons.empty() && !play.flow->listPicture(list.id,0,play.flow->frame()),where+"the window changed under a refusal");
+                play.act(AcknowledgeAction{});expect(play.lists() && play.dialog()->list->first<=dear,where+"the refusal did not return to the list");
+                auto after=play.state();const auto ready=fight?7u:5u;after[ready]=before[ready];if(after!=before)throw std::runtime_error(where+"a refused spell was paid");
+                // Its spell is the ready one now, as S and C leave it.
+                expect(std::size_t(play.member().currentSpell)==rows[dear],where+"the refused spell is not ready");
+                play.key(InputKey::Escape);expect(!play.dialog() || !play.lists(),where+"Escape did not close the window");
+            }
+        }
+        {   // Marks, keys, scrolling and what no longer names a row.
+            Caster play(in,source(0),true);start(play);open(play);
+            const auto before=play.state();const auto rows=play.rows();const auto id=play.dialog()->list->id;
+            expect(rows.size()==39 && play.dialog()->list->first==0 && play.dialog()->details->item==play.row('1'),where+"the ready spell is not in sight");
+            play.key('3');expect(play.dialog()->details->item==play.row('3'),where+"digit");
+            expect(bool(play.flow->itemDetailsView(play.row('3'),{})) && !play.flow->itemDetailsView(play.row('3'),1u),where+"details");
+            const auto third=play.row('3');
+            play.act(ListScrollAction{id,20});expect(play.dialog()->list->first==20 && play.dialog()->details->item==third,where+"scroll");
+            expect(bool(play.flow->itemDetailsView(third,{})),where+"details of a spell out of sight");
+            play.twice(third);unchanged(play,before,"a row scrolled away");expect(play.lists(),where+"window");
+            play.act(ListScrollAction{id+1,0});expect(play.dialog()->list->first==20,where+"another list's scroll");
+            play.act(ListScrollAction{id,1000});expect(play.dialog()->list->first==29,where+"end of the list");
+            for(const std::size_t first:{0u,14u,29u,1000u}) {
+                const auto shown=play.flow->listPicture(id,first,play.flow->frame());expect(shown && inside(*shown),where+"moving list");
+                picture(play.flow->frame(),std::string(fight?"combat":"exploration")+"-scroll-"+std::to_string(first),{&*shown});
+            }
+            expect(!play.flow->listPicture(id+1,0,play.flow->frame()),where+"picture of another list");
+            unchanged(play,before,"a scroll");
+            std::vector<const EnhancedPicture *> drawn;const auto controls=play.controls();for(const auto &p:controls->pictures)drawn.push_back(&p);
+            picture(play.flow->frame(),std::string(fight?"combat":"exploration")+"-spells",drawn);
+            play.key('n');expect(play.dialog()->list->first==0 && play.dialog()->details->item==play.row('1'),where+"N");
+            play.key('2');play.key('s');expect(play.lists() && play.member().currentSpell==rows[1],where+"S leaves the list");
+            // A switch to the Original finds its own window, and back.
+            play.enhanced=false;expect(!play.lists() && !play.dialog()->list && play.dialog()->key('s'),where+"Original list");
+            play.key(InputKey::Escape);expect(play.dialog()->key('c') && play.dialog()->key('n'),where+"Original Cast window");
+            play.enhanced=true;expect(!play.lists(),where+"the Cast window before a key");play.key('n');expect(play.lists(),where+"back on the list");
+            play.key(InputKey::Escape);expect(fight?!play.combat()->cast():play.flow->canSave(),where+"Escape");
+        }
+        {   // Nobody's list.
+            Caster play(in,source(255),true);start(play);open(play);
+            expect(play.lists()==false && play.dialog()->list && !play.dialog()->details,where+"nothing is ready");
+            const auto before=play.state();play.key('c');play.key('i');unchanged(play,before,"nothing to cast");
+            play.key(InputKey::Escape);
+            const auto strip=play.controls();
+            expect(std::none_of(strip->buttons.begin(),strip->buttons.end(),[](const auto &b){return code(b.action)=='*';}),where+"star without a spell");
+        }
+        {   // The star is C and then C, for the spell and the member it showed.
+            Caster play(in,source(0),true);start(play);const auto before=play.state();
+            const auto strip=play.controls();const EnhancedButton *star=nullptr;for(const auto &b:strip->buttons)if(code(b.action)=='*')star=&b;
+            if(!fight) {
+                // Before the first cast, the last member with spells.
+                play.act(CastSpellAction{});play.act(SelectMemberAction{0});play.key(InputKey::Escape);play.quiet("closed window");
+                const auto now=play.controls();star=nullptr;for(const auto &b:now->buttons)if(code(b.action)=='*')star=&b;
+                expect(star && !star->note.empty(),"star without its caster");
+                const auto wanted=std::get<RepeatSpellAction>(star->action).spell;
+                play.act(RepeatSpellAction{wanted+1});expect(play.flow->canSave(),"a stale star left something behind");unchanged(play,before,"a star for another spell");expect(!play.dialog(),"a stale star opened the window");
+                play.enhanced=false;play.act(RepeatSpellAction{wanted});expect(!play.dialog(),"the star works in the Original");
+            } else {
+                expect(star && star->note.empty(),"star in combat");
+                const auto wanted=std::get<RepeatSpellAction>(star->action).spell;
+                play.act(RepeatSpellAction{wanted+256});unchanged(play,before,"a star for another member");expect(!play.combat()->cast(),"a stale star opened the window");
+                play.enhanced=false;play.act(RepeatSpellAction{wanted});expect(!play.combat()->cast(),"the star works in the Original");
+                // The same member, spell and points, a turn later.
+                play.enhanced=true;expect(play.star()==wanted && play.nextTurn(),"the next turn");
+                const auto later=play.state();play.act(RepeatSpellAction{wanted});unchanged(play,later,"the last turn's star");expect(!play.combat()->cast(),"the last turn's star opened the window");
+                const auto now=play.star();expect(now && *now!=wanted,"this turn has the last one's star");
+                play.act(RepeatSpellAction{*now});expect(play.state()!=later,"this turn's star did nothing");
+            }
+        }
+    }
+    // In combat the names, read again at some steps, fail once at each of them: nothing is
+    // paid before the spell is, and the game goes on.
+    unsigned failures=0;
+    for(const bool star:{false,true})for(unsigned at=1;at<20;++at) {
+        const std::string where=std::string("combat, ")+(star?"star":"double click")+", failure "+std::to_string(at);
+        Caster play(in,spells(fighters(in),kSorcerer,17),true);play.fight();
+        const auto before=play.state();in.failNames=at;
+        if(star)play.again();else {play.act(CastSpellAction{});if(play.lists())play.twice(play.dialog()->details->item);}
+        const bool failed=!in.failNames;in.failNames=0;if(!failed)break;
+        ++failures;unchangedCost(play,before,where);
+        for(unsigned n=0;n<6 && play.dialog();++n){if(play.dialog()->anyKey)play.act(AcknowledgeAction{});else play.key(InputKey::Escape);play.pulse();}
+        expect(!play.dialog() && play.combat() && !play.combat()->cast(),where+": the window did not close");
+        const auto ready=play.state();play.again();expect(play.state()!=ready,where+": nothing works afterwards");
+    }
+    expect(failures>=2,"no failed preparation: "+std::to_string(failures));
+    // F1 to F6 while exploring: each member's own list, and a member without one.
+    auto s=spells(peaceful(in),kSorcerer,30);
+    {
+        auto &other=s.characters[s.activeRosterIds[1]];other=s.characters[s.activeRosterIds[1]];other.characterClass=kCleric;other.hasSpells=true;other.learnedSpells.emplace();other.learnedSpells->fill(1);other.currentSpell=2;other.weapons={};other.armor={};other.accessories={};
+        auto &none=s.characters[s.activeRosterIds[2]];none.characterClass=XeenCharacterClass::Knight;none.hasSpells=false;none.weapons={};none.armor={};none.accessories={};
+    }
+    Caster play(in,s,true);play.act(CastSpellAction{});play.act(SelectMemberAction{0});
+    expect(play.lists() && play.dialog()->list->first>0,"a ready spell far down is in sight");
+    const auto old=play.row('1');play.act(SelectMemberAction{1});
+    expect(play.lists() && play.dialog()->list->first==0 && play.dialog()->details->item==play.row('3'),"the other member's ready spell");
+    const auto before=play.state();play.twice(old);if(play.state()!=before)throw std::runtime_error("a double click for the last member's row");
+    play.act(SelectMemberAction{2});expect(play.dialog()->list && !play.dialog()->list->count && !play.lists(),"a member without spells");
+    play.key('c');play.key('1');if(play.state()!=before)throw std::runtime_error("a member without spells cast");
+    play.key(InputKey::Escape);expect(play.flow->canSave(),"Escape");
+}
+void guildScroll(Inputs &in) {
+    // Castleview's Guild teaches twenty sorcerer spells.
+    auto s=spells(in.base(),kSorcerer,0);const XeenMapIdentity town{XeenSide::Darkside,29};bool found=false;
+    auto &c=s.characters[s.activeRosterIds[0]];c.learnedSpells->fill(0);c.awards[83]=1;
+    for(const auto &e:in.events.load(town).records)if(!found && e.opcode==17 && e.line==0 && e.parameters==std::vector<std::uint8_t>{2}) {
+        found=true;s.camera={town,e.x,e.y,e.direction<4?XeenDirection(e.direction):XeenDirection::North};
+    }
+    expect(found,"Castleview has a Guild");
+    s.darksideSong=7*xeenMapMusicRow(in.maps.loadGeometryMap(in.assets,town).geometry);
+    const auto actors=XeenActorApproach::actorsFromResources(in.maps.loadObjects(in.assets,town),XeenMonsterFormat::parse(*in.assets.readMonsterStatistics(XeenSide::Darkside)));
+    auto &table=s.map(town).monsters;table=XeenSaveMonsterTable{std::uint16_t(actors.size()),{}};
+    for(const auto &a:actors) {
+        if(a.lifecycle==XeenActorLifecycle::Present)table->slots.push_back({-128,-128,XeenActorLifecycle::Defeated,XeenActorStatus::Physical,true,-1});
+        else table->slots.push_back({a.x,a.y,a.lifecycle,a.status,false,-1});
+    }
+    s.journey->context->day=8;s.journey->context->minutes=600;s.journey->purse->gold=1000000;s.soundOptions={true,false,true,false};
+    const auto visit=[&](bool enhanced,bool scroll) {
+        Caster play(in,s,enhanced);play.flow->drawGuildArt=[&in](auto &image){in.assets.drawGuild(image,XeenSceneArchive::DarksideOnly);};
+        play.act(InteractionAction{});play.until("Guild",[&]{const auto d=play.dialog();return d && d->key('b');});
+        play.key('b');
+        if(enhanced) {
+            const auto d=play.dialog();expect(d->list && d->list->scrolls() && !d->details && d->items.empty(),"Guild list of "+std::to_string(d->list?int(d->list->count):-1));
+            const auto controls=play.controls();expect(controls && controls==play.controls() && controls->pictures.size()==1 && controls->buttons.empty(),"Guild scroll box");
+            picture(play.flow->frame(),"guild",{&controls->pictures[0]});
+            if(scroll) {
+                play.act(ListScrollAction{d->list->id+1,3});expect(play.dialog()->list->first==0,"another list in the Guild");
+                play.act(ListScrollAction{d->list->id,3});expect(play.dialog()->list->first==3,"Guild scroll");
+                const auto shown=play.flow->listPicture(d->list->id,1000,play.flow->frame());expect(shown && inside(*shown),"moving Guild list");
+                play.act(ListScrollAction{d->list->id,1000});expect(play.dialog()->list->first==d->list->last(),"end of the Guild's list");
+                play.act(ListScrollAction{d->list->id,3});
+            }
+        } else expect(!play.dialog()->list,"a scroll box in the Original");
+        if(!scroll || !enhanced)for(unsigned n=0;n<3;++n)play.key(InputKey::Down);
+        play.key('1');play.key('y');play.key(InputKey::Escape);
+        for(unsigned n=0;n<100 && !play.flow->canSave();++n){if(const auto d=play.input().dialog;d && d->anyKey)play.act(AcknowledgeAction{});if(!play.flow->canSave())play.act(CancelInteractionAction{});if(!play.flow->canSave())play.pulse();}
+        play.quiet("Guild");expect(std::count(play.member().learnedSpells->begin(),play.member().learnedSpells->end(),1)==1,"nothing was bought");
+        const auto snapshot=play.snapshot();return snapshot.characters[s.activeRosterIds[0]].learnedSpells;
+    };
+    const auto bought=visit(false,false);expect(bought==visit(true,false) && bought==visit(true,true),"the scrolled Guild sold another spell");
+}
 void title(XeenAssetSource &assets,const std::string &language) {
     using Screen=XeenTitleFlow::Screen;
     const XeenFontFormat font(assets.readArchiveResource("fnt",XeenSceneArchive::DarksideOnly),assets.language());
@@ -247,15 +589,15 @@ void title(XeenAssetSource &assets,const std::string &language) {
 }
 int main(int argc,char **argv) {
     try {
-        if(argc<2 || argc>4)throw std::runtime_error("Usage: mmodern_enhanced_controls_tests <cd-game-dir> [<russian-dir> [pictures-dir]]");
+        if(argc<2 || argc>4)throw std::runtime_error("Usage: mmodern_enhanced_controls_tests <cd-game-dir> [<russian-dir or -> [pictures-dir]]");
         if(argc==4){pictures=fs::u8path(argv[3]);fs::create_directories(pictures);}
         const auto english=xeenTestInstallationDetector().detect(fs::u8path(argv[1]));
         expect(english && english->uiModule && !english->translation,"CD installation");
-        if(argc==2) {
+        if(argc==2 || std::string(argv[2])=="-") {
             Inputs in(*english);layouts(in.assets,"english");title(in.assets,"english");
             // The game's own status lines are not part of the result.
             std::ostringstream captured;auto *out=std::cout.rdbuf(captured.rdbuf());
-            try {mainScreen(in);screens(in);} catch(...) {std::cout.rdbuf(out);throw;}
+            try {mainScreen(in);screens(in);castingWindow(in);guildScroll(in);casting(in);} catch(...) {std::cout.rdbuf(out);throw;}
             std::cout.rdbuf(out);std::cout<<"Every new button equals its key\n";
         } else {
             auto russian=*english;russian.translation=XeenRussianTranslation::open(fs::u8path(argv[2]));

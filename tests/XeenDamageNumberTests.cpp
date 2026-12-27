@@ -1,6 +1,7 @@
 // M124 Part B: the damage numbers of the Enhanced interface. Without data, the
 // list and what each kind of attack shows; with the original game, that every
-// lost hit point of a fight, shot, spell, trap or arrival is shown once.
+// lost hit point of a fight, shot, spell, trap or arrival, and every one that a
+// spell gives back, is shown once.
 #include "XeenTestInstallation.h"
 #include "XeenMonsterTestAccess.h"
 #include "XeenTrainingTestSupport.h"
@@ -63,6 +64,12 @@ void list() {
     check(taken.size()==48 && taken.front().amount==12 && taken.back().amount==59,"a full list loses the oldest");
     numbers.member(numbers.operation(),0,1,0,9);numbers.forget();check(numbers.take().empty(),"a refused operation shows nothing");
     numbers.member(numbers.operation(),0,1,32,9);check(numbers.take().empty(),"injury index out of range");
+    // A critical colors the whole number of its attack; healing is what came back.
+    const auto struck=numbers.operation();numbers.member(struck,0,3,0,5,true);numbers.member(struck,0,3,1,7);numbers.member(struck,1,3,0,2);
+    taken=numbers.take();check(taken.size()==2 && taken[0].critical && taken[0].amount==12 && !taken[1].critical,"the mark of a critical");
+    numbers.healed(3,20,25);numbers.healed(3,-4,11);numbers.healed(4,30,30);numbers.healed(4,30,12);
+    taken=numbers.take();
+    check(taken.size()==2 && taken[0].healing && taken[0].amount==5 && taken[1].amount==15 && taken[1].owner==3 && !taken[0].critical,"healing shows the points recovered");
 }
 void attacks() {
     // Members: a hit, a miss, and a target immune to weapons.
@@ -121,7 +128,7 @@ void injuries() {
     XeenDamageNumbers numbers;const auto operation=numbers.operation();
     for(unsigned pass=0;pass<2;++pass)for(unsigned i=0;i<shots.shotCount;++i)xeenNoteInjuries(numbers,operation,shots.shots[i].attack,i);
     auto taken=numbers.take();std::set<unsigned> sources;
-    for(const auto &n:taken){check(n.owner==11 && n.amount==2,"a critical adds up in its own number");sources.insert(n.attack);}
+    for(const auto &n:taken){check(n.owner==11 && n.amount==2 && n.critical,"a critical adds up in its own number");sources.insert(n.attack);}
     check(taken.size()==12 && sources.size()==12,"every shooter has its own number");
     // The same shots published one injury at a time.
     XeenRegionalOpportunityCandidate staged(map,actors,camera,c,in,610,63);staged.staged=true;
@@ -134,9 +141,26 @@ void injuries() {
         if(done)break;
     }
     std::map<unsigned,int> last;
-    for(const auto &n:numbers.take()){check(n.owner==11,"staged victim");last[n.attack]=n.amount;}
+    for(const auto &n:numbers.take()){check(n.owner==11 && n.critical,"staged victim");last[n.attack]=n.amount;}
     for(const auto &entry:last)total+=entry.second;
     check(last.size()==12 && total==24 && staged.characters[1].currentHp==30000-24,"staged shots show every injury once");
+    // Melee: only a natural 20 is critical, for the member it was rolled on.
+    const auto strike=[&](std::vector<Draw> strikes,bool all,int armor=0) {
+        auto stats=in;for(auto &member:stats)member.temporaryAc=armor;
+        auto record=monster();if(all)record.raw[25]=15;
+        XeenCombatRandom dice(std::move(strikes));XeenEnemyAttackCandidate attack(characters(),stats,record,610,63);complete(attack,dice);
+        xeenNoteInjuries(numbers,numbers.operation(),attack.result);return numbers.take();
+    };
+    taken=strike({{1,6,1},{0,4,0},{1,20,20},{1,10,4},{1,5,5},{1,10,3}},false);
+    check(taken.size()==1 && taken[0].critical && taken[0].amount==7,"both injuries of a natural 20 are one critical number");
+    taken=strike({{1,6,1},{0,4,0},{1,20,20},{1,10,4},{1,5,1}},false,60);
+    check(taken.size()==1 && taken[0].critical && taken[0].amount==4,"a natural 20 whose own blow misses");
+    taken=strike({{1,6,1},{0,4,0},{1,20,19},{1,5,5},{1,10,3}},false);
+    check(taken.size()==1 && !taken[0].critical && taken[0].amount==3,"an ordinary hit is not critical");
+    std::vector<Draw> party{{1,20,19},{1,5,5},{1,10,3},{1,20,20},{1,10,4},{1,5,5},{1,10,2},{1,20,19},{1,5,5},{1,10,1}};
+    for(unsigned n=0;n<3;++n)party.push_back({1,20,1});
+    taken=strike(party,true);
+    check(taken.size()==3 && !taken[0].critical && taken[1].critical && taken[1].amount==6 && !taken[2].critical,"only the member who took the 20");
     // Traps: one member at a time, or all at once.
     XeenCombatRandom none(std::vector<Draw>{});
     XeenTypedDamageCandidate trap(c,in,11,XeenDamageType::Physical,610,6,{});trap.deferInjury=true;
@@ -166,6 +190,7 @@ struct Watch {
     Fixture &f;const XeenMapIdentity map;
     std::map<std::tuple<std::uint64_t,unsigned,Victim>,int> numbers;
     std::map<Victim,int> before;
+    int healed=0;
     explicit Watch(Fixture &fixture):f(fixture),map(fixture.c.mapId) {before=hp();static_cast<void>(f.w.scenePresentation().damageNumbers().take());}
     std::map<Victim,int> hp() const {
         std::map<Victim,int> result;
@@ -176,7 +201,8 @@ struct Watch {
     }
     void take() {
         for(const auto &n:f.w.scenePresentation().damageNumbers().take()) {
-            check(n.amount>=0,"a number below zero");
+            check(n.amount>=0 && (!n.healing || n.amount),"a number below zero");
+            if(n.healing){check(!n.monster && numbers.insert({{n.operation,n.attack,{false,n.owner}},-n.amount}).second,"healing was published again");healed+=n.amount;continue;}
             const auto [entry,added]=numbers.insert({{n.operation,n.attack,n.monster?Victim{true,n.monster->recordIndex}:Victim{false,n.owner}},n.amount});
             check(added || n.amount>entry->second,"a number was published again");entry->second=n.amount;
         }
@@ -311,6 +337,51 @@ void exploration(Inputs &in) {
     }
     check(hurt && missed,"no shot hurt a member, or none missed");
 }
+// Cast or used from an item, in a fight or not, on a party in every state.
+void healing(Inputs &in) {
+    struct Case {S spell;unsigned power;bool target;};
+    for(const auto &test:std::vector<Case>{{S::CureWounds,9,true},{S::FirstAid,4,true},{S::PowerCure,26,true},{S::NaturesCure,0,true},{S::MoonRay,60,false},
+        {S::DivineIntervention,73,false},{S::RaiseDead,57,true},{S::Awaken,2,false}})
+    for(const bool fight:{false,true})for(const bool item:{false,true})for(const unsigned member:{1u,2u,3u,4u}) {
+        if((item && !test.power) || (!test.target && member>1))continue;
+        const std::string name=std::string(fight?"fight, ":"exploration, ")+(item?"item ":"spell ")+std::to_string(unsigned(test.spell))+", member "+std::to_string(member);
+        auto s=caster(in,test.spell,fight?fighters(in):alone(in.service()));
+        for(unsigned n=0;n<s.activeRosterIds.size();++n)s.characters[s.activeRosterIds[n]].conditions.fill(0);
+        // Nearly whole, below zero, whole and dead.
+        const std::uint32_t year=s.journey->context->year;
+        const auto full=[&](unsigned n){return XeenCharacterRules::maxHp(s.characters[s.activeRosterIds[n]],XeenCharacterRulesContext{year});};
+        s.characters[s.activeRosterIds[0]].currentHp=std::int16_t(full(0));
+        s.characters[s.activeRosterIds[1]].currentHp=std::int16_t(full(1)-3);
+        s.characters[s.activeRosterIds[2]].currentHp=-4;s.characters[s.activeRosterIds[2]].conditions[12]=1;
+        s.characters[s.activeRosterIds[3]].currentHp=std::int16_t(full(3));
+        s.characters[s.activeRosterIds[4]].currentHp=0;s.characters[s.activeRosterIds[4]].conditions[13]=1;
+        if(item){auto &misc=s.characters[s.activeRosterIds[0]].miscellaneous;misc={};misc[0]={1,std::uint8_t(test.power),3,0};}
+        Play play(in,s);
+        if(fight) {
+            play.engage();check(play.combat()->participant()==0,(name+": the caster is not first").c_str());
+            play.watch->settled(name+" before",0,0);play.watch.emplace(play.f);
+        }
+        if(!item) {play.act(CastSpellAction{});if(!fight)play.act(SelectMemberAction{0});play.act(DialogKeyAction{'c'});}
+        else {
+            if(fight)play.act(UseItemAction{});else {play.act(SelectMemberAction{0});play.act(DialogKeyAction{'i'});play.act(DialogKeyAction{'m'});}
+            play.act(DialogKeyAction{'1'});play.act(DialogKeyAction{'u'});
+        }
+        if(test.target) {
+            unsigned portrait=member;
+            if(fight) {portrait=0;for(unsigned n=0;n<member;++n)portrait+=bool(play.combat()->participants()&(1u<<n));if(!(play.combat()->participants()&(1u<<member)))continue;}
+            play.act(DialogKeyAction{InputKey::F1+portrait});
+        }
+        const auto owner=[&](unsigned n){return play.f.p.party.activeRosterIds()[n];};
+        for(unsigned n=0;n<400;++n){play.pulse();if(fight?!play.combat() || !play.combat()->cast() || play.combat()->cast()->phase==XeenCombatCastPhase::Result:play.f.flow->canSave())break;}
+        play.watch->settled(name,0,0);
+        const int gained=play.watch->healed;
+        if(test.spell==S::DivineIntervention || test.spell==S::MoonRay)check(gained>3,(name+" heals the party").c_str());
+        else if(test.spell==S::Awaken || member==3)check(!gained,(name+" recovers nothing").c_str());
+        else if(member==1)check(gained==(test.spell==S::RaiseDead?0:3),(name+" shows only the points that were missing").c_str());
+        else if(member==4)check(play.f.p.roster.at(owner(4)).conditions[13]?!gained:gained==play.f.p.roster.at(owner(4)).currentHp,(name+" on the dead").c_str());
+        else if(test.spell!=S::RaiseDead)check(gained>=6,(name+" counts from below zero").c_str());
+    }
+}
 XeenSaveSnapshot at(Inputs &in,unsigned map,int x,int y,XeenDirection direction) {
     auto s=alone(in.base());s.camera={map,x,y,direction};
     const auto actors=XeenActorApproach::actorsFromResources(in.maps.loadObjects(in.assets,map),in.statistics);
@@ -432,8 +503,9 @@ void pictures(Inputs &in) {
     numbers.monster(numbers.operation(),{XeenMapIdentity(23),9},0);
     const auto owner=f.p.party.activeRosterIds()[2];numbers.member(numbers.operation(),0,owner,0,107);
     numbers.member(numbers.operation(),0,29,0,1); // Not in the party.
+    numbers.member(numbers.operation(),0,owner,0,9,true);numbers.healed(owner,1,10);
     const auto shown=f.flow->damageNumberViews(true);
-    check(shown.added.size()==4 && !shown.sceneClear && !shown.portraitsClear,"one picture for each number");
+    check(shown.added.size()==6 && !shown.sceneClear && !shown.portraitsClear,"one picture for each number");
     check(shown.portraits.size()==f.p.party.size() && shown.portraits[2].victim==owner,"the members on screen");
     const auto &over=shown.added[0],&unseen=shown.added[1],&member=shown.added[2];
     const auto white=[](const OverlayImage &image){return std::count(image.pixels.begin(),image.pixels.end(),0xffffffffu);};
@@ -442,6 +514,9 @@ void pictures(Inputs &in) {
     const auto portrait=CloudsUiComposer::portraitPosition(2);
     check(member.portrait && !white(member.image) && member.victim==owner && member.image.width<=32 && shown.portraits[2].middle==portrait.first+16 &&
         shown.portraits[2].top>portrait.second && shown.portraits[2].top+member.image.height<portrait.second+16 && member.image.width>unseen.image.width,"number over its portrait");
+    const auto color=[](const OverlayImage &image,std::uint32_t value) {return std::count(image.pixels.begin(),image.pixels.end(),value)>0;};
+    check(color(member.image,0xffff3c3c) && shown.added[4].portrait && color(shown.added[4].image,0xffff961e) && !color(shown.added[4].image,0xffff3c3c) &&
+        shown.added[5].portrait && color(shown.added[5].image,0xff50f050) && shown.added[5].victim==owner,"damage is red, a critical orange and healing green");
     check(shown.added[3].victim==29 && std::none_of(shown.portraits.begin(),shown.portraits.end(),[](const auto &p){return p.victim==29;}),"a member who is not here has no portrait");
     check(f.flow->damageNumberViews(true).added.empty(),"a number is delivered once");
     numbers.member(numbers.operation(),0,owner,0,5);
@@ -458,7 +533,7 @@ int main(int argc,char **argv) {
         Inputs in(*installation);
         std::ostringstream captured;auto *out=std::cout.rdbuf(captured.rdbuf());std::string failure;
         for(const auto &[name,run]:std::vector<std::pair<const char *,void(*)(Inputs &)>>{{"pictures",pictures},{"fights",fights},{"combat spells",combatSpells},
-            {"exploration",exploration},{"arrivals",arrivals},{"traps",traps},{"resistance",resistance}}) {
+            {"exploration",exploration},{"healing",healing},{"arrivals",arrivals},{"traps",traps},{"resistance",resistance}}) {
             const std::string only=argc>2?argv[2]:"";if(!only.empty() && only!=name)continue;
             try {run(in);} catch(const std::exception &e) {failure+=std::string(name)+": "+e.what()+'\n';}
         }

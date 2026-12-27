@@ -135,12 +135,13 @@ struct Builder {
 };
 std::string centered(const std::string &line) {return "\x03" "c"+line;}
 }
-XeenControls xeenStripControls(const XeenControlArt &art,bool combat,bool armed,double light) {
+XeenControls xeenStripControls(const XeenControlArt &art,bool combat,bool armed,double light,const std::optional<XeenStripSpell> &spell) {
     Builder b(art);
     const auto gray=[&](unsigned value) {
         const auto v=std::uint32_t(std::clamp(value*light,0.0,255.0));return 0xff000000u|v<<16|v<<8|v;
     };
-    const auto button=[&](int left,int right,T label,PlayerAction action,T name,const char *key) {
+    // Without a label, the star.
+    const auto button=[&](int left,int right,std::optional<T> label,PlayerAction action,const std::string &name,const char *key) {
         const XeenTextRect r{left,kXeenStrip.top,right,kXeenStrip.bottom};
         const auto draw=[&](Layer &on,bool pressed) {
             on.fill(gray(16),r);
@@ -149,18 +150,58 @@ XeenControls xeenStripControls(const XeenControlArt &art,bool combat,bool armed,
             const auto high=gray(pressed?88:224),low=gray(pressed?200:88);
             on.fill(high,{r.left,r.top,r.right-1,r.top+1});on.fill(high,{r.left,r.top,r.left+1,r.bottom-1});
             on.fill(low,{r.left+1,r.bottom-2,r.right-1,r.bottom-1});on.fill(low,{r.right-2,r.top+1,r.right-1,r.bottom-1});
-            const auto &text=b.word(label);const int shift=pressed?1:0;
+            const int shift=pressed?1:0;
+            if(!label) {
+                constexpr const char *star[]{"     #     ","     #     ","#   ###   #","  ### ###  ","#   ###   #","     #     ","     #     "};
+                const int x0=(r.left+r.right-1)/2-5+shift,y0=r.top+1+shift;
+                for(int y=0;y<7;++y)for(int x=0;x<11;++x)if(star[y][x]=='#')on.fill(gray(spell?8:112),{x0+x,y0+y,x0+x+1,y0+y+1});
+                if(spell)on.fill(gray(240),{x0+5,y0+3,x0+6,y0+4});
+                return;
+            }
+            const auto &text=b.word(*label);
             on.words(text,XeenFontSize::Reduced,(r.left+r.right-1)/2-on.width(text,XeenFontSize::Reduced)/2+shift,r.top+1+shift,gray(8));
         };
         draw(b.layer,false);
-        if(!armed)return;
-        Layer pressed(art);draw(pressed,true);b.add(r,std::move(action),pressed.picture(r),b.word(name),key);
+        if(!armed || (!label && !(spell && spell->id)))return;
+        Layer pressed(art);draw(pressed,true);b.add(r,std::move(action),pressed.picture(r),name,key);
     };
+    constexpr int middle=264,end=295;
     if(combat) {
-        button(234,272,T::Map,MapAction{},T::Map,"m");
-        button(273,311,T::Auto,ToggleAutomapAction{},T::Automap,"=");
-    } else button(234,311,T::Wait,WaitAction{},T::Wait,"w");
+        button(234,middle,T::Map,MapAction{},b.word(T::Map),"m");
+        button(middle+1,end,T::Auto,ToggleAutomapAction{},b.word(T::Automap),"=");
+    } else button(234,end,T::Wait,WaitAction{},b.word(T::Wait),"w");
+    button(end+1,311,{},RepeatSpellAction{spell?spell->id:0},spell?b.word(T::Repeat)+" "+spell->name:std::string(),"");
+    if(armed && spell && spell->id && !spell->caster.empty())b.controls->buttons.back().note="- "+spell->caster;
     return b.done(kXeenStrip);
+}
+namespace {
+void scrollBox(Layer &on,const ScrollList &list,std::size_t first,bool held) {
+    const int top=list.boxTop(first);const XeenTextRect r{list.left,top,list.right,top+list.boxHeight()};
+    on.fill(0xff382018u,r);
+    on.fill(0xff784830u,{r.left+1,r.top+1,r.right-1,r.bottom-1});
+    on.fill(0xfff0c4a0u,{r.left+1,r.top+1,r.right-2,r.bottom-2});
+    on.fill(held?0xfffadc78u:0xffe08848u,{r.left+2,r.top+2,r.right-2,r.bottom-2});
+}
+}
+XeenControls xeenSpellControls(const XeenControlArt &art,const IndexedFrame *panel,const ScrollList &list) {
+    Builder b(art);
+    if(panel) {
+        constexpr XeenTextRect inner{234,8,311,138};
+        b.layer.copy(*panel,inner);
+        // The buttons stay the game's, so that their press shows.
+        for(const auto &hit:xeenCastInput(false).hits)b.layer.fill(0,{hit.left,hit.top,hit.right,hit.bottom});
+        b.controls->pictures.push_back(b.layer.picture(inner));
+    }
+    if(list.scrolls()) {
+        scrollBox(b.layer,list,list.first,false);
+        b.controls->pictures.push_back(b.layer.picture({list.left,list.top,list.right,list.bottom}));
+    }
+    return b.controls;
+}
+EnhancedPicture xeenListPicture(const XeenControlArt &art,const IndexedFrame &frame,ScrollList list,std::size_t first) {
+    Layer layer(art);constexpr XeenTextRect rows{39,26,199,122};
+    layer.copy(frame,rows);scrollBox(layer,list,first,true);
+    return layer.picture(rows);
 }
 XeenControls xeenOnWhomControls(const XeenControlArt &art) {
     Builder b(art);constexpr XeenTextRect outer{228,106,319,146};
@@ -300,7 +341,7 @@ XeenControls xeenInfoControls(const XeenControlArt &art,const IndexedFrame &unde
 }
 std::optional<MouseHint> xeenMouseHint(XeenLanguage language,const XeenFontFormat &font,const XeenKeyboard *keyboard,
         const EnhancedControls *controls,const InputContext &context,int x,int y) {
-    std::string name,key;XeenTextRect area{};
+    std::string name,key,note;XeenTextRect area{};
     const auto word=[&](T id)->const std::string & {return xeenEnhancedText(language,id);};
     // What the player types for the program's key, or nothing when it has none.
     const auto typed=[&](unsigned code) {
@@ -312,7 +353,8 @@ std::optional<MouseHint> xeenMouseHint(XeenLanguage language,const XeenFontForma
         return std::string(1,char(letter?code-('a'-'A'):code));
     };
     if(const auto *button=controls?controls->at(x,y):nullptr) {
-        name=button->name;if(!name.empty())key=typed(static_cast<unsigned char>(button->key.at(0)));
+        name=button->name;note=button->note;
+        if(!name.empty() && !button->key.empty())key=typed(static_cast<unsigned char>(button->key[0]));
         area={button->left,button->top,button->right,button->bottom};
     } else if(!context.dialog && context.mainScreen!=MainScreen::None) {
         const auto button=xeenMainScreenButtonAt(x,y,context.mainScreen);
@@ -339,7 +381,9 @@ std::optional<MouseHint> xeenMouseHint(XeenLanguage language,const XeenFontForma
     // Dark name and red key on a small parchment tag above the button.
     const XeenTextRenderer renderer(font);
     const auto plain=[](std::string value) {return xeenLiteralText(value);};
-    const std::string first=key.empty()?name:name+" ",second=key.empty()?std::string():"("+key+")";
+    // Two long names do not fit together.
+    if(!note.empty() && renderer.textWidth(plain(name+" "+note),XeenFontSize::Normal)+8>316)note.clear();
+    const std::string second=!note.empty()?note:key.empty()?key:"("+key+")",first=second.empty()?name:name+" ";
     const int left=renderer.textWidth(plain(first),XeenFontSize::Normal),width=left+renderer.textWidth(plain(second),XeenFontSize::Normal)+8;
     constexpr int height=12;
     MouseHint hint{area.left,area.top,area.right,area.bottom,{{width,height,{}},0,0}};

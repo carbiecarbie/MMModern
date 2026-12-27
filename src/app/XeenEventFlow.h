@@ -161,6 +161,11 @@ public:
 	DamageNumberViews damageNumberViews(bool wanted) const;
 	// M124 Enhanced: the buttons and windows it adds to the shown frame, the
 	// same object while they are the same, and the name of the one at a point.
+	// Whether the player has it on, asked at each action and dialog; without it
+	// the game is the Original. Only the casting window depends on it.
+	std::function<bool()> enhancedInterface;
+	// The shown list of spells as its scroll box would leave it.
+	std::optional<EnhancedPicture> listPicture(std::uint64_t list, std::size_t first, const IndexedFrame &shown) const;
 	std::shared_ptr<const EnhancedControls> enhancedControls(const IndexedFrame &shown, const InputContext &context);
 	std::optional<MouseHint> mouseHint(int x, int y, const IndexedFrame &shown, const InputContext &context);
 	std::function<std::optional<std::array<int,4>>(const XeenDrawnMonster &)> monsterBounds;
@@ -567,8 +572,8 @@ private:
 	mutable IndexedFrame _infoUnderlay;
 	mutable unsigned _infoDraws=0;
 	struct EnhancedState {
-		enum class Screen { None, Strip, OnWhom, Element, WhoWill, Beacon, TownPortal, Teleport, Bank,Arena, Notice, Info } screen=Screen::None;
-		unsigned detail=0;
+		enum class Screen { None, Strip, OnWhom, Element, WhoWill, Beacon, TownPortal, Teleport, Bank,Arena, Notice, Info, Spells, Guild } screen=Screen::None;
+		std::uint64_t detail=0;
 		bool behind=false; // The strip still shows beside a window.
 		std::array<std::uint8_t,768> palette{};
 		std::shared_ptr<const EnhancedControls> controls;
@@ -576,6 +581,7 @@ private:
 		// brightness there, and whether combat's buttons stood on it.
 		std::vector<std::uint8_t> stone;
 		unsigned brightness=0,stoneDetail=0;
+		bool star=false; // Whether the star was lit.
 	} _enhanced;
 	std::string wizardEyeName() const;
 	XeenJournalUi _journalUi;
@@ -640,11 +646,39 @@ private:
     std::optional<unsigned> _travelChoice;
     IndexedFrame drawTravelDialog(const IndexedFrame &) const;
     IndexedFrame handleTravelDialog(const PlayerAction &,std::uint64_t);
+    std::optional<std::size_t> rememberedCaster() const;
     void initializeCaster();
     std::shared_ptr<const DialogInput> castingDialogInput() const;
     IndexedFrame drawCasting(const IndexedFrame &) const;
     IndexedFrame handleCombatCasting(const PlayerAction &,std::uint64_t);
     IndexedFrame handleCasting(const PlayerAction &,std::uint64_t);
+    // One key of the casting window; whether it needs a new frame.
+    bool castingStep(unsigned key,std::uint64_t input);
+    // M124 Enhanced: the window stays on its list. One action runs the steps
+    // above in order, and stops where one does not end as expected.
+    bool enhancedCasting(const PlayerAction &,std::uint64_t input);
+    bool enhanced() const {return enhancedInterface && enhancedInterface();}
+    struct SpellList {
+        const XeenCharacter *member;
+        std::uint8_t owner;
+        std::vector<std::size_t> rows; // Spell slots.
+        std::size_t top;
+        std::optional<std::size_t> selection;
+        bool guild,info;
+        std::uint64_t id() const {return std::uint64_t{1}<<59|std::uint64_t(guild)<<17|std::uint64_t(info)<<16|std::uint64_t(rows.size())<<8|owner;}
+        // The row's spell, or the ready one when nothing is marked.
+        std::optional<std::size_t> marked() const;
+        std::optional<std::size_t> find(std::uint64_t spell,bool visible) const;
+    };
+    static std::uint64_t spellId(std::uint8_t owner,std::size_t slot) {return std::uint64_t{1}<<58|std::uint64_t(owner)<<8|slot;}
+    // The list that takes input or, `refused`, the one under a refusal.
+    std::optional<SpellList> shownSpells(bool refused=false) const;
+    void declareSpells(DialogInput &) const;
+    std::optional<ItemDetailsView> spellDetailsView(std::uint64_t spell) const;
+    // The spell that the star casts again: the acting member's in combat, the
+    // last caster's while exploring.
+    struct ReadySpell {const XeenCharacter *member;std::uint64_t id;std::uint8_t spell;};
+    std::optional<ReadySpell> readySpell() const;
 	void advanceInventoryEpoch(bool selectionOnly = false) noexcept;
 	void armEquipmentSelection();
 	bool validEquipmentSelection(const EquipmentSelection &) const;

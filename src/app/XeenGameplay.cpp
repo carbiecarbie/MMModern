@@ -648,6 +648,10 @@ int Application::playGameplay(const XeenGameplayServices &supplied, XeenCamera c
    catch(...){if(panel)checkPanel();throw;}
    if(panel)checkPanel();
   };
+  flow.enhancedInterface = []{return SdlWindow::interfaceMode()==InterfaceMode::Enhanced;};
+  handler.listPicture = [&,alive](std::uint64_t list,std::size_t first,const IndexedFrame &shown) {
+   return *alive && !panel?flow.listPicture(list,first,shown):std::optional<EnhancedPicture>{};
+  };
   handler.itemDrag = [&,alive](std::uint64_t item,std::optional<unsigned> portrait) {
    return *alive && !panel?flow.itemDragView(item,portrait):std::optional<ItemDragView>{};
   };

@@ -271,6 +271,7 @@ bool XeenEncounterFlow::serviceShoot() {
      if(!work.healing.serviceMember(draw,_party,_party.encounterContext->year))return true;
      check();
      for(const auto &effect:work.healing.current.effects) {
+      _world.scenePresentation().damageNumbers().healed(effect.owner,_party.roster.at(effect.owner).currentHp,effect.hp);
       effect.apply(_party.roster.at(effect.owner));
       if(effect.healing)_world.scenePresentation().spellEffect(effect.owner,_lastTime,true);
      }

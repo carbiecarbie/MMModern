@@ -254,8 +254,15 @@ private:
 	bool serviceRest();
 	void restPublication();
     void authorizeCombatCastFrame(const Ticket &,std::uint64_t,const IndexedFrame::Presentation &);
+    // `ready` is the acting member's spell as the star names it; with M124
+    // Enhanced the window stays on its list and one action takes several steps.
+    struct EnhancedCast {
+        bool on=false;
+        std::uint64_t ready=0,list=0; // The star's spell and the shown list.
+        std::function<std::optional<std::size_t>(std::uint64_t spell)> row; // Its shown row, if any.
+    };
     bool respondCombatCast(const PlayerAction &,std::uint64_t,const IndexedFrame::Presentation &,
-        const std::function<XeenLearnedSpellNames()> &);
+        const std::function<XeenLearnedSpellNames()> &,const EnhancedCast &);
 
 	// Exact immutable value binding of the complete prepared obligation. This
 	// never generates stock and cannot adopt later provider-mutated candidates.

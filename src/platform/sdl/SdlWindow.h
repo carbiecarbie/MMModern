@@ -77,6 +77,9 @@ public:
         // empty answer means the item is no longer there.
         std::function<std::optional<ItemDragView>(std::uint64_t item,std::optional<unsigned> portrait)> itemDrag;
         std::function<std::optional<ItemDetailsView>(std::uint64_t item,std::optional<unsigned> portrait)> itemDetails;
+        // M124 Enhanced: the rows of the current dialog's list from another first
+        // one, while its scroll box is held. Only reads; empty for another list.
+        std::function<std::optional<EnhancedPicture>(std::uint64_t list,std::size_t first,const IndexedFrame &shown)> listPicture;
         // M124 Enhanced: the damage dealt since the last call, asked for before
         // every presentation. Unless wanted, it is only forgotten.
         std::function<DamageNumberViews(bool wanted)> damageNumbers;

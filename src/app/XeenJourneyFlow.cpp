@@ -501,6 +501,7 @@ bool XeenEncounterFlow::settleItemUse(const Ticket &entry,std::uint64_t generati
             if(member)if(const auto cue=xeenSpellResultFmEffect(spell,effect.failed,!targetIndex))fmEffect(*cue);
 			for(const auto &value:effect.effects) {
 				auto &live=_party.roster.at(value.owner);
+				_world.scenePresentation().damageNumbers().healed(value.owner,live.currentHp,value.hp);
 				if(value.healing)
 					_world.scenePresentation().spellEffect(value.owner,_lastTime,true);
 				value.apply(live);

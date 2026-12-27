@@ -92,6 +92,7 @@ struct XeenCombatDamage {
 	std::uint8_t owner=0;
 	unsigned attackOrdinal=0;
 	int amount=0, beforeHp=0, afterHp=0, beforeAc=0, afterAc=0;
+	bool critical=false; // The extra injury of a natural 20.
 	// M68: a secondary effect can drain SP or age the victim; both are observed
 	// with the injury so publication carries every changed character field.
 	int beforeSp=0, afterSp=0, beforeAge=0, afterAge=0;
@@ -146,7 +147,8 @@ struct XeenCombatResult {
 };
 
 enum class XeenCombatCastPhase { Learned, Enemy, Confirm, PartyTarget, Preparing, Projectile, Impact, PostImpact, Result, Element, Items };
-enum class XeenCombatCastInput { Up, Down, Enter, Escape, PartyTarget, Element, EnemyTarget, New, SelectRow, Select, PageUp, PageDown, Item };
+enum class XeenCombatCastInput { Up, Down, Enter, Escape, PartyTarget, Element, EnemyTarget, New, SelectRow, Select, PageUp, PageDown, Item,
+    List, ScrollTo }; // M124 Enhanced: the list with the ready spell marked; its first row.
 struct XeenCombatCastResult {
     unsigned spell=0, count=0;
     int spBefore=0, spAfter=0;
@@ -199,6 +201,8 @@ public:
 	XeenCombatPhase phase() const noexcept;
 	XeenCombatWork pending() const noexcept;
 	int participant() const noexcept;
+	// Counts the times everybody may act again: a member has one turn in each.
+	std::uint64_t cycle() const noexcept;
 	std::uint8_t participants() const noexcept;
 	XeenCombatExitCause exitCause() const noexcept;
 	XeenCombatRandom random() const noexcept;

@@ -3393,6 +3393,11 @@ IndexedFrame XeenEventFlow::handleExplorationAction(const PlayerAction &physical
         (_encounter && _encounter->combat() && std::holds_alternative<NavigationAction>(action))) && [&] {
         const auto context=inputContext(inputFrame);return context.mainScreen!=MainScreen::None && context.readyForAction;
     }();
+    // M124: a star for what is no longer ready is not even an input.
+    if(const auto *repeat=std::get_if<RepeatSpellAction>(&action)) {
+        const auto ready=enhanced()?readySpell():std::nullopt;
+        if(!ready || ready->id!=repeat->spell)return frameCopy();
+    }
     if(!_explorationPass && !_dispatching && !_saving && !_handoffPending &&
        explorationEffectComplete() && (!_encounter || journey()) && (!_encounter || !_encounter->combat()) &&
        !std::holds_alternative<SaveGameAction>(action))armExplorationPass();
@@ -3583,7 +3588,7 @@ IndexedFrame XeenEventFlow::handleExplorationAction(const PlayerAction &physical
         }
         if(!_pending && !_castingUi && !(_encounter && _encounter->combat() && _encounter->combat()->cast())) return frameCopy();
     }
-    if(journey() && _encounter->combat() && (_encounter->combat()->cast() || std::holds_alternative<CastSpellAction>(action) || (std::holds_alternative<QuickFightAction>(action) && _encounter->combat()->phase()==XeenCombatPhase::PlayerReady && _encounter->combat()->participant()>=0 && _party.party.member(_party.roster,_encounter->combat()->participant()).quickOption==1)))
+    if(journey() && _encounter->combat() && (_encounter->combat()->cast() || std::holds_alternative<CastSpellAction>(action) || std::holds_alternative<RepeatSpellAction>(action) || (std::holds_alternative<QuickFightAction>(action) && _encounter->combat()->phase()==XeenCombatPhase::PlayerReady && _encounter->combat()->participant()>=0 && _party.party.member(_party.roster,_encounter->combat()->participant()).quickOption==1)))
         return handleCombatCasting(action,*displayedInput);
 	validateRegionalEvents();
 	if (_encounter) {
@@ -3601,11 +3606,18 @@ IndexedFrame XeenEventFlow::handleExplorationAction(const PlayerAction &physical
                 return frameCopy();
             }
 			if (_encounter->castingSettlement() && !_encounter->monsterReward() && !_encounter->journeyEvent()) return frameCopy();
-			if (std::holds_alternative<CastSpellAction>(action)) {
+			// M124 Enhanced: the star is C and then C in one input.
+			const bool repeat=std::holds_alternative<RepeatSpellAction>(action);
+			if (std::holds_alternative<CastSpellAction>(action) || repeat) {
 				if (!_encounter->beginCasting(_encounter->ticket())) return frameCopy();
 				// beginCasting acquired its lease; only completed Event layers may be retired here.
 				if (_journeyEventLayers) { _presenter.clear(); _journeyEventLayers=false; }
 				_castingUi.emplace();initializeCaster();
+				if (repeat) {
+					// The window's own C, on the frame that showed the star.
+					_encounter->authorizeCastingFrame(_encounter->ticket(),*displayedInput,responseFrame());
+					enhancedCasting(DialogKeyAction{'c'},*displayedInput);
+				} else if (enhanced()) enhancedCasting(DialogKeyAction{0},*displayedInput);
 				return renderEncounter();
 			}
 			if(_encounter->monsterReward()) {

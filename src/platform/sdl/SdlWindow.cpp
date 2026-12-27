@@ -45,6 +45,8 @@ constexpr int controllerPointerWait = 8;
 constexpr int itemDragDistance = 4;
 constexpr std::uint64_t damageDuration = 1000000000;
 constexpr std::uint32_t itemDoubleClickTime = 500;
+// Rows that one step of the mouse wheel moves a list.
+constexpr int wheelRows = 3;
 constexpr int itemNameX = 9, itemNameY = 3;
 constexpr std::uint64_t hintDelay = 500000000;
 // Marks the button release that a lost controller makes for the player: it
@@ -528,12 +530,32 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         std::optional<ItemDragView> view;
     };
     std::optional<ItemPress> itemPress;
-    struct ItemClick {std::uint64_t item;std::uint32_t time;};
+    struct ItemClick {std::uint64_t item;int top;std::uint32_t time;}; // The item, on the row at top.
     std::optional<ItemClick> lastItemClick;
     struct ItemDetails {ItemRow row;ItemDetailsView view;std::optional<DialogHit> portrait;std::optional<unsigned> asked;bool early;};
     std::optional<ItemDetails> itemDetails;
-    OverlayTexture itemName,itemLabel,itemWindow;
-    const auto cancelItemPress=[&] {itemPress.reset();lastItemClick.reset();itemName.clear();itemLabel.clear();};
+    // The scroll box of a list, held. The list moves in a picture of its own;
+    // the release sends where it stopped.
+    struct ListDrag {
+        ScrollList list;
+        std::uint64_t context;
+        std::optional<std::uint64_t> input;
+        IndexedFrame::Presentation frame;
+        int grab;                    // The pointer, below the top of the box.
+        std::size_t first;
+        std::optional<std::size_t> drawn;
+        int x=0,y=0;
+    };
+    std::optional<ListDrag> listDrag;
+    // Wheel steps, down is positive, until the list can take them.
+    struct ListWheel {std::uint64_t list;int steps;};
+    std::optional<ListWheel> listWheel;
+    std::optional<std::uint64_t> wheelList; // The last list that was in sight at a step.
+    OverlayTexture itemName,itemLabel,itemWindow,listRows;
+    const auto cancelItemPress=[&] {
+        itemPress.reset();lastItemClick.reset();itemName.clear();itemLabel.clear();
+        listDrag.reset();listRows.clear();
+    };
     const auto closeItemDetails=[&] {itemDetails.reset();itemWindow.clear();};
     // M124 Enhanced: the damage numbers on screen, for a second each.
     struct ShownDamage {DamageNumberView view;std::unique_ptr<OverlayTexture> texture;std::uint64_t until=0;};
@@ -584,13 +606,14 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             std::cerr << "Damage numbers ended: " << error.what() << '\n';
         }
         try {
+        if (listDrag && listRows.texture()) draw(listRows.texture(), listDrag->x, listDrag->y, listRows.width(), listRows.height());
         if (itemDetails) {
             if (itemWindow.texture()) draw(itemWindow.texture(), itemDetails->view.x, itemDetails->view.y, itemWindow.width(), itemWindow.height());
             if (itemDetails->portrait) outline(itemDetails->view.mark, *itemDetails->portrait);
         }
         if (itemPress && itemPress->view) {
             const auto &row = itemPress->row;const auto &view = *itemPress->view;
-            fill(view.dim, row.nameLeft, row.top, row.right-row.nameLeft, row.bottom-row.top);
+            fill(view.dim, row.nameLeft, row.nameTop, row.nameRight-row.nameLeft, row.bottom-row.nameTop);
             if (itemPress->target) {
                 const auto &hit = *itemPress->target;
                 outline(view.mark, hit);
@@ -862,7 +885,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
     };
     const auto refreshHint = [&] {
         const bool wanted=placement.placement.interfaceMode==InterfaceMode::Enhanced && placement.placement.mouseHints &&
-            handler.mouseHint && !mouseButtons && !itemPress && !itemDetails;
+            handler.mouseHint && !mouseButtons && !itemPress && !listDrag && !itemDetails;
         const auto point=wanted?cursorPoint():std::nullopt;
         if(!point) {closeHint();hintPointKnown=false;hintDue.reset();return;}
         if(hintPressed) {hintPressed=false;hintPointKnown=true;hintPoint=*point;hintDue.reset();}
@@ -933,7 +956,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
     const auto openItemDetails = [&](const ItemRow &row,const DialogInput &dialog,std::optional<unsigned> portrait) {
         try {
             auto view=handler.itemDetails(row.item,portrait);
-            if(!view)return;
+            if(!view) {closeItemDetails();return;}
             std::optional<DialogHit> marked;
             if(view->portrait)for(const auto &hit:dialog.hits)if(hit.key==InputKey::F1+*view->portrait)marked=hit;
             itemWindow.set(renderer,std::move(view->window));view->window={};
@@ -992,7 +1015,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             if(!portrait)return;
             action=ItemGestureAction{ItemGestureAction::Kind::Drop,press.row.item,portrait->key-InputKey::F1};
         } else if(press.second && previous)action=ItemGestureAction{ItemGestureAction::Kind::DoubleClick,press.row.item,{}};
-        else lastItemClick=ItemClick{press.row.item,press.time};
+        else lastItemClick=ItemClick{press.row.item,press.row.top,press.time};
         if(press.queued)pendingActions.push_back({action,context.contextId,false,{},0,0,SDL_BUTTON_LMASK});
         else strictMouse=StrictMouse{action,press.input,press.frame,press.context};
     };
@@ -1022,6 +1045,50 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             cancelItemPress();
             std::cerr<<"Item drag unavailable: "<<error.what()<<'\n';
         }
+    };
+    const auto moveListDrag = [&](std::optional<std::pair<int,int>> point) {
+        if(!point)return;
+        // Page Down can leave the list past the last row the box has a place
+        // for: a box that did not move leaves the list where it is.
+        const auto &list=listDrag->list;const int top=point->second-listDrag->grab;
+        listDrag->first=top==list.boxTop(list.first)?list.first:list.rowAt(top);
+    };
+    const auto releaseListDrag = [&](std::optional<std::pair<int,int>> point) {
+        moveListDrag(point);
+        const auto drag=*listDrag;cancelItemPress();
+        const auto context=contextFor(presentedFrame);
+        if(context.dialog && context.contextId==drag.context && context.dialog->list && context.dialog->list->id==drag.list.id && drag.first!=drag.list.first)
+            strictMouse=StrictMouse{ListScrollAction{drag.list.id,drag.first},drag.input,drag.frame,drag.context};
+    };
+    const auto refreshListDrag = [&] {
+        if(!listDrag)return;
+        const auto context=contextFor(presentedFrame);
+        if(!context.dialog || context.contextId!=listDrag->context || !context.dialog->list || context.dialog->list->id!=listDrag->list.id) {cancelItemPress();return;}
+        if(listDrag->drawn==listDrag->first)return;
+        try {
+            auto rows=handler.listPicture(listDrag->list.id,listDrag->first,displayContent);
+            if(!rows) {cancelItemPress();return;}
+            listRows.set(renderer,std::move(rows->image));
+            listDrag->x=rows->x;listDrag->y=rows->y;listDrag->drawn=listDrag->first;
+        } catch(const std::exception &error) {
+            cancelItemPress();
+            std::cerr<<"List scroll unavailable: "<<error.what()<<'\n';
+        }
+    };
+    // All the steps so far make one action, once the list would take a key.
+    const auto sendListWheel = [&] {
+        if(!listWheel || mouseButtons || actionUsed || strictMouse || !pendingActions.empty())return;
+        const auto context=contextFor(presentedFrame);
+        const auto *list=context.dialog && context.dialog->list?&*context.dialog->list:nullptr;
+        if(!list || list->id!=listWheel->list) {
+            if(context.readyForAction)listWheel.reset(); // The list closed.
+            return;
+        }
+        if(!context.readyForAction || !inputCurrent(presentedFrame))return;
+        const int steps=listWheel->steps;listWheel.reset();
+        const auto wanted=std::clamp<std::int64_t>(std::int64_t(list->first)+std::int64_t(steps)*wheelRows,0,std::int64_t(list->last()));
+        // Page Down can already be past the last place: down never goes up.
+        if(steps>0?std::size_t(wanted)>list->first:std::size_t(wanted)<list->first)deliver(ListScrollAction{list->id,std::size_t(wanted)},displayedInput,presentedFrame);
     };
     const auto refreshDamage = [&] {
         if(!handler.damageNumbers)return;
@@ -1094,7 +1161,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
                 }
                 createLabelTexture();
                 shownDamage.clear();closeHint();
-                try {itemName.rebuild(renderer);itemLabel.rebuild(renderer);itemWindow.rebuild(renderer);}
+                try {itemName.rebuild(renderer);itemLabel.rebuild(renderer);itemWindow.rebuild(renderer);listRows.rebuild(renderer);}
                 catch(const std::exception &error) {
                     cancelItemPress();closeItemDetails();
                     std::cerr<<"Item gesture ended: "<<error.what()<<'\n';
@@ -1134,10 +1201,13 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             if(!event.key.repeat) {
                 auto &mode=placementMemory().placement.interfaceMode;
                 mode=mode==InterfaceMode::Enhanced?InterfaceMode::Original:InterfaceMode::Enhanced;savePlacement();
-                cancelItemPress();closeItemDetails();shownDamage.clear();closeHint();
+                listWheel.reset();cancelItemPress();closeItemDetails();shownDamage.clear();closeHint();
                 // What only Enhanced takes and still waits to be sent, held
                 // down or not, does not cross the switch.
-                const auto enhanced=[](const auto &waiting){return waiting.enhanced || std::holds_alternative<ItemGestureAction>(waiting.action);};
+                const auto enhanced=[](const auto &waiting) {
+                    return waiting.enhanced || std::holds_alternative<ItemGestureAction>(waiting.action) ||
+                        std::holds_alternative<ListScrollAction>(waiting.action) || std::holds_alternative<RepeatSpellAction>(waiting.action);
+                };
                 if(strictMouse && enhanced(*strictMouse))strictMouse.reset();
                 pendingActions.erase(std::remove_if(pendingActions.begin(),pendingActions.end(),enhanced),pendingActions.end());
                 labelImage=pictureFilterLabelImage("Interface: "+std::string(interfaceLabel(mode)));
@@ -1170,20 +1240,36 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         if(event.type==SDL_MOUSEMOTION && controllerPointer)pointer.stick=false; // The mouse takes the pointer back.
         if(handler.finished && handler.finished())return;
         if(itemPress && event.type==SDL_MOUSEMOTION)moveItemPress(mappedMouse(event.motion.x,event.motion.y));
-        if(itemPress && event.type==SDL_KEYDOWN && event.key.keysym.sym==SDLK_ESCAPE) {
+        if(listDrag && event.type==SDL_MOUSEMOTION)moveListDrag(mappedMouse(event.motion.x,event.motion.y));
+        if((itemPress || listDrag) && event.type==SDL_KEYDOWN && event.key.keysym.sym==SDLK_ESCAPE) {
             if(!event.key.repeat)cancelItemPress();
             return;
         }
         if(event.type==SDL_KEYDOWN)lastItemClick.reset();
         if(event.type==SDL_KEYDOWN || event.type==SDL_MOUSEBUTTONDOWN) {closeHint();hintPressed=true;}
         if(itemDetails && itemDetailsInput(event,contextFor(batchFrame)))return;
+        // M124 Enhanced: the wheel moves a long list; elsewhere it does nothing.
+        if(event.type==SDL_MOUSEWHEEL) {
+            if(itemDetails || listDrag || placement.placement.interfaceMode!=InterfaceMode::Enhanced ||
+                !batchContext.dialog || !batchContext.dialog->list || !batchContext.dialog->list->scrolls())return;
+            // A list that is not on screen yet, after another member's key for
+            // instance, takes no step; the one that is may be moving already.
+            const auto list=batchContext.dialog->list->id;
+            if(batchContext.readyForAction && inputCurrent(batchFrame))wheelList=list;
+            else if(wheelList!=list)return;
+            lastItemClick.reset(); // The rows move away from the click.
+            const int steps=event.wheel.direction==SDL_MOUSEWHEEL_FLIPPED?event.wheel.y:-event.wheel.y;
+            if(!listWheel || listWheel->list!=list)listWheel=ListWheel{list,0};
+            listWheel->steps=std::clamp(listWheel->steps+std::clamp(steps,-100,100),-100,100);
+            return;
+        }
         if (event.type == SDL_QUIT) {
             pendingActions.clear(); running = false;
         } else if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
             journeyKeys.fill(false);heldKeys.fill({});
             heldModifiers=0;
             spaceDown = blockDown = revisitDown = inspectDown = false;
-            mouseButtons=0;strictMouse.reset();cancelItemPress();restoreMouseFeedback();
+            mouseButtons=0;strictMouse.reset();listWheel.reset();cancelItemPress();restoreMouseFeedback();
             pendingActions.clear();
             SdlController::instance().releaseAll();
         } else if(event.type==SDL_MOUSEBUTTONUP) {
@@ -1192,6 +1278,9 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             if(itemPress && event.button.button==SDL_BUTTON_LEFT) {
                 if(event.button.which==lostClickSource)cancelItemPress();
                 else releaseItemPress(mappedMouse(event.button.x,event.button.y));
+            } else if(listDrag && event.button.button==SDL_BUTTON_LEFT) {
+                if(event.button.which==lostClickSource)cancelItemPress();
+                else releaseListDrag(mappedMouse(event.button.x,event.button.y));
             }
         } else if (event.type == SDL_KEYUP) {
             if(event.key.keysym.sym==SDLK_NUMLOCKCLEAR) {
@@ -1234,7 +1323,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             synchronizeQueue(context);
             if(mouse)mouseButtons|=SDL_BUTTON(event.button.button);
             // The CD mouse callback stores coordinates only for either button.
-            if(mouse && itemPress) {cancelItemPress();return;} // A second button gives the drag up.
+            if(mouse && (itemPress || listDrag)) {cancelItemPress();return;} // A second button gives the drag up.
             // The second click of a double click on an item replaces the first,
             // still waiting here to be sent (M124).
             if(mouse && strictMouse && !(lastItemClick && event.button.button==SDL_BUTTON_LEFT))return;
@@ -1305,29 +1394,60 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
                 std::holds_alternative<MapAction>(*action) || std::holds_alternative<QuestsAction>(*action) || std::holds_alternative<ToggleAutomapAction>(*action) ||
                 std::holds_alternative<RevisitCompletedAction>(*action) || std::holds_alternative<WaitAction>(*action) ||
                 std::holds_alternative<QuickFightAction>(*action) || std::holds_alternative<QuickFightOptionsAction>(*action) ||
-                std::holds_alternative<CastSpellAction>(*action) || std::holds_alternative<SelectMemberAction>(*action) ||
+                std::holds_alternative<CastSpellAction>(*action) || std::holds_alternative<RepeatSpellAction>(*action) ||
+                std::holds_alternative<SelectMemberAction>(*action) ||
                 (context.mainScreen==MainScreen::Combat && std::holds_alternative<UseItemAction>(*action)) ||
                 std::holds_alternative<UnsupportedMainScreenAction>(*action) || std::holds_alternative<ExplorationKeyAction>(*action) ||
                 (context.dialog && (std::holds_alternative<DialogKeyAction>(*action) ||
                     std::holds_alternative<AcknowledgeAction>(*action) || std::holds_alternative<CancelInteractionAction>(*action))) ||
                 (slot && slot->slot < 3));
             const bool queueable = (context.acceptsQueuedInput && queueKey) || (!mouse && context.retainEventKeys && inputKey(event.key));
+            const bool current=context.readyForAction && inputCurrent(batchFrame) &&
+                context.contextId==batchContext.contextId && static_cast<std::int32_t>(event.common.timestamp-readyAt)>=0;
+            const bool admitted=action && current;
+            // M124: Info over a list of spells, by its key or its button.
+            if(enhancedItems(context) && context.dialog->details && action)
+                if(const auto *asked=std::get_if<DialogKeyAction>(&*action);asked && asked->key==context.dialog->details->key) {
+                    const auto *row=context.dialog->item(context.dialog->details->item);
+                    if(mouse)lastItemClick.reset();
+                    else if(event.key.repeat || mouseButtons)return;
+                    if(admitted && row && !strictMouse && !mouseFeedback && handler.itemDetails)openItemDetails(*row,*context.dialog,{});
+                    return;
+                }
+            // The box of a long list moves with the pointer until the release.
+            if(mouse && !control && event.button.button==SDL_BUTTON_LEFT && placement.placement.interfaceMode==InterfaceMode::Enhanced &&
+                context.dialog && context.dialog->list && context.dialog->list->scrolls() && handler.listPicture) {
+                const auto &list=*context.dialog->list;const int top=list.boxTop(list.first);
+                if(mouseX>=list.left && mouseX<list.right && mouseY>=top && mouseY<top+list.boxHeight()) {
+                    // The original track has a row without a button under the box.
+                    lastItemClick.reset();
+                    if(current && !strictMouse && !mouseFeedback)
+                        listDrag=ListDrag{list,context.contextId,batchInput,batchFrame,mouseY-top,list.first,{},0,0};
+                    return;
+                }
+            }
             // M124: item rows of the Enhanced interface. The right button opens
             // the details; the left one, admitted exactly as the click it may
             // still become, waits for its release.
             if(mouse && !control && enhancedItems(context))if(const auto *row=context.dialog->itemAt(mouseX,mouseY)) {
-                const bool admitted=action && context.readyForAction && inputCurrent(batchFrame) &&
-                    context.contextId==batchContext.contextId && static_cast<std::int32_t>(event.button.timestamp-readyAt)>=0;
                 if(event.button.button==SDL_BUTTON_RIGHT && handler.itemDetails) {
                     lastItemClick.reset();
                     if(admitted && !mouseFeedback)openItemDetails(*row,*context.dialog,{});
                     return;
                 }
-                if(event.button.button==SDL_BUTTON_LEFT && row->draggable && handler.itemDrag) {
+                if(event.button.button==SDL_BUTTON_LEFT && (row->doubleClick || (row->draggable && handler.itemDrag))) {
                     if(!admitted || (queueable && pendingActions.size()>=5))return;
-                    const bool second=lastItemClick && lastItemClick->item==row->item &&
+                    const bool second=lastItemClick && lastItemClick->item==row->item && lastItemClick->top==row->top &&
                         event.button.timestamp-lastItemClick->time<=itemDoubleClickTime;
                     if(strictMouse && !second)return;
+                    if(row->doubleClick) {
+                        // Nothing to drag: the press is the click it would be.
+                        const PlayerAction sent=second?PlayerAction{ItemGestureAction{ItemGestureAction::Kind::DoubleClick,row->item,{}}}:*action;
+                        lastItemClick=second?std::nullopt:std::optional<ItemClick>{ItemClick{row->item,row->top,event.button.timestamp}};
+                        if(queueable)pendingActions.push_back({sent,context.contextId,false,{},0,0,SDL_BUTTON_LMASK});
+                        else strictMouse=StrictMouse{sent,batchInput,batchFrame,context.contextId};
+                        return;
+                    }
                     itemPress=ItemPress{*row,context.contextId,queueable,*action,batchInput,batchFrame,event.button.timestamp,
                         {mouseX,mouseY},std::pair<int,int>{mouseX,mouseY},second,false,{},{}};
                     return;
@@ -1484,7 +1604,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         if(down==pointer.down)return;
         std::pair<int,int> at=pointer.press;
         // The release repeats its press, except while it drags an item (M124).
-        if(down || (itemPress && pointer.stick && change==ControllerClick::Release)) {
+        if(down || ((itemPress || listDrag) && pointer.stick && change==ControllerClick::Release)) {
             if(!pointer.stick && SDL_GetMouseFocus()!=window) {
                 // No pointer is drawn (the mouse is not over the window): this
                 // press shows the stick's pointer where it was kept, and
@@ -1598,6 +1718,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         publishContext(drainContext);
         synchronizeQueue(drainContext);
         releaseMouseAction();
+        sendListWheel();
         const bool hasHeldRepeat=std::any_of(heldKeys.begin(),heldKeys.end(),[&](const auto &held) {
             return held.action && held.delivered && held.context==drainContext.contextId;
         });
@@ -1676,7 +1797,9 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
 		if (!uploaded || !accepts(uploadedFrame)) continue;
         movePointer();
         if(itemPress && stickPointer())moveItemPress(keptPointer());
+        if(listDrag && stickPointer())moveListDrag(keptPointer());
         refreshItemViews();
+        refreshListDrag();
         refreshDamage();
         refreshControls();
         refreshHint();

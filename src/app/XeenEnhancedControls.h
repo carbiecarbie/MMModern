@@ -24,7 +24,15 @@ using XeenControls=std::shared_ptr<EnhancedControls>;
 // Wait, or Map and Auto in combat, on the stone above the arrows. `light` is
 // the brightness of the shown stone, 0 to 1. Unarmed, they are only drawn.
 constexpr XeenTextRect kXeenStrip{234,138,311,148};
-XeenControls xeenStripControls(const XeenControlArt &,bool combat,bool armed,double light);
+// The star at its end casts the ready spell again: dim without one, and only
+// drawn without an id.
+struct XeenStripSpell {std::uint64_t id=0;std::string name,caster;};
+XeenControls xeenStripControls(const XeenControlArt &,bool combat,bool armed,double light,const std::optional<XeenStripSpell> & = {});
+// The casting window: its Cast panel as `panel` has it, with the marked spell
+// and Info in place of New, and the list's scroll box. The Guild has the box.
+XeenControls xeenSpellControls(const XeenControlArt &,const IndexedFrame *panel,const ScrollList &);
+// The rows and the box of a list that is being scrolled, from `frame`.
+EnhancedPicture xeenListPicture(const XeenControlArt &,const IndexedFrame &frame,ScrollList,std::size_t first);
 XeenControls xeenOnWhomControls(const XeenControlArt &);
 XeenControls xeenElementControls(const XeenControlArt &);
 XeenControls xeenWhoWillControls(const XeenControlArt &,std::size_t members);

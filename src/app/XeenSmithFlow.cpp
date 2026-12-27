@@ -708,6 +708,7 @@ std::shared_ptr<const DialogInput> XeenEventFlow::serviceDialogInput() const {
         else input=xeenLocationInput(ui.mode==SmithUi::Mode::Guild?XeenLocationDialog::Guild:ui.mode==SmithUi::Mode::Food?XeenLocationDialog::Tavern:ui.mode==SmithUi::Mode::Bank?XeenLocationDialog::Bank:ui.mode==SmithUi::Mode::Heal?XeenLocationDialog::Temple:XeenLocationDialog::Smith);
         if((!ui.feedback.empty() || !ui.tavernStatus.empty() || !ui.tavernPopup.empty()) && ui.phase!=SmithUi::Phase::Departure) {input={};input.anyKey=input.anyClick=input.keyMouseWait=true;}
         declareItemRows(input);
+        if(enhanced() && _smithUi->mode==SmithUi::Mode::Guild)declareSpells(input);
     } else return {};
     return std::make_shared<const DialogInput>(std::move(input));
 }
@@ -909,7 +910,10 @@ IndexedFrame XeenEventFlow::handleFoodBank(const PlayerAction &action,std::uint6
     if(ui.goodbye && !_smithSettlement)return frameCopy();
     if(ui.phase==SmithUi::Phase::Preparation)return frameCopy();
     const auto controls=serviceDialogInput();
-    if((ui.feedback.empty() || ui.phase==SmithUi::Phase::Departure) && !(ui.phase==SmithUi::Phase::Amount && (typed || (key>='0' && key<='9'))) && !controls->key(key))return frameCopy();
+    // M124 Enhanced: the scroll box or the wheel over the Guild's list.
+    const auto *scroll=std::get_if<ListScrollAction>(&action);
+    if(scroll) {const auto list=shownSpells();if(!list || scroll->list!=list->id())return frameCopy();}
+    if(!scroll && (ui.feedback.empty() || ui.phase==SmithUi::Phase::Departure) && !(ui.phase==SmithUi::Phase::Amount && (typed || (key>='0' && key<='9'))) && !controls->key(key))return frameCopy();
     if(_smithSettlement){ui.feedback.clear();if(ui.signIn)return finishSignIn();_handoffPending=true;return settleSmithEvent();}
     if(!_encounter->consumeSmithFrame(input,inputFrame))return frameCopy();
     serviceInputPolled(ui.animation);
@@ -978,7 +982,8 @@ IndexedFrame XeenEventFlow::handleFoodBank(const PlayerAction &action,std::uint6
                 ui.withdrawal=key=='w';ui.bankRefreshed=false;ui.phase=SmithUi::Phase::Currency;ui.animation.sample.stop();
             }
         } else if(guild && ui.phase==SmithUi::Phase::Browse) {
-            if(key==InputKey::Escape)ui.phase=SmithUi::Phase::Lobby;
+            if(scroll) {const auto count=shownSpells()->rows.size();ui.spells.top=std::min<std::size_t>(scroll->first,count>10?count-10:0);}
+            else if(key==InputKey::Escape)ui.phase=SmithUi::Phase::Lobby;
             else if(key>=InputKey::F1 && key<InputKey::F1+_party.party.size()) {
                 // The DOS spell list (0x34df4) also stores the remembered caster.
                 ui.member=_program.lastCaster=key-InputKey::F1;

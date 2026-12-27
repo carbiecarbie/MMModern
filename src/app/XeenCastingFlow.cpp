@@ -325,6 +325,7 @@ bool XeenEncounterFlow::publishCastingTarget() {
 		else if(element) *_party.encounterContext=*prepared->context;
         else for (const auto &effect:preparedEffect.effects) {
 			auto &live=_party.roster.at(effect.owner);
+            _world.scenePresentation().damageNumbers().healed(effect.owner,live.currentHp,effect.hp);
             if(effect.healing)_world.scenePresentation().spellEffect(effect.owner,_lastTime,true);
 			effect.apply(live);
 		}
@@ -381,6 +382,7 @@ bool XeenEncounterFlow::publishAwaken(const Ticket &entry) {
         if(!xeenTravelFmBeforeRelocation(_casting->spell))
             if(const auto cue=xeenTravelFmEffect(_casting->spell,_casting->failed,bool(_casting->jumpDestination)))fmEffect(*cue);
 		for (const auto &value:effect.effects) {
+            _world.scenePresentation().damageNumbers().healed(value.owner,_party.roster.at(value.owner).currentHp,value.hp);
             if(value.healing)_world.scenePresentation().spellEffect(value.owner,_lastTime,true);
             value.apply(_party.roster.at(value.owner));
         }

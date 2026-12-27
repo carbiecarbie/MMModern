@@ -122,6 +122,12 @@ public:
 	static std::optional<std::size_t> slotForSpell(XeenSpellCategory,std::uint8_t) noexcept;
 	static std::uint32_t purchasePrice(std::uint8_t,XeenCharacterClass) noexcept;
 	static std::vector<std::size_t> rows(const XeenCharacter &,bool guild,bool info,XeenMapIdentity map);
+	// The rows of the casting window: none for a member without Spell Points.
+	static std::vector<std::size_t> castRows(const XeenCharacter &,std::uint32_t year,XeenMapIdentity map);
+	// M124 Enhanced: where that window opens or returns to, with the ready spell
+	// marked and in sight, moving no further than that from `top`.
+	struct ListPlace {std::size_t top=0;std::optional<std::size_t> selection;};
+	static ListPlace listPlace(const std::vector<std::size_t> &rows,std::size_t slot,std::size_t top) noexcept;
 	static XeenQuickSpellCheck check(const XeenCharacter &,std::size_t slot,std::uint32_t gems,bool combat) noexcept;
 	static XeenSpellRange range(std::uint8_t) noexcept;
 	static XeenSpellTarget target(std::uint8_t) noexcept;

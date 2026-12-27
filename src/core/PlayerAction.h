@@ -58,10 +58,15 @@ struct ItemGestureAction {
 	std::optional<unsigned> portrait;
 };
 
+// M124 Enhanced: the ready spell again, by the member and the spell the button
+// showed; and a list's first row, from its scroll box or the mouse wheel.
+struct RepeatSpellAction { std::uint64_t spell; };
+struct ListScrollAction { std::uint64_t list; std::size_t first; };
+
 using PlayerAction = std::variant<NavigationAction, InteractionAction,
 	AcknowledgeAction, YesAction, NoAction, SelectMemberAction, CancelInteractionAction, SaveGameAction, InspectInventoryAction,
 	SelectInventorySlotAction, TransferInventoryAction, EquipmentInventoryAction, UseItemAction, WaitAction,
-	AttackAction, ShootAction, CastSpellAction, BlockAction, RunAction, SelectCombatTargetAction, BeginEncounterAction, RevisitCompletedAction, UnsupportedMainScreenAction, DialogKeyAction, BashAction, RestAction, TextInputAction, ControlPanelAction, QuickReferenceAction, InfoAction, QuickFightAction, QuickFightOptionsAction, MapAction, ToggleAutomapAction, QuestsAction, ExplorationKeyAction, DismissAction, ItemGestureAction>;
+	AttackAction, ShootAction, CastSpellAction, BlockAction, RunAction, SelectCombatTargetAction, BeginEncounterAction, RevisitCompletedAction, UnsupportedMainScreenAction, DialogKeyAction, BashAction, RestAction, TextInputAction, ControlPanelAction, QuickReferenceAction, InfoAction, QuickFightAction, QuickFightOptionsAction, MapAction, ToggleAutomapAction, QuestsAction, ExplorationKeyAction, DismissAction, ItemGestureAction, RepeatSpellAction, ListScrollAction>;
 
 } // namespace mmodern
 

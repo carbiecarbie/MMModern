@@ -546,7 +546,7 @@ void itemGestures(){
  const auto list=[](std::uint64_t first,bool draggable=true){
   DialogInput d;d.keys={'1','2',InputKey::Escape,InputKey::F1,InputKey::F1+1};
   d.hits={{8,20,200,28,'1'},{8,29,200,37,'2'},{10,150,42,182,InputKey::F1},{45,150,77,182,InputKey::F1+1},{235,75,259,95,InputKey::Escape}};
-  d.items={{8,20,200,28,'1',first,draggable,34},{8,29,200,37,'2',first+1,draggable,34}};
+  d.items={{8,20,200,28,'1',first,draggable,34,19,230},{8,29,200,37,'2',first+1,draggable,34,28,230}};
   return std::make_shared<const DialogInput>(d);
  };
  struct Seen {std::vector<std::string> actions;std::vector<std::pair<std::uint64_t,int>> drags,details;};
@@ -562,7 +562,7 @@ void itemGestures(){
   };
   h.extend=[&](auto &handler){
    handler.itemDrag=[&](std::uint64_t item,std::optional<unsigned> portrait)->std::optional<ItemDragView>{
-    seen.drags.push_back({item,portrait?int(*portrait):-1});ItemDragView view;view.name={2,1,{~0u,~0u}};view.mark=~0u;
+    seen.drags.push_back({item,portrait?int(*portrait):-1});ItemDragView view;view.name={2,1,{~0u,~0u}};view.mark=view.dim=~0u;
     if(portrait)view.label={1,1,{~0u}};if(dragging)dragging(h,portrait?int(*portrait):-1);return view;};
    handler.itemDetails=[&](std::uint64_t item,std::optional<unsigned> portrait)->std::optional<ItemDetailsView>{
     seen.details.push_back({item,portrait?int(*portrait):-1});ItemDetailsView view;view.window={2,2,{1,2,3,4}};view.portrait=portrait.value_or(0);return view;};
@@ -579,6 +579,30 @@ void itemGestures(){
   return play(name,enhanced,queueable,[&](H &h){if(h.stage==0)events();else if(h.stage==8)h.quit();},dialog);
  };
  using K=std::vector<std::string>;
+ {   // The whole name of the dragged row fades, past the part that takes the click, and no other.
+  struct Pixel {int x,y;bool faded;};
+  const std::vector<Pixel> pixels{{34,28,true},{34,36,true},{229,28,true},{229,36,true},{33,32,false},{230,32,false},{34,27,false},{34,37,false},{100,20,false}};
+  unsigned held=0,wrong=0;bool dragging=false;
+  beforePresent=[&](SDL_Renderer *renderer){
+   if(!dragging)return;
+   dragging=false;release(120,120);
+   int ww,wh,ow,oh;SDL_GetWindowSize(sdl_mouse_test::window(),&ww,&wh);SDL_GetRendererOutputSize(renderer,&ow,&oh);
+   ++held;
+   for(const auto &at:pixels) {
+    const auto p=frameToWindow(at.x,at.y,ww,wh,ow,oh,320,200,PictureAspect::FourThree);std::uint32_t pixel=0;
+    const SDL_Rect one{p->first*ow/ww,p->second*oh/wh,1,1};
+    if(SDL_RenderReadPixels(renderer,&one,SDL_PIXELFORMAT_ARGB8888,&pixel,4)!=0)throw std::runtime_error("faded name pixel");
+    if(((pixel&0xffffffu)==0xffffffu)!=at.faded)++wrong;
+   }
+  };
+  try {
+   play("item-name-fades",true,false,[&](H &h){
+    if(h.stage==0){press(50,33);move(120,120);}else if(h.stage==8)h.quit();},{},
+    [&](H &,int){dragging=!held;});
+  } catch(...) {beforePresent={};throw;}
+  beforePresent={};
+  if(!held || wrong)throw std::runtime_error("dragged name: "+std::to_string(wrong)+" wrong pixels in "+std::to_string(held)+" pictures");
+ }
  for(const bool queued:{false,true}) {
   // Original: the press acts at once wherever the pointer goes, as before.
   const auto plain=once("item-rows-in-Original",false,queued,[&]{drag(50,24,50,160);});
@@ -673,6 +697,181 @@ void itemGestures(){
   if(h.stage==0){h.ready=false;drag(50,24,50,160);H::click(50,24,SDL_BUTTON_RIGHT);}
   else if(h.stage==4)h.ready=true;else if(h.stage==8)h.quit();
  }),K{},"press before the list is ready");
+}
+
+// M124 Part D: rows whose second click casts, Info, the wheel and the scroll
+// box. The list is whatever the dialog declares; the window sends one action.
+void scrollLists(){
+ using H=QueueHarness;using K=std::vector<std::string>;
+ const auto mouse=[](Uint32 type,int x,int y,Uint8 button=SDL_BUTTON_LEFT,Uint32 stamp=100){
+  SDL_Event event{};event.type=type;event.button.button=button;event.button.timestamp=stamp;
+  sdl_mouse_test::position(event.button,x,y,H::mouseAspect);
+  if(SDL_PeepEvents(&event,1,SDL_ADDEVENT,0,0)!=1)throw std::runtime_error("scroll button");
+ };
+ const auto move=[](int x,int y){
+  SDL_Event place{},event{};sdl_mouse_test::position(place.button,x,y,H::mouseAspect);
+  event.type=SDL_MOUSEMOTION;event.motion.windowID=place.button.windowID;event.motion.x=place.button.x;event.motion.y=place.button.y;
+  if(SDL_PushEvent(&event)!=1)throw std::runtime_error("scroll motion");
+ };
+ const auto press=[=](int x,int y){mouse(SDL_MOUSEBUTTONDOWN,x,y);};
+ const auto release=[=](int x,int y){mouse(SDL_MOUSEBUTTONUP,x,y);};
+ // Down is negative, as SDL has it; a flipped wheel says the opposite.
+ const auto wheel=[](int y,bool flipped=false){
+  SDL_Event event{};event.type=SDL_MOUSEWHEEL;event.wheel.y=y;event.wheel.direction=flipped?SDL_MOUSEWHEEL_FLIPPED:SDL_MOUSEWHEEL_NORMAL;
+  if(SDL_PushEvent(&event)!=1)throw std::runtime_error("scroll wheel");
+ };
+ const auto spells=[](std::size_t count,std::size_t first,std::uint64_t id=9){
+  DialogInput d;d.keys={'1','2','i','c',InputKey::Escape,InputKey::PageUp,InputKey::PageDown};
+  d.hits={{40,30,180,38,'1'},{40,39,180,47,'2'},{187,35,198,73,InputKey::PageUp},{187,74,198,112,InputKey::PageDown},{261,108,285,128,'i'},{234,108,259,128,'c'}};
+  ItemRow one{40,30,180,38,'1',100+first,false},two{40,39,180,47,'2',101+first,false};one.doubleClick=two.doubleClick=true;
+  d.items={one,two};d.details=DialogInput::Details{'i',101+first};d.list=ScrollList{id,188,37,197,111,first,count};
+  return std::make_shared<const DialogInput>(d);
+ };
+ struct Seen {K actions;std::vector<std::size_t> shown;std::vector<std::uint64_t> details;};
+ const auto play=[&](const char *name,bool enhanced,std::shared_ptr<const DialogInput> dialog,const std::function<void(H &)> &script,
+   const std::function<void(H &,std::size_t)> &dragging={},const std::function<void(H &)> &onKey={}) {
+  Seen seen;H h;h.ready=true;h.queueable=false;h.dialog=dialog;
+  SdlWindow::useInterfaceMode(enhanced?InterfaceMode::Enhanced:InterfaceMode::Original);
+  h.observeAction=[&](const PlayerAction &action){
+   if(const auto *item=std::get_if<ItemGestureAction>(&action))seen.actions.push_back("double:"+std::to_string(item->item));
+   else if(const auto *scroll=std::get_if<ListScrollAction>(&action)) {
+    seen.actions.push_back("scroll:"+std::to_string(scroll->list)+":"+std::to_string(scroll->first));h.dialog=spells(h.dialog->list->count,scroll->first,scroll->list);
+   } else if(const auto *key=std::get_if<DialogKeyAction>(&action)){seen.actions.push_back("key:"+std::to_string(key->key));if(onKey)onKey(h);}
+   else seen.actions.push_back("other");
+  };
+  h.extend=[&](auto &handler){
+   handler.listPicture=[&](std::uint64_t list,std::size_t first,const IndexedFrame &)->std::optional<EnhancedPicture>{
+    if(!h.dialog || !h.dialog->list || h.dialog->list->id!=list)return {};
+    seen.shown.push_back(first);if(dragging)dragging(h,first);return EnhancedPicture{{2,1,{~0u,~0u}},188,40};};
+   handler.itemDetails=[&](std::uint64_t item,std::optional<unsigned> portrait)->std::optional<ItemDetailsView>{
+    if(portrait)return {};
+    seen.details.push_back(item);ItemDetailsView view;view.window={2,2,{1,2,3,4}};return view;};
+  };
+  h.run(name,script);SdlWindow::useInterfaceMode(InterfaceMode::Original);return seen;
+ };
+ const auto expect=[](const Seen &seen,K actions,const std::string &what){
+  if(seen.actions==actions)return;
+  std::string text="spell list: "+what+":";for(const auto &action:seen.actions)text+=" "+action;throw std::runtime_error(text);
+ };
+ const auto once=[&](const char *name,bool enhanced,std::shared_ptr<const DialogInput> dialog,const std::function<void()> &events){
+  return play(name,enhanced,dialog,[&](H &h){if(h.stage==0)events();else if(h.stage==10)h.quit();});
+ };
+ // Clicks and Info.
+ expect(once("spell-click",true,spells(39,0),[&]{H::click(60,34);}),K{"key:49"},"click");
+ expect(once("spell-drag-is-a-click",true,spells(39,0),[&]{press(60,34);move(60,160);release(60,160);}),K{"key:49"},"a spell is not dragged");
+ expect(once("spell-double-click",true,spells(39,0),[&]{H::click(60,43);H::click(60,43);}),K{"double:101"},"double click");
+ expect(play("spell-double-click-later",true,spells(39,0),[&](H &h){if(h.stage==0 || h.stage==5)H::click(60,43);else if(h.stage==12)h.quit();}),K{"key:50","double:101"},"double click after the first was seen");
+ expect(once("spell-double-click-in-Original",false,spells(39,0),[&]{H::click(60,43);H::click(60,43);}),K{"key:50"},"Original");
+ for(const bool key:{false,true}) {
+  const auto info=play(key?"spell-info-key":"spell-info-button",true,spells(39,0),[&](H &h){
+   if(h.stage==0){if(key)H::tap(SDLK_i,100);else H::click(270,115);}
+   else if(h.stage==4){wheel(-1);H::click(60,160);} // The wheel is the window's too; the click closes it.
+   else if(h.stage==8)H::tap(SDLK_c,100);
+   else if(h.stage==12)h.quit();});
+  expect(info,K{"key:99"},"Info");if(info.details!=std::vector<std::uint64_t>{101})throw std::runtime_error("Info shows the marked spell once");
+ }
+ {
+  const auto info=once("spell-info-right-click",true,spells(39,0),[&]{H::click(60,34,SDL_BUTTON_RIGHT);});
+  expect(info,K{},"right click");if(info.details!=std::vector<std::uint64_t>{100})throw std::runtime_error("a right click shows its spell");
+ }
+ // The same spell, on another row since the list moved: two clicks.
+ const auto movedBetween=[&](const char *name,const std::function<void()> &movement,std::size_t to,K actions){
+  auto start=std::make_shared<DialogInput>(*spells(39,0));start->items[1].item=500;
+  expect(play(name,true,start,[&](H &h){
+   if(h.stage==0){H::click(60,43);if(movement)movement();}
+   else if(h.stage==4){auto now=std::make_shared<DialogInput>(*spells(39,to));now->items[0].item=500;now->items[1].item=501;h.dialog=now;}
+   else if(h.stage==6)H::click(60,34);
+   else if(h.stage==12)h.quit();}),actions,name);
+ };
+ movedBetween("spell-row-moved",{},1,K{"key:50","key:49"});
+ movedBetween("spell-row-moved-by-the-wheel",[&]{wheel(-1);},3,K{"key:50","scroll:9:3","key:49"});
+ expect(play("spell-wheel-between-clicks",true,spells(39,0),[&](H &h){
+  if(h.stage==0){H::click(60,43);wheel(-1);wheel(1);}else if(h.stage==4)H::click(60,43);else if(h.stage==12)h.quit();}),K{"key:50","key:50"},"the wheel between two clicks");
+ expect(play("spell-info-held",true,spells(39,0),[&](H &h){if(h.stage==0){H::key(SDLK_i,SDL_KEYDOWN,1,100);H::key(SDLK_i,SDL_KEYUP,0,100);}else if(h.stage==4)H::tap(SDLK_c,100);else if(h.stage==8)h.quit();}),K{"key:99"},"a repeated Info key opens nothing");
+ {   // Without a spell to explain, I is an ordinary key of the game.
+  DialogInput none=*spells(0,0);none.items.clear();none.details.reset();
+  expect(once("spell-info-without-a-spell",true,std::make_shared<const DialogInput>(none),[&]{H::tap(SDLK_i,100);}),K{"key:105"},"nothing to explain");
+ }
+ // The wheel: three rows a step, one action for what arrives together.
+ expect(once("wheel-down",true,spells(39,0),[&]{wheel(-1);}),K{"scroll:9:3"},"one step");
+ expect(once("wheel-up",true,spells(39,20),[&]{wheel(1);}),K{"scroll:9:17"},"one step up");
+ expect(once("wheel-flipped",true,spells(39,20),[&]{wheel(1,true);}),K{"scroll:9:23"},"a flipped wheel");
+ expect(once("wheel-together",true,spells(39,0),[&]{wheel(-1);wheel(-2);wheel(-1);}),K{"scroll:9:12"},"four steps");
+ expect(once("wheel-back-and-forth",true,spells(39,5),[&]{wheel(-1);wheel(1);}),K{},"no movement");
+ expect(once("wheel-end",true,spells(39,28),[&]{wheel(-5);}),K{"scroll:9:29"},"the end of the list");
+ expect(once("wheel-past-the-end",true,spells(39,29),[&]{wheel(-5);}),K{},"already at the end");
+ expect(once("wheel-top",true,spells(39,1),[&]{wheel(4);}),K{"scroll:9:0"},"the top of the list");
+ expect(once("wheel-huge",true,spells(39,0),[&]{wheel(-2147483647);}),K{"scroll:9:29"},"a huge step");
+ expect(once("wheel-eleven",true,spells(11,0),[&]{wheel(-1);}),K{"scroll:9:1"},"a list of eleven");
+ expect(once("wheel-short",true,spells(10,0),[&]{wheel(-1);}),K{},"a list that fits");
+ expect(once("wheel-in-Original",false,spells(39,0),[&]{wheel(-1);}),K{},"Original");
+ {DialogInput none=*spells(39,0);none.list.reset();expect(once("wheel-elsewhere",true,std::make_shared<const DialogInput>(none),[&]{wheel(-1);}),K{},"another window");}
+ expect(play("wheel-before-ready",true,spells(39,0),[&](H &h){
+  if(h.stage==0)wheel(-1);else if(h.stage==3){h.ready=false;wheel(-1);}else if(h.stage==5)wheel(-1);else if(h.stage==7)h.ready=true;else if(h.stage==12)h.quit();}),K{"scroll:9:3","scroll:9:9"},"steps wait for the list");
+ // Another member's list, not on screen yet: in the batch of its key, or later.
+ expect(play("wheel-with-another-members-key",true,spells(39,0),[&](H &h){
+  if(h.stage==0){H::tap(SDLK_1,100);wheel(-1);}else if(h.stage==12)h.quit();},{},[&](H &h){h.dialog=spells(39,0,10);}),K{"key:49"},"a step behind another member's key");
+ expect(play("wheel-before-the-next-list",true,spells(39,0),[&](H &h){
+  if(h.stage==0)wheel(-1);else if(h.stage==3){h.dialog=spells(39,0,10);h.ready=false;wheel(-1);}else if(h.stage==6)h.ready=true;else if(h.stage==12)h.quit();}),K{"scroll:9:3"},"a step before the next list is on screen");
+ expect(play("wheel-list-gone",true,spells(39,0),[&](H &h){
+  if(h.stage==0){wheel(-1);}else if(h.stage==3){h.ready=false;wheel(-1);}else if(h.stage==5){h.dialog=spells(39,0,10);h.ready=true;}else if(h.stage==10)h.quit();}),K{"scroll:9:3"},"steps for another list");
+ // Page Down stops at tens, past the last place of the box.
+ expect(once("wheel-down-past-the-last-place",true,spells(11,10),[&]{wheel(-1);}),K{},"down never goes up");
+ expect(once("wheel-up-past-the-last-place",true,spells(39,30),[&]{wheel(1);}),K{"scroll:9:27"},"up from the last page");
+ expect(once("wheel-then-Original",true,spells(39,0),[&]{wheel(-1);H::key(SDLK_F11,SDL_KEYDOWN,0,99,KMOD_LSHIFT);H::key(SDLK_F11,SDL_KEYUP);}),K{},"a step does not cross into Original");
+ // The box: from the middle to the ends, in a picture until the release.
+ const ScrollList box{9,188,37,197,111,10,39};const int at=box.boxTop(10)+3;
+ const auto drag=[&](const char *name,std::size_t count,std::size_t first,int from,int to,K actions){
+  const auto seen=once(name,true,spells(count,first),[&]{press(192,from);move(192,to);release(192,to);});expect(seen,actions,name);
+ };
+ drag("box-to-the-end",39,10,at,190,K{"scroll:9:29"});
+ drag("box-to-the-top",39,10,at,2,K{"scroll:9:0"});
+ drag("box-not-moved",39,10,at,at,K{});
+ drag("box-eleven",11,0,40,111,K{"scroll:9:1"});
+ drag("box-past-the-last-place",11,10,80,80,K{});
+ drag("box-past-the-last-place-moved",39,30,105,2,K{"scroll:9:0"});
+ for(int y=37;y<111;++y){   // Every row of the box takes hold, whatever the track has there.
+  std::size_t first=0;while(first<29 && !(y>=ScrollList{9,188,37,197,111,first,39}.boxTop(first) && y<ScrollList{9,188,37,197,111,first,39}.boxTop(first)+box.boxHeight()))++first;
+  if(y==73 || y==74 || y==72)drag("box-over-the-gap",39,first,y,190,K{"scroll:9:29"});
+ }
+ drag("track-below-the-box",39,0,100,100,K{"key:"+std::to_string(InputKey::PageDown)});
+ drag("track-of-a-short-list",10,0,40,40,K{"key:"+std::to_string(InputKey::PageUp)});
+ expect(once("box-in-Original",false,spells(39,10),[&]{press(192,at);release(192,at);}),K{"key:"+std::to_string(at<74?InputKey::PageUp:InputKey::PageDown)},"Original track");
+ for(std::size_t count=11;count<=39;++count)for(std::size_t first=0;first<=count-10;++first) {
+  const ScrollList list{1,188,37,197,111,first,count};const int top=list.boxTop(first);
+  if(top<37 || top+list.boxHeight()>111 || list.rowAt(top)!=first)throw std::runtime_error("scroll box of "+std::to_string(count)+" at "+std::to_string(first));
+ }
+ const auto slow=play("box-pictures",true,spells(39,10),[&](H &h){if(h.stage==0){press(192,at);move(192,at+20);}else if(h.stage==8)h.quit();},
+  [&](H &h,std::size_t first){h.check(h.delivered.empty(),"a held box acted");if(first>10 && first<29)move(192,190);else if(first==29)release(192,190);});
+ expect(slow,K{"scroll:9:29"},"a slow drag");
+ if(slow.shown.size()!=2 || slow.shown.back()!=29)throw std::runtime_error("scroll pictures "+std::to_string(slow.shown.size()));
+ const auto ended=[&](const char *name,const std::function<void(H &)> &end){
+  expect(play(name,true,spells(39,10),[&](H &h){if(h.stage==0){press(192,at);move(192,at+20);}else if(h.stage==8)h.quit();},
+   [&](H &h,std::size_t){end(h);release(192,at+20);}),K{},name);
+ };
+ ended("box-Escape",[](H &){H::tap(SDLK_ESCAPE);});
+ ended("box-focus-loss",[](H &){SDL_Event e{};e.type=SDL_WINDOWEVENT;e.window.event=SDL_WINDOWEVENT_FOCUS_LOST;SDL_PushEvent(&e);});
+ ended("box-second-button",[](H &){H::click(60,34,SDL_BUTTON_RIGHT);});
+ ended("box-new-dialog",[](H &h){++h.context;});
+ ended("box-another-list",[&](H &h){h.dialog=spells(39,10,10);});
+ ended("box-switch-to-Original",[](H &){H::key(SDLK_F11,SDL_KEYDOWN,0,99,KMOD_LSHIFT);H::key(SDLK_F11,SDL_KEYUP);});
+ expect(play("box-wheel-while-held",true,spells(39,10),[&](H &h){if(h.stage==0){press(192,at);wheel(-1);move(192,190);release(192,190);}else if(h.stage==8)h.quit();}),K{"scroll:9:29"},"the wheel while the box is held");
+ {   // The star names its spell; Shift+F11 before its turn drops it.
+  const auto star=[&](const char *name,bool leave){
+   Seen seen;H h;h.ready=!leave;h.queueable=true;h.screen=MainScreen::Exploration;SdlWindow::useInterfaceMode(InterfaceMode::Enhanced);
+   h.observeAction=[&](const PlayerAction &action){const auto *spell=std::get_if<RepeatSpellAction>(&action);seen.actions.push_back(spell?"star:"+std::to_string(spell->spell):"other");};
+   auto controls=std::make_shared<EnhancedControls>();
+   controls->buttons.push_back({296,139,311,149,RepeatSpellAction{77},{{1,1,{~0u}},296,139},"Repeat","",{}});
+   h.extend=[&](auto &handler){handler.enhancedControls=[controls](const IndexedFrame &,const InputContext &){return std::shared_ptr<const EnhancedControls>(controls);};};
+   h.run(name,[&](H &h){
+    if(h.stage==1)H::click(300,144);
+    else if(h.stage==4 && leave){H::key(SDLK_F11,SDL_KEYDOWN,0,99,KMOD_LSHIFT);H::key(SDLK_F11,SDL_KEYUP);}
+    else if(h.stage==6)h.ready=true;else if(h.stage==12)h.quit();});
+   SdlWindow::useInterfaceMode(InterfaceMode::Original);return seen;
+  };
+  expect(star("star",false),K{"star:77"},"star");
+  expect(star("star-then-Original",true),K{},"a queued star does not cross into Original");
+ }
 }
 
 // M124 Part B: a damage number stays for a second of the presentation clock,
@@ -1214,7 +1413,7 @@ void pushKey(std::atomic<bool> &finished, SDL_Keycode key, std::uint8_t repeat,
 
 int main(int argc,char **) {
 	probe_fired::expect("SDL_GetTicks");
- if(argc>1){journalKeys();itemGestures();damageNumbers();enhancedControls();mouseHitAreas();mouseQueuePolicies();strictDialogPolicies();pressedButtonFeedback();strafeAndSummaryKeys();quickFightKeys();combatButtonClicks();callerEscapeAndAcknowledgment();
+ if(argc>1){journalKeys();itemGestures();scrollLists();damageNumbers();enhancedControls();mouseHitAreas();mouseQueuePolicies();strictDialogPolicies();pressedButtonFeedback();strafeAndSummaryKeys();quickFightKeys();combatButtonClicks();callerEscapeAndAcknowledgment();
   const auto directory=std::filesystem::temp_directory_path() / ("mmodern-square-mouse-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
   const auto settings=directory/"window.ini";
   if(!writeWindowPlacement(settings,{false,960,600,PictureAspect::Square}))throw std::runtime_error("square fixture settings");

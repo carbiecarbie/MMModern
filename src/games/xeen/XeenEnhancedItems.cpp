@@ -216,8 +216,9 @@ XeenItemComparison xeenCompareItem(const XeenCharacter &member,std::uint32_t yea
     }
     return result;
 }
-OverlayImage xeenDamageNumberImage(const XeenFontFormat &font,int amount,bool member) {
-    return outlined(mask(font,std::to_string(amount),1),member?0xffff3c3cu:0xffffffffu);
+OverlayImage xeenDamageNumberImage(const XeenFontFormat &font,const XeenDamageNumber &number) {
+    return outlined(mask(font,std::to_string(number.amount),1),number.healing?0xff50f050u:number.critical?0xffff961eu:
+        number.monster?0xffffffffu:0xffff3c3cu);
 }
 ItemDragView xeenItemDragView(const XeenItemPictures &p,XeenInventoryCategory category,const XeenItem &item,
         std::optional<XeenEnhancedText> label) {
@@ -325,6 +326,34 @@ ItemDetailsView xeenItemDetailsView(const XeenItemPictures &p,const XeenLearnedS
         }
     }
     ItemDetailsView view;view.window=sheet.image();view.x=kWindow.left;view.y=kWindow.top;view.mark=kMark;
+    return view;
+}
+ItemDetailsView xeenSpellDetailsView(const XeenItemPictures &p,const std::string &name,const std::string &description,XeenSpellCost cost) {
+    const XeenTextRenderer renderer(p.font);
+    const auto word=[&](T id)->const std::string & {return xeenEnhancedText(p.text.language(),id);};
+    constexpr int left=24,right=212,margin=12;
+    // Three texts on a page of their own, each below the last.
+    IndexedFrame page{320,200,std::vector<std::uint8_t>(64000)};
+    const auto write=[&](const std::string &value,int y) {
+        XeenTextRenderOptions options;options.originalControls=true;
+        options.bounds={left+margin,0,right-margin,200};options.x=options.bounds.left;options.y=y;
+        auto result=renderer.render(page,value,options);
+        if(result.pages.size()!=1 || !result.diagnostics.empty())throw std::runtime_error("Spell description does not fit its window");
+        page=std::move(result.pages.front());return result.writeY;
+    };
+    write(std::string("\x03" "c")+kLoss+name,7);
+    const int line=write("\x02\x03" "c"+std::string(kPlain)+description,23)+13;
+    write("\x02\x03l"+std::string(kPlain)+word(T::SpellCost)+"  "+std::to_string(cost.sp)+" "+word(T::SpellPoints)+" / "+
+        std::to_string(cost.gems)+" "+word(T::Gems),line);
+    const int width=right-left,height=line+14;
+    ItemDetailsView view;view.x=left;view.y=std::max(4,70-height/2);
+    view.window={width,height,{}};view.window.pixels.reserve(std::size_t(width)*height);
+    for(int y=0;y<height;++y)for(int x=0;x<width;++x) {
+        const auto pixel=page.pixels[std::size_t(y)*320+left+x];
+        const int edge=std::min({x,y,width-1-x,height-1-y});
+        view.window.pixels.push_back(edge==0?0xff382018u:edge==1 && (x==width-2 || y==height-2)?0xff784830u:edge==1?0xfff0c4a0u:
+            pixel?argb(p,pixel):argb(p,kParchment));
+    }
     return view;
 }
 }

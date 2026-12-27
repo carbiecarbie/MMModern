@@ -1,5 +1,6 @@
 #include "app/XeenEventFlow.h"
 #include "app/XeenEnhancedControls.h"
+#include "games/xeen/XeenEnhancedText.h"
 #include <algorithm>
 namespace mmodern {
 // M124 Enhanced buttons, number pads and Info (dev-enhanced; see
@@ -12,8 +13,21 @@ std::shared_ptr<const EnhancedControls> XeenEventFlow::enhancedControls(const In
     const auto *dialog=context.dialog.get();
     const auto is=[&](const char *set) {return dialog->keySet && std::string_view(dialog->keySet)==set;};
     const auto *combat=_encounter?_encounter->combat():nullptr;
-    auto screen=Screen::None;unsigned detail=0;double light=1;
+    auto screen=Screen::None;std::uint64_t detail=0;double light=1;
+    // The star, on the stone that is or was the main screen's.
+    std::optional<XeenStripSpell> star;
+    const auto readyStar=[&] {
+        const auto ready=readySpell();
+        // Between two turns it stays as the last one left it.
+        if(!ready && combat && combat->participant()<0 && state.star)star.emplace();
+        if(!ready)return;
+        star=XeenStripSpell{ready->id,_encounter->journeySavePreimage().learnedNames->names[ready->spell],{}};
+        if(!combat)star->caster=ready->member->name;
+    };
+    // A refusal over the list of spells leaves the window as it was.
+    auto spells=dialog && enhanced()?shownSpells(true):std::nullopt;
     if(context.hideCursor) {}
+    else if(spells)screen=Screen::Spells;
     else if(dialog && _summary && *_summary==SummaryDialog::Info && dialog->anyClick)screen=Screen::Info;
     else if(dialog && !dialog->anyClick && dialog->waits()) {
         const bool escapes=std::find(dialog->keys.begin(),dialog->keys.end(),unsigned(InputKey::Escape))!=dialog->keys.end();
@@ -24,6 +38,8 @@ std::shared_ptr<const EnhancedControls> XeenEventFlow::enhancedControls(const In
             [](const auto &hit){return hit.key>=InputKey::F1 && hit.key<InputKey::F1+6;});
         if(_travelUi)screen=_travelUi->spell==XeenLearnedSpell::LloydsBeacon?Screen::Beacon:
             _travelUi->spell==XeenLearnedSpell::TownPortal?Screen::TownPortal:Screen::Teleport;
+        else if(is("SPELL_PANEL") && dialog->list) {screen=Screen::Spells;detail=0;}
+        else if(dialog->list) {screen=Screen::Guild;detail=dialog->list->id*128+dialog->list->first;}
         else if(is("ELEMENT"))screen=Screen::Element;
         else if(portraits && whoWill) {screen=Screen::WhoWill;detail=unsigned(dialog->hits.size());}
         else if(portraits && (_castingUi || (combat && combat->cast()) ||
@@ -62,11 +78,16 @@ std::shared_ptr<const EnhancedControls> XeenEventFlow::enhancedControls(const In
     }
     if(screen==Screen::None) {state.controls.reset();state.screen=screen;return {};}
     if(screen==Screen::Info)detail=_infoDraws;
+    // Everything the panel shows, and the box.
+    if(screen==Screen::Spells && !spells)spells=shownSpells();
+    if(spells)detail=std::uint64_t(spells->marked().value_or(39))|std::uint64_t(spells->top)<<8|std::uint64_t(spells->rows.size())<<16|
+        std::uint64_t(spells->owner)<<24|std::uint64_t(std::uint16_t(spells->member->currentSp))<<32;
+    if(screen==Screen::Strip || behind) {readyStar();if(screen==Screen::Strip)detail|=(star?std::max<std::uint64_t>(star->id,1):0)<<2;state.star=star.has_value();}
     if(state.screen==screen && state.detail==detail && state.behind==behind && state.palette==shown.palette)return state.controls;
     const XeenControlArt art{dosText(),_inventoryFont,shown,drawDialogSprite};
     XeenControls controls;
     switch(screen) {
-    case Screen::Strip:controls=xeenStripControls(art,detail&2,detail&1,light);break;
+    case Screen::Strip:controls=xeenStripControls(art,detail&2,detail&1,light,star);break;
     case Screen::OnWhom:controls=xeenOnWhomControls(art);break;
     case Screen::Element:controls=xeenElementControls(art);break;
     case Screen::WhoWill:controls=xeenWhoWillControls(art,detail);break;
@@ -79,16 +100,37 @@ std::shared_ptr<const EnhancedControls> XeenEventFlow::enhancedControls(const In
     case Screen::Info:
         if(_party.encounterContext && _infoUnderlay.isValid())controls=xeenInfoControls(art,_infoUnderlay,*_party.encounterContext,wizardEyeName());
         break;
+    case Screen::Spells:
+        if(spells) {
+            // The Cast panel of a member whose ready spell is the marked one.
+            auto shownMember=*spells->member;if(const auto slot=spells->marked())shownMember.currentSpell=std::uint8_t(*slot);
+            const auto &label=xeenEnhancedText(dosText().language(),XeenEnhancedText::SpellInfo);
+            const auto panel=drawXeenCast(dosText(),shown,_inventoryFont,shownMember,0,*_encounter->journeySavePreimage().learnedNames,drawDialogSprite,
+                "\f37"+label.substr(0,1)+"\fd"+label.substr(1));
+            controls=xeenSpellControls(art,&panel,xeenSpellScroll(spells->id(),spells->top,spells->rows.size()));
+        }
+        break;
+    case Screen::Guild:controls=xeenSpellControls(art,nullptr,*dialog->list);break;
     case Screen::None:break;
     }
     if(behind) {
-        auto strip=xeenStripControls(art,state.stoneDetail&2,false,light);
+        auto strip=xeenStripControls(art,state.stoneDetail&2,false,light,star);
         if(controls)strip->pictures.insert(strip->pictures.end(),controls->pictures.begin(),controls->pictures.end());
         else controls=std::make_shared<EnhancedControls>();
         controls->pictures=std::move(strip->pictures);
     }
     state.screen=screen;state.detail=detail;state.behind=behind;state.palette=shown.palette;state.controls=std::move(controls);
     return state.controls;
+}
+std::optional<EnhancedPicture> XeenEventFlow::listPicture(std::uint64_t id,std::size_t first,const IndexedFrame &shown) const {
+    const auto list=shownSpells();
+    if(!list || list->id()!=id)return {};
+    const auto scroll=xeenSpellScroll(id,list->top,list->rows.size());
+    if(!scroll.scrolls())return {};
+    if(first!=list->top)first=std::min(first,scroll.last());
+    const auto frame=drawXeenSpellList(dosText(),shown,_inventoryFont,*list->member,*_encounter->journeySavePreimage().learnedNames,
+        {first,list->selection},_party.purse->gold,list->guild,list->info,drawDialogSprite,_party.encounterContext->year,_camera.mapId);
+    return xeenListPicture({dosText(),_inventoryFont,shown,drawDialogSprite},frame,scroll,first);
 }
 std::string XeenEventFlow::wizardEyeName() const {
     const auto names=_encounter && journey()?_encounter->journeySavePreimage().learnedNames:std::nullopt;

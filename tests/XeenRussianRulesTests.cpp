@@ -6,6 +6,7 @@
 // caption strip read from the identified programs and archives; with a
 // pictures directory it also writes the Russian combat rows and the caption
 // frames as PPM, for inspection.
+#include "games/xeen/XeenEnhancedText.h"
 #include "XeenTestInstallation.h"
 #include "app/XeenAudio.h"
 #include "app/XeenCutsceneFlow.h"
@@ -294,6 +295,16 @@ void programKeys(const Bytes &cd, const Bytes &program) {
 		"Inn, items and sheet keys");
 	check(k.key("YESNO", 0xa4) == 'y' && k.key("YESNO", 0xad) == 'n' && k.key("TAVERN", 0xae) == 's' && k.key("BANK", 0xe1) == 'w' &&
 		k.key("BANK_AMOUNT", 0xa7) == 'o' && k.key("BANK_AMOUNT", 0xe1) == 'e' && k.key("CHOOSER", 0xa2) == 's', "location keys");
+	{   // M124 Enhanced: the spell list beside the Cast panel, every key of both and Info.
+		const auto &spells = k.sets.at("SPELL_PANEL").aliases;
+		for (const char *set : {"CAST", "CHOOSER"}) for (const auto &[from, to] : k.sets.at(set).aliases)
+			check(k.key("SPELL_PANEL", from) == to, "a key of the spell window");
+		for (const unsigned internal : {unsigned('c'), unsigned('n'), unsigned('s'), unsigned('i')}) check(reaches("SPELL_PANEL", internal), "a button of the spell window has no key");
+		check(spells.size() == k.sets.at("CAST").aliases.size() + k.sets.at("CHOOSER").aliases.size() + 1, "spell window keys");
+		// The new label starts with the letter that is its key.
+		const auto info = std::find_if(spells.begin(), spells.end(), [](const auto &a) { return a.second == 'i'; });
+		check(static_cast<unsigned char>(xeenEnhancedText(XeenLanguage::Russian, XeenEnhancedText::SpellInfo)[0]) == xeenRussianShift(info->first), "Info's letter");
+	}
 	check(k.key("PANEL", 0xa8) == 0xae && k.key("PANEL", 0xaa) == 0xa5 && k.key("PANEL", 0xa6) == 'g' && k.key("PANEL", 0xa1) == 'b' &&
 		k.key("PANEL", 0xb1) == 'r' && !reaches("PANEL", 'o') && k.sets.at("PANEL").aliases.size() == 5, "panel aliases and clock stages");
 	check(k.key("QUICK_FIGHT", 0xae) == 'n' && k.key("QUICK_FIGHT", 0xe1) == 'n', "Quick Fight Next keys");

@@ -266,6 +266,25 @@ XeenSaveSnapshot pack(Inputs &in) {
     auto &full=s.characters[s.activeRosterIds[2]];for(auto &item:full.weapons)item={0,1,0,0};
     return s;
 }
+// A dragged name fades whole: every pixel of the names is in its own row's part.
+void fadedNames(Inputs &in) {
+    const auto catalog=loadXeenItemCatalog(in.assets).catalog;auto source=pack(in);
+    // In Russian its name runs past the part of the row that takes the click.
+    source.characters[source.activeRosterIds[0]].weapons[1]={50,25,2,0};
+    for(const unsigned category:{'w','a','c','m'}) {
+        Fixture f(in,source,catalog);f.items(0,category);
+        const auto rows=f.dialog()->items;check(!rows.empty(),"item rows");
+        const auto &frame=f.flow->frame();const auto &first=rows.front(),&last=rows.back();
+        const auto parchment=frame.pixels[std::size_t(last.bottom+4)*320+last.nameLeft];
+        unsigned ink=0;
+        for(int y=first.nameTop-1;y<last.bottom+4;++y)for(int x=first.nameLeft-1;x<312;++x) { // up to the window's frame
+            if(frame.pixels[std::size_t(y)*320+x]==parchment)continue;
+            ++ink;
+            check(std::count_if(rows.begin(),rows.end(),[&](const auto &row){return x>=row.nameLeft && x<row.nameRight && y>=row.nameTop && y<row.bottom;})==1,("part of a dragged name does not fade: "+std::to_string(category)+" at "+std::to_string(x)+","+std::to_string(y)).c_str());
+        }
+        check(ink>50*rows.size(),"no names to fade");
+    }
+}
 // A gesture ends exactly where the keys it stands for end: same items, game
 // time, random numbers and notice.
 void gestures(Inputs &in) {
@@ -356,12 +375,15 @@ int main(int argc,char **argv) {
         check(english && english->uiModule && !english->translation,"CD installation");
         Inputs in(*english);
         layouts(in.assets,in.names,"english");panel(in.assets,"english");
-        gestures(in);smith(in);
+        fadedNames(in);gestures(in);smith(in);
         if(argc>2) {
             auto russian=*english;russian.translation=XeenRussianTranslation::open(fs::u8path(argv[2]));
             XeenAssetSource assets(russian,320,200);
             const auto names=XeenLearnedSpellNames::parse(*assets.readLearnedSpellNamesFromDarkArchive());
             layouts(assets,names,"russian");panel(assets,"russian");
+            Inputs translated(russian);
+            translated.font=XeenFontFormat(translated.assets.readArchiveResource("fnt"),translated.assets.language());
+            fadedNames(translated);
         }
         return 0;
     } catch(const std::exception &error) {std::cerr<<error.what()<<'\n';return 1;}

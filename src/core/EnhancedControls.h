@@ -21,6 +21,7 @@ struct EnhancedButton {
     // For the hint, in the program's characters: the name and the English key.
     // Empty for a button that already says what it does.
     std::string name,key;
+    std::string note; // Instead of the key, after the name.
     bool contains(int x,int y) const {return x>=left && x<right && y>=top && y<bottom;}
 };
 struct EnhancedControls {

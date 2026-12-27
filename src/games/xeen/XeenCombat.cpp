@@ -159,6 +159,7 @@ struct XeenCombat::Impl {
 	bool servicingPresented=false;
 	std::array<int,9> order{};
 	std::array<bool,9> acted{};
+	std::uint64_t cycle=1;
 	std::array<bool,6> blocked{};
 	int turn=-1;
 	XeenCombatResult last;
@@ -580,6 +581,7 @@ const XeenEncounterState &XeenCombat::approachState() const noexcept {return imp
 XeenCombatPhase XeenCombat::phase() const noexcept {return impl->phase;}
 XeenCombatWork XeenCombat::pending() const noexcept {return impl->work;}
 int XeenCombat::participant() const noexcept {return impl->turn;}
+std::uint64_t XeenCombat::cycle() const noexcept {return impl->cycle;}
 XeenCombatRandom XeenCombat::random() const noexcept {return impl->rng;}
 unsigned XeenCombat::movementCountdown() const noexcept {return impl->countdown.remaining();}
 bool XeenCombat::stepped() const noexcept {return impl->stepped;}
@@ -1022,6 +1024,15 @@ XeenCombatResult XeenCombat::respondCast(CastResponse &response,XeenCombatCastIn
     try {
         d.checkCast(t);d.capacity();auto &c=*d.casting;auto &v=c.view;
         if(v.phase==CP::Preparing || v.phase==CP::Projectile || v.phase==CP::Impact || v.phase==CP::PostImpact)return d.observation(Status::Refused);
+        if(action==CI::List) {
+            // A refusal stays, and shows over the list.
+            if(v.phase!=CP::Confirm || v.quick)return d.observation(Status::Refused);
+            const auto &member=d.character(int(v.participant));
+            const auto place=XeenLearnedSpellRules::listPlace(
+                XeenLearnedSpellRules::castRows(member,d.party.encounterContext->year,d.camera.mapId),v.slot,v.top);
+            v.phase=CP::Learned;v.top=place.top;v.selection=place.selection;++d.generation;
+            return d.adopt(d.observation(Status::Advanced));
+        }
         if(!v.refusal.empty() && v.phase!=CP::Result) {v.refusal.clear();++d.generation;return d.adopt(d.observation(Status::Advanced));}
         if(v.phase==CP::Result) {
             if(action!=CI::Enter && action!=CI::Escape)return d.observation(Status::Refused);
@@ -1069,11 +1080,12 @@ XeenCombatResult XeenCombat::respondCast(CastResponse &response,XeenCombatCastIn
             return d.adopt(d.observation(Status::Advanced));
         }
         if(v.phase==CP::Learned) {
-            const auto rows=XeenCharacterRules::maxSp(ch,{d.party.encounterContext->year})?XeenLearnedSpellRules::rows(ch,false,false,d.camera.mapId):std::vector<std::size_t>{};
+            const auto rows=XeenLearnedSpellRules::castRows(ch,d.party.encounterContext->year,d.camera.mapId);
             if(action==CI::Up && v.top)--v.top;
             if(action==CI::Down && rows.size()>v.top+10)++v.top;
             if(action==CI::PageUp)v.top=v.top>=10?v.top-10:0;
             if(action==CI::PageDown && !rows.empty())v.top=std::min(v.top+10,((rows.size()-1)/10)*10);
+            if(action==CI::ScrollTo)v.top=std::min<std::size_t>(index,rows.size()>10?rows.size()-10:0);
             if(action==CI::SelectRow && index<10 && v.top+index<rows.size())v.selection=v.top+index;
             if(action==CI::Select && v.selection && *v.selection<rows.size()) {
                 const auto slot=rows[*v.selection];
@@ -1227,6 +1239,7 @@ XeenCombatResult XeenCombat::settleCast(const Ticket &t,std::optional<unsigned> 
                     auto &row=c.view.result.effects.at(c.view.result.count++);
                     row={value.owner,before.currentHp,value.hp,before.conditions,value.conditions};row.healing=value.healing;
                     c.view.result.noop=c.view.result.noop && row.beforeHp==row.afterHp && row.before==row.after;
+                    d.world.scenePresentation().damageNumbers().healed(value.owner,before.currentHp,value.hp);
                     value.apply(d.party.roster.at(value.owner));value.apply(d.expected.roster.at(value.owner));
                     if(value.healing)d.world.scenePresentation().spellEffect(value.owner,0,true);
                 }
@@ -1307,6 +1320,7 @@ XeenCombatResult XeenCombat::settleCast(const Ticket &t,std::optional<unsigned> 
         if(effect.food)d.party.food=d.expected.food=*effect.food;
         for(const auto &value:effect.effects) {
             auto &live=d.party.roster.at(value.owner);auto &before=d.expected.roster.at(value.owner);
+            d.world.scenePresentation().damageNumbers().healed(value.owner,live.currentHp,value.hp);
             value.apply(live);value.apply(before);
         }
         if(c.itemPreparation && !c.itemPreparation->failed) {
@@ -1570,7 +1584,7 @@ XeenCombatResult XeenCombat::serviceConsequences(const Ticket &t) {
 		if ((end || d.work==Work::Round) && !d.consequences) {
 			if (!end && !d.moveDue) {
 				bool awake=false;for(unsigned i=0;i<d.owners.size();++i) awake=awake || ((d.participants&(1u<<i)) && d.character(i).canAct());
-				d.acted.fill(false);
+				d.acted.fill(false);++d.cycle;
 				// Interface::nextChar inner cycle retains Block and owes no round.
 				if (!awake) {
 					d.refreshSpeeds();d.reconcile();d.sortOrder();d.selectNext();++d.generation;

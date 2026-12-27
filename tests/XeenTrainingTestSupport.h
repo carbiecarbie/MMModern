@@ -98,7 +98,7 @@ struct Inputs {
     mmodern::XeenProgramState programState{mmodern::XeenWallClock::fixed(0)};
     XeenAssetSource assets;XeenMapLoader maps;XeenEventLoader events;XeenEventTextLoader texts;
     std::vector<std::uint8_t> chr,pty;std::vector<XeenMonsterRecord> statistics;
-    XeenEventFile mainland,city;XeenLearnedSpellNames names;XeenFontFormat font;XeenSaveResourceSignature signature;
+    XeenEventFile mainland,city;XeenLearnedSpellNames names;unsigned failNames=0;XeenFontFormat font;XeenSaveResourceSignature signature;
     explicit Inputs(const GameInstallation &installation):assets(installation,320,200),
         events([&](const std::string &n,XeenSide side)->std::optional<std::vector<std::uint8_t>>{if(!assets.hasInitialResource(n,side))return {};return assets.readInitialResource(n,side);}),
         texts([&](const std::string &n,XeenSide side)->std::optional<std::vector<std::uint8_t>>{const auto ar=side==XeenSide::Clouds?XeenSceneArchive::Clouds:XeenSceneArchive::DarksideOnly;if(!assets.hasSceneResource(n,ar))return {};return assets.readArchiveResource(n,ar);},[&](const std::string &n)->std::optional<std::vector<std::uint8_t>> {return assets.readArchiveResource(n,XeenSceneArchive::DarksideOnly);}),
@@ -127,7 +127,7 @@ struct Inputs {
         r.loadEvents=[this](auto id){return events.load(id);};
         r.loadMonsterStatisticsForSide=[this](XeenSide side){return side==XeenSide::Clouds?statistics:XeenMonsterFormat::parse(*assets.readMonsterStatistics(side));};r.loadMonsterStatistics=[this]{return statistics;};
         r.regionalManifest=regional();r.loadRegionalText=[this](auto id){return texts.load(id);};
-        r.loadLearnedSpellNames=[this]{return names;};return r;
+        r.loadLearnedSpellNames=[this]{if(failNames && !--failNames)throw std::runtime_error("synthetic names failure");return names;};return r;
     }
     XeenSaveSnapshot base(){
         auto p=XeenPartyLoader().loadInitialParty(assets);auto c=xeenJourneyContent().entry;XeenGameFlags f;

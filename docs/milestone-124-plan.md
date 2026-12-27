@@ -1,9 +1,11 @@
 # Milestone 124 plan - Enhanced mode
 
 **Tier A. Status: design and sketches approved by the maintainer on 2026-12-27.
-Parts A, B and C implemented the same day; play-test and acceptance pending.** Step 1.2 of the
-[road to 1.5](roadmap.md#15-enhanced). The design comes from reading the code
-at `b5c9ed4`, before anything was built.
+Parts A, B and C implemented and play-tested the same day; one defect fixed. Part D,
+asked for after the play-test, approved with its sketches, reviewed and implemented the
+same day; its play-test pending. Acceptance pending.** Step 1.2 of the [road to 1.5](roadmap.md#15-enhanced). The
+design of Parts A to C comes from reading the code at `b5c9ed4`, before anything was
+built.
 
 Tier A because drag, double click and right click change the shared SDL input
 loop, which also decides when the game's own passes run, as in
@@ -44,15 +46,27 @@ are kept outside Git.
 | 2 | Item gestures | Drop on the owner equips, on another member gives; double click equips or removes; dropping elsewhere cancels. In Miscellaneous a double click does nothing, so no charge is spent by accident |
 | 3 | An item in the way | Swap by itself when only one choice exists, including a two-handed weapon that displaces weapon and shield. With both rings or medals worn, keep the original message, because the game cannot know which to remove |
 | 4 | Right click on an item | Details and comparison in one window; with it open, a portrait compares against that member. Also on the smith's wares before buying |
-| 5 | Damage numbers | White over the monster, red over the portrait, about one second. Melee, shots, spells, traps and terrain; 0 when resisted completely, nothing on a miss; no healing numbers |
+| 5 | Damage numbers | White over the monster, red over the portrait, about one second. Melee, shots, spells, traps and terrain; 0 when resisted completely, nothing on a miss. The first design had no healing numbers; Part D adds them |
 | 6 | Missing buttons | On the free stone strip above the arrows: Wait while exploring, Map and Auto in combat |
 | 7 | Prompts with only a keyboard way out | An ESC button in each, a small number pad for Bank, Town Portal and Teleport, and a click that advances the story skip and score pages. Names, save names and Event words stay typed |
 | 8 | Info | Two columns with the five missing effects and the line "Spells last until 5:00a or a rest" |
 
 Smaller choices taken with the plan: hints appear after half a second; with a
 controller, RT held drags and X in the Items window is the right click. Outside
-item rows the right button keeps acting like the left one. A placement that no
+item and spell rows the right button keeps acting like the left one. A placement that no
 approved sketch shows gets one, approved by the maintainer, before it is coded.
+
+### Part D, asked for after the play-test
+
+The maintainer asked for these on 2026-12-27 and approved sketches 19 to 22 the same day.
+
+| # | Subject | Decision |
+| --- | --- | --- |
+| 9 | Healing | A green number over the portrait with the points really recovered by a spell, cast or from an item: 5 when 5 were missing and the spell heals 15. Nothing when none were recovered. Temples, fountains and rest show none |
+| 10 | Critical hit | An orange number, instead of red, when the party takes a monster's natural 20. The party's own natural 20 only helps it hit, so its numbers stay white |
+| 11 | Casting | The spell window opens on the list with the current spell marked. One click shows a spell's name and cost, a double click casts it, and a right click or Info shows the game's own description |
+| 12 | Repeat | A star button on the stone strip casts the ready spell again with one click |
+| 13 | Scrolling | The mouse wheel, and a scroll bar whose box can be held and dragged |
 
 ## What the mouse cannot reach today
 
@@ -198,6 +212,80 @@ buttons give it both.
     [dawn and rest reset](rules/time-and-conditions.md#dawn-and-temporary-effects);
     Light can also run out earlier, so its remaining count stays visible.
 
+16. **Healing numbers** (Part D) use the list of item 10 with a kind of their own. The
+    amount is `after - before` hit points of each effect a spell publishes, when
+    positive, taken where the effect is applied: a cast in exploration, the same spell
+    from an item, combat, and Moon Ray, which publishes one member at a time. It does not
+    follow the healing splat, which stays as it is: Divine Intervention heals without
+    one, and a cure on a healthy member shows one and recovers nothing. A refunded or
+    failed cast publishes no effect. A later number on the same member replaces it, as
+    today.
+17. **Critical numbers** (Part D). `XeenCombatResult::critical` covers a whole attack,
+    which can hurt several members, so each injury records whether it came from the 20:
+    in `XeenEnemyAttackCandidate` it is the one followed by the ordinary hit roll. When
+    both injuries of an attack land on one member their sum is orange. Monster shots
+    copy the same mark. No draw, damage or message changes.
+18. **Casting with fewer clicks** (Part D), in exploration and in combat. Clicks today
+    and proposed, before the click on a target, which some spells need in both:
+
+    | Action | Today | Enhanced |
+    | --- | --- | --- |
+    | Cast a visible spell other than the ready one | 5 | 3 (open, double click) |
+    | The same, two pages down | 7 | 3 and the wheel |
+    | Cast the ready spell again | 2 | 1 (star) |
+
+    - The Original window has two states: Cast (C casts, N opens the list, Escape closes)
+      and the list (digits select a row, S or Enter makes it ready and returns to Cast,
+      Escape returns). Enhanced stays on the list, drawn with the Cast panel beside it,
+      and passes through the Cast state only inside an action:
+
+      | Key or click | Enhanced |
+      | --- | --- |
+      | Row, digit | Marks the spell; the panel shows its name and cost |
+      | S, Enter, Select | Makes the marked spell ready; the list stays |
+      | C, Cast | Makes the marked spell ready, if one is marked, and casts the ready one |
+      | Double click on a row | The same for that row |
+      | N | Top of the list, nothing marked. C, N, digit, S, C casts as today |
+      | I, Info, right click on a row | The description of that spell |
+      | F1 to F6, portrait | Exploring: that member's list, with their ready spell marked |
+      | Escape, Exit, ESC | Closes the window |
+
+    - One action, authorized by the frame it was made on, runs the existing steps in
+      order, each with its own checks: the projectile and Jump preflights, the retained
+      spell names and the reservation. In combat each step takes its own `CastResponse`
+      from a renewed ticket, as the confirmation of a Quick Fight cast already does.
+      The star uses manual casting, never Quick Fight, which gives up the turn when it is
+      refused.
+    - After each step the next one runs only if the window is in the state that step
+      should leave: the phase, the spell remembered and no refusal, because a refusal in
+      combat still reports an advanced step. Anything else ends the action there, with
+      the message of the original and nothing paid beyond that step. So does the first
+      window that asks something: a travel destination, before payment, or a target,
+      an element or an item, after it. Its own answers and cancels stay as they are.
+    - Closing a refusal goes back to the list with the ready spell marked.
+    - The list opens where the ready spell is visible. The third button, New, has no use
+      there and becomes Info (I).
+    - The description comes from the game's `spldesc.bin`, today shown only by a
+      Guild. Its window is modal and drawn by the host, as the item details.
+    - The star, at 296..310 of the strip, is C and then C in one input: the last caster's
+      ready spell while exploring, the acting member's in combat. Wait narrows to
+      234..294, Map to 234..263 and Auto to 265..294. Its hint names the spell, and the
+      caster while exploring.
+    - A double click names the member and the spell of the row, and the star those it
+      showed when it was pressed. If either changed before it is their turn, by a scroll,
+      another caster, an earlier queued command or a new turn, nothing happens.
+    - The Russian program has one key table for Cast and another for the list. This
+      window accepts both, and the main screen's key for Info.
+19. **Scrolling** (Part D) covers the spell list and the Guild's, which is the same
+    window. The box stands in the original track between the arrows, sized by the number
+    of spells and absent when all fit; the track beside it still pages. A held button
+    stops the game's own passes, and these lists queue nothing, so the drag is a preview:
+    the window draws the list at the new row over the frame, and the game knows nothing
+    of it. The release sends one action with the list's identity and its first row.
+    Escape, focus loss and a change of dialog give the drag up. One wheel step moves
+    three rows; steps that arrive together make one action, at the next moment the list
+    takes a key. In Original, and outside these lists, the wheel does nothing, as today.
+
 ## Parts
 
 - **A - switch and items.** Settings, launcher, setup screen, Shift+F11, panel line;
@@ -208,6 +296,9 @@ buttons give it both.
   approved ones do not show: element choice, Town Portal, Teleport, Other Options,
   difficulty and the failed save. Then every row of the inventory above, hints and
   Info.
+- **D - healing, critical hits and casting.** This amendment gets its own independent
+  review before it is programmed, because the wheel and the scroll bar change the
+  shared input loop.
 
 The switch comes first because every other piece depends on it. Each part is
 reviewed, passes the Windows suite and records its own approved deviations before it
@@ -223,6 +314,7 @@ setup screen. No part is released alone: Enhanced comes complete.
 | A swap loses or duplicates an item | One prepared change; tests over every pair of slots, cursed items, full packs and a refusal after the first removal |
 | A number is wrong, doubled or invented | Identity per injury; tests per source for hit, miss, full resistance, no target and control spells, a critical that hurts twice and two shooters on one member |
 | Numbers slow or alter combat | Same seed and inputs in both modes end in the same state, clock and random position |
+| A double click casts by accident and spends spell points | Only over a spell row, twice within the time limit on the same row; tests compare every result with the equivalent keys, including refusals |
 | Too much on a 320x200 screen | Sketches first; overlays never cover text being read |
 
 If a part needs a save change, a new random draw or different game timing, stop
@@ -249,13 +341,27 @@ and amend this plan first.
   members in separate runs; every ESC button and number pad; the Russian program's
   attribute exchange, Wait and Map; a save made in Enhanced opened in Original and
   back.
+- **Part D, numbers:** healing from each source, partly and fully recovered, on several
+  members and with none recovered, from negative hit points, and Divine Intervention and
+  Raise Dead; a natural 20 that hurts once, twice and one of several members, in melee
+  and shots.
+- **Part D, casting:** double click, Info and the star against their keys, in and out of
+  combat: too few points or gems, no ready spell, a noncaster, an empty row, a spell
+  forbidden in combat, a failed preparation, each kind of target and window and its
+  cancel, with the turn, points and random position left by each. A scroll, F1 to F6, a
+  queued command, a new turn and Shift+F11 between the clicks or before the star.
+- **Part D, scrolling:** the wheel and the drag at both ends of long and short lists, in
+  the spell window and a Guild, with Escape, a dialog change, focus loss and the
+  controller, and with the clock and random position unchanged by a drag; the wheel in
+  Original.
 - Rendered frames of every new control, inspected in both languages.
 - The complete Windows and Linux suites at the end; the `verify` skill before each
   part is called done.
 
 ## Play-test
 
-One session after Part C, prepared as in [play-tests](playtests.md), with a
+One session after Part C, and a short one after Part D for what it adds, prepared as
+in [play-tests](playtests.md), with a
 `Guia.md` that says for each item what to watch and why. Only what tests cannot
 settle: whether drag and double click feel right with the mouse and the controller,
 whether numbers are readable at the pace of a fight, whether hints help or annoy,
@@ -270,6 +376,8 @@ and whether the new pieces look like part of the game.
   under the original restrictions.
 - Each resolved attack shows the damage really applied to each victim, once, without
   changing the fight.
+- A ready spell is cast again with one click and a visible one with three, before the
+  target; healing and critical numbers show what was really recovered and received.
 - Saves pass between the modes and stay format 26.
 - Approved deviations are recorded in [original quirks](original-quirks.md) and
   [ScummVM differences](scummvm-differences.md); [controls](controls.md) and the

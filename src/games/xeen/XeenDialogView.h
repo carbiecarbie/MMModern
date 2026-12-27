@@ -103,6 +103,10 @@ struct XeenSpellListUi {
 };
 DialogInput xeenCastInput(bool switchCaster=true);
 DialogInput xeenSpellListInput(bool selecting,bool switchCaster=true);
+// M124 Enhanced: the list and the Cast panel beside it, in one window. The
+// panel's second button, New, opens the list in the Original; here it is Info.
+DialogInput xeenSpellPanelInput(bool switchCaster);
+ScrollList xeenSpellScroll(std::uint64_t id,std::size_t first,std::size_t count);
 DialogInput xeenSpellTargetInput();
 DialogInput xeenElementInput();
 IndexedFrame drawXeenProtectionCorners(const IndexedFrame &,const XeenGameplayContext &,const XeenDialogSpriteDraw &);
@@ -110,7 +114,7 @@ std::optional<unsigned> xeenElementSelection(unsigned key);
 IndexedFrame drawXeenElement(const XeenDosText &,const IndexedFrame &,const XeenFontFormat &,const XeenDialogSpriteDraw &);
 DialogInput xeenSpellConfirmInput(bool info=false);
 IndexedFrame drawXeenCast(const XeenDosText &,const IndexedFrame &,const XeenFontFormat &,
-    const XeenCharacter &,std::size_t,const XeenLearnedSpellNames &,const XeenDialogSpriteDraw &);
+    const XeenCharacter &,std::size_t,const XeenLearnedSpellNames &,const XeenDialogSpriteDraw &,std::string_view newLabel={});
 IndexedFrame drawXeenSpellList(const XeenDosText &,const IndexedFrame &,const XeenFontFormat &,
     const XeenCharacter &,const XeenLearnedSpellNames &,const XeenSpellListUi &,std::uint32_t gold,
     bool guild,bool info,const XeenDialogSpriteDraw &,std::uint32_t year,XeenMapIdentity map);

@@ -216,6 +216,16 @@ std::shared_ptr<const XeenKeyboard> russianKeyboard(const std::vector<std::uint8
   if(!latinKey(cdChooser[i].key) || !cyrillicKey(ruChooser[i].key))malformed("chooser key correspondence",language);
   chooser.aliases.emplace_back(ruChooser[i].key,cdChooser[i].key+('a'-'A'));
  }
+ // M124 Enhanced: the spell list with the Cast panel beside it takes the keys
+ // of both, and the main screen's Info key.
+ {
+  auto keys=sets.at("CAST").aliases;
+  keys.insert(keys.end(),chooser.aliases.begin(),chooser.aliases.end());
+  for(const auto &alias:sets.at("MAIN").aliases)if(alias.second=='i')keys.push_back(alias);
+  std::set<unsigned> typed;
+  for(const auto &alias:keys)if(!typed.insert(alias.first).second)malformed("ambiguous spell window key",language);
+  sets["SPELL_PANEL"].aliases=std::move(keys);
+ }
  // Control panel dispatch RU 0x1ea78: key minus 0xa0 through 23 targets at
  // file 0x1ed4b (CD 0x1f036: key minus 'A' at 0x1f332). A key sharing a
  // button's target is that button; the clock stages keep the CD's relative
