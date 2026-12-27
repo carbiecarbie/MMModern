@@ -328,7 +328,7 @@
 #include <array>
 #include <cstdint>
 namespace m44_baseline {
-inline constexpr const char *revision = "M110 Part C (save v26), baseline efd7d3a";
+inline constexpr const char *revision = "M123 (save v26), baseline 306c611";
 struct Scenario { const char *name; std::uint32_t seed; const char *sha256; };
 // M101 Part A: maintainer approved the four v23 replacements on 2026-10-30.
 // v23 adds only the widened party state and saved map song (1447 bytes);
@@ -365,16 +365,29 @@ struct Scenario { const char *name; std::uint32_t seed; const char *sha256; };
 // Services old (v25): 357ab35fd53ac63eeb9af1107fd504288f77be7ceb1c6d1b7fff50d7957fa08e
 // Temple old (v25): 281f464fc1e6904513cac53d88b867077f4b4e6819a9343a22f5348c3b45f244
 // Roundtrip old (v25): 30aa5b3e2d981818d7bfb098f048bd5f93b918dede10dd5a7504a84073cf800a
+// M123: maintainer approved all four replacements on 2026-12-27. The save format
+// is unchanged. The DOS Physical save doubles Luck, which widens existing draws;
+// with only that rule removed the build reproduces the four old hashes. Decoded
+// saves differ in the HP of one member (mainland, temple) or two (roundtrip).
+// Services moves from seed 7 to 9, because its scripted party no longer earns the
+// paid training on 7; on seed 9 both builds finish, and the fights, shop stock,
+// experience and HP differ. Native reload/resave and both roundtrip resumes are
+// exact. Evidence: D:/Projetos/MModern/M44-audits/m123-luck-baseline/ and
+// m123-luck-comparison/digest-audit.json.
+// Mainland old (M110): 05fa513cbb0a31b5531f1e376b72fcc3ac14620f9e284851369edf9f4ac4f919
+// Services old (M110, seed 7): b7eb41d6caa55046f32d98b730bfe77bce9fea3260ded6b6bc6f7ada260a7dad
+// Temple old (M110): 6ec95058b3953573a64bc2cb102ea4bc6aad49278ce166a80e08d0c88055e0f7
+// Roundtrip old (M110): 110cf2d0a41087a48a7c5b1a8c39a883b3294a5b8cf8ca2b553b991462a7e433
 inline constexpr std::array<Scenario,4> scenarios{{
-    {"mainland-combat-myra-phirna",3626689381u,"05fa513cbb0a31b5531f1e376b72fcc3ac14620f9e284851369edf9f4ac4f919"},
+    {"mainland-combat-myra-phirna",3626689381u,"ab054c33c88fb309fc6377c9c926d8cabbdf8f0d69a63061b60abfe534d4f306"},
     // M75: a member woken after its skipped slot waits for the next round (DOS turn order).
     // M78 Part A: maintainer approved the services replacement on 2026-10-20.
     // Pathfinder wall 3 reroutes the one-holder party; time/exploration and an
     // extra merchant generation explain all fields. Native reload/re-save is exact.
     // Local audit: build-rel/m78-digest-comparison and m78-services-causal-audit.json.
-    {"vertigo-buy-repair-training",7u,"b7eb41d6caa55046f32d98b730bfe77bce9fea3260ded6b6bc6f7ada260a7dad"},
-    {"temple-recovery",3626689381u,"6ec95058b3953573a64bc2cb102ea4bc6aad49278ce166a80e08d0c88055e0f7"},
-    {"vertigo-f3-roundtrip",3626689381u,"110cf2d0a41087a48a7c5b1a8c39a883b3294a5b8cf8ca2b553b991462a7e433"}
+    {"vertigo-buy-repair-training",9u,"a92be41de6d5e6b92a8a36f7d4d99089067aa90c0a0bcd200bb455d4315ce1e7"},
+    {"temple-recovery",3626689381u,"f877c7916ad8f2b4ae6f1046ce484970f06fb2adad4fe88555ff98aa74d89f6e"},
+    {"vertigo-f3-roundtrip",3626689381u,"72af3b2bee98475aa3aef6d4c4eeb66a601474e594bab471b119001f4d66a4f6"}
 }};
 }
 #endif

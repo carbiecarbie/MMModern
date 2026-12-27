@@ -154,7 +154,7 @@ void testPresentationComposition() {
             shown.frame.pixels==oracle(spec.second,{0,0,230,149},{},false).pixels,"original scene-label stream");
     }
     for(const auto &spec:std::vector<std::tuple<XeenPresentationKind,XeenTextRect,XeenTextRect>>{
-        {XeenPresentationKind::CenteredMessage,{233,148,312,191},{225,140,320,199}},
+        {XeenPresentationKind::CenteredMessage,{233,148,311,191},{225,140,319,199}},
         {XeenPresentationKind::BottomWindowMessage,{8,151,312,191},{0,143,320,199}},
         {XeenPresentationKind::MainWindowMessage,{16,16,216,132},{8,8,224,140}}}) {
         const auto shown=presenter.present(base,request(std::get<0>(spec),XeenPresentationResponseRequirement::Presented));

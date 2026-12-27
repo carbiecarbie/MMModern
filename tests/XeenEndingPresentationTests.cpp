@@ -226,16 +226,13 @@ void picture(const IndexedFrame &frame,const std::filesystem::path &path) {
  check(bool(out),"Cannot save score picture");
 }
 void pageLayout(const XeenCutsceneData &data,const XeenCutsceneData::Captions &captions,const XeenFontFormat &font) {
- // Exercise EXE SHR/ADC at both implicit and explicit center anchors,
- // while retaining the existing DAT rounding unless explicitly requested.
+ // DOS SHR/ADC rounds up at both implicit and explicit center anchors.
  XeenTextRenderOptions rounding;rounding.bounds={71,68,246,152};rounding.x=71;rounding.y=68;
  rounding.originalControls=true;rounding.alignment=XeenTextAlignment::Center;
  IndexedFrame base{320,200,std::vector<std::uint8_t>(64000)};
  for(const int anchor:{71,159}) {
-  rounding.x=anchor;rounding.exeCenterRounding=false;
-  const auto dat=XeenTextRenderer(font).render(base,"Press a Key",rounding);
-  rounding.exeCenterRounding=true;const auto exe=XeenTextRenderer(font).render(base,"Press a Key",rounding);
-  if(exe.writeX!=dat.writeX+1 || exe.writeX!=195)throw std::runtime_error("EXE centered run: anchor="+std::to_string(anchor)+" dat="+std::to_string(dat.writeX)+" exe="+std::to_string(exe.writeX)+" width="+std::to_string(XeenTextRenderer(font).textWidth("Press a Key",XeenFontSize::Normal)));
+  rounding.x=anchor;const auto run=XeenTextRenderer(font).render(base,"Press a Key",rounding);
+  if(run.writeX!=195)throw std::runtime_error("Centered run: anchor="+std::to_string(anchor)+" x="+std::to_string(run.writeX)+" width="+std::to_string(XeenTextRenderer(font).textWidth("Press a Key",XeenFontSize::Normal)));
  }
  const auto pages=scorePages(data,captions);
  for(const auto &segment:pages.segments) {
@@ -243,7 +240,7 @@ void pageLayout(const XeenCutsceneData &data,const XeenCutsceneData::Captions &c
   // FILE 0xa353..0xa363: (63,60), 191x100. Window 28 margin=8 at
   // CS:0222 (FILE 0x12962); 0x19540..0x19583 computes the inner rectangle.
   check(text.x==71 && text.y==68 && text.left==71 && text.top==68 && text.right==246 && text.bottom==152,"Score window inner geometry");
-  XeenTextRenderOptions o;o.bounds={text.left,text.top,text.right,text.bottom};o.x=text.x;o.y=text.y;o.originalControls=true;o.startupColors=true;o.exeCenterRounding=true;
+  XeenTextRenderOptions o;o.bounds={text.left,text.top,text.right,text.bottom};o.x=text.x;o.y=text.y;o.originalControls=true;o.startupColors=true;
   IndexedFrame blank{320,200,std::vector<std::uint8_t>(64000)};
   const auto rendered=XeenTextRenderer(font).render(blank,text.value,o);
   check(rendered.diagnostics.empty() && rendered.pages.size()==1,"Score text rendering diagnostics");

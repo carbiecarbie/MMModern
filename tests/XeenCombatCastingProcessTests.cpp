@@ -66,15 +66,15 @@ int main(int argc,char **argv) {
             city.journey->context->minutes==570 && city.journey->context->ctr24==21,"M39 genuine two-region Slime checkpoint differs");
         // M49: Slime hatred 16 selects one member per attack, not the entire
         // party (pinned combat.cpp:904-930). Two d2 poison strikes: the initial
-        // save uses the Physical selector (M68, DOS 0x2d2e4: 1..25 and 1..27 for
-        // these targets), then the poison save loop (1..40, 1..60) halves while it
+        // save uses the Physical selector (DOS 0x2d2e4, doubled Luck: 1..27 for
+        // these targets), then the poison save loop (1..42 here) halves while it
         // succeeds and the damage stays nonzero; Seymour's bound Arrow save follows.
         child_test::require(drawsAfter(dir/"A.log","M39 CHECKPOINT A ")==std::vector<std::string>{
             "DRAW 1:6:2:2189637037:16","DRAW 0:4:2:1659507062:17",
-            "DRAW 1:2:1:945611668:18","DRAW 1:22:20:568852963:19",
+            "DRAW 1:2:1:945611668:18","DRAW 1:27:8:568852963:19",
             "DRAW 1:42:2:458903593:20","DRAW 1:6:1:2058635334:21",
             "DRAW 0:4:2:2216870552:22","DRAW 1:2:1:1380202656:23",
-            "DRAW 1:22:15:2136609544:24","DRAW 1:42:18:2589638453:25",
+            "DRAW 1:27:23:2136609544:24","DRAW 1:42:18:2589638453:25",
             "DRAW 1:50:36:2050180235:26"},
             "M49 Slime single-target strike/save/Arrow RNG order differs");
         equal(a,run("A-from-city","A","city",dir/"A-city.mmsave"));

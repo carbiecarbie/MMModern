@@ -17,7 +17,7 @@ void damage() {
  check(xeenPhysicalAttackDamage(100,100,35,0,0)==0,"IDs above 34 must not bypass");
  check(xeenPhysicalAttackDamage(100,100,0,3,6)==100 && xeenPhysicalAttackDamage(100,100,0,0,6)==0,
   "The spell selector bypass requires range");
- XeenCharacter c;c.characterClass=XeenCharacterClass::Knight;c.permanentLevel=1;c.weapons[0]={0,1,5,1};
+ XeenCharacter c;c.characterClass=XeenCharacterClass::Knight;c.permanentLevel=1;c.birthYear=592;c.weapons[0]={0,1,5,1};
  XeenCombatInputs inputs;inputs.accuracy={100,0};inputs.might={15,0};
  XeenMonsterRecord monster;monster.raw[33]=0;
  XeenCombatRandom ordinary(7),lord(7);

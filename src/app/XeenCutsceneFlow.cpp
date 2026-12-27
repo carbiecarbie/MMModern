@@ -95,7 +95,7 @@ void XeenCutsceneFlow::execute(const XeenCutscene::Frame &operations,bool deferA
    });
   }else if constexpr(std::is_same_v<T,C::Text>) {
    if(!_services.font)throw std::logic_error("Cutscene text needs a font");
-   XeenTextRenderOptions o;o.bounds={value.left,value.top,value.right,value.bottom};o.originalControls=true;o.startupColors=true;o.exeCenterRounding=true;o.x=value.x;o.y=value.y;o.alignment=_textAlignment;
+   XeenTextRenderOptions o;o.bounds={value.left,value.top,value.right,value.bottom};o.originalControls=true;o.startupColors=true;o.x=value.x;o.y=value.y;o.alignment=_textAlignment;
    auto rendered=XeenTextRenderer(*_services.font).render(_canvas,value.value,o);
    if(rendered.pages.size()!=1 || !rendered.diagnostics.empty())throw std::runtime_error("Cutscene text layout: "+(rendered.diagnostics.empty()?std::string("multiple pages"):rendered.diagnostics.front()));
    _textAlignment=rendered.writeAlignment;

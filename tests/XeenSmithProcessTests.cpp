@@ -53,7 +53,7 @@ int main(int argc,char **argv) {
   portable_test::setEnvironment("MMODERN_M38_STAGE",nullptr);
   portable_test::setEnvironment("MMODERN_M38_CONTROL",nullptr);
   const auto route=dir/"production.mmsave";
-  const auto fresh=child_test::launch(exe,{"--journey-region","--combat-seed","1114",game.u8string(),"--save-file",route.u8string()},dir/"production.log",false,false,120000);
+  const auto fresh=child_test::launch(exe,{"--journey-region","--combat-seed","15",game.u8string(),"--save-file",route.u8string()},dir/"production.log",false,false,120000);
   child_test::require(fresh.exit==0 && fresh.output.find("M38 PRODUCTION WITNESS PASSED")!=std::string::npos,"M38 production witness failed");
   const auto a=XeenSaveFile::read(dir/"production-A.mmsave");
   child_test::require(a.journey && a.journey->schema==9 && a.journey->content==14 &&

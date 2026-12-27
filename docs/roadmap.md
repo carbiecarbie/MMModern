@@ -1,7 +1,8 @@
 # MMModern - Roadmap
 
 **[M122 — Known defects and the untested quest chain](milestone-122-plan.md)
-is the latest completed and accepted milestone.** No milestone is active.
+is the latest completed and accepted milestone.** [M123 — Fidelity sweep](milestone-123-plan.md)
+is active.
 [Project status](project-status.md) describes what is playable now;
 [project history](project-history.md) records each completed milestone.
 Reference provenance belongs to [dependencies](dependencies.md).

@@ -108,8 +108,8 @@ std::vector<XeenCombatRandom::Draw> toadTape(const XeenPartyState &p,bool awake,
   if(awake){draws.push_back({1,20,roll});if(roll==1)return draws;draws.push_back({1,8,parameter});}
   for(unsigned n=0;n<3;++n)draws.push_back({1,8,1});
   const auto &c=p.roster.at(id);const auto &in=*p.roster.combatInputs(id);
-  const auto v=XeenCharacterRules::physicalBonus(XeenCharacterRules::effectiveLuck(c,in))+c.currentLevel();
-  constexpr unsigned intervals[]{23,24,22,27,24,25};if(unsigned(v+20)!=intervals[i])throw std::runtime_error("Original save interval owner "+std::to_string(i)+" value "+std::to_string(v+20));
+  const auto v=XeenCharacterRules::physicalBonus(2*XeenCharacterRules::effectiveLuck(c,in))+c.currentLevel();
+  constexpr unsigned intervals[]{28,24,22,27,24,25};if(unsigned(v+20)!=intervals[i])throw std::runtime_error("Original save interval owner "+std::to_string(i)+" value "+std::to_string(v+20));
   draws.push_back({1,intervals[i],i==0 && !sleepFirst?1:intervals[i]});
  return draws;
 }

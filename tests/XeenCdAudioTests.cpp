@@ -189,6 +189,7 @@ void npcGeometry(XeenAssetSource &assets) {
   draws.push_back({name,frame,x,y});
   if(std::string(name)=="global.icn")for(int row=74;row<138;++row)
    std::fill_n(image.pixels.begin()+row*320+232,80,77);
+  if(std::string(name)=="face09.fac")for(int row=y;row<y+8;++row)std::fill_n(image.pixels.begin()+row*320+x,8,66);
  });
  XeenPresentationRequest request;request.kind=XeenPresentationKind::NpcAcknowledgment;
  XeenEventTextLoader textLoader([&](const std::string &name)->std::optional<std::vector<std::uint8_t>> {
@@ -207,11 +208,12 @@ void npcGeometry(XeenAssetSource &assets) {
  // Explicit title positions, independent of the presenter's template/wrapping:
  // 0x53b20 starts at y=64; resource newline adds ten pixels.
  const auto line=[&](const std::string &word,int relativeY) {
-  const auto x=(546-renderer.textWidth(word,XeenFontSize::Normal))/2;
+  const auto x=(547-renderer.textWidth(word,XeenFontSize::Normal))/2;
   const auto digits=[](int n){auto t=std::to_string(n);return std::string(3-t.size(),'0')+t;};
   return std::string("\v")+digits(relativeY)+"\t"+digits(x-234)+word;
  };
- const auto expected=renderer.render(base,"\r"+line("Gunther",56)+line("the Mayor",66),o).pages.front();
+ auto expected=renderer.render(base,"\r"+line("Gunther",56)+line("the Mayor",66),o).pages.front();
+ for(int row=18;row<26;++row)std::fill_n(expected.pixels.begin()+row*320+255,8,66); // The drawn face.
  check(shown.pixels==expected.pixels,"DOS Text-off window rectangle or centered two-line title differs");
  for(int y=0;y<200;++y)for(int x=0;x<320;++x)if(x<226 || x>=319 || y>=100)
   check(shown.pixels[y*320+x]==90,"Text-off NPC overwrote scene, party bar or remaining buttons");
@@ -232,6 +234,39 @@ void npcGeometry(XeenAssetSource &assets) {
   "Compact YesNo keyboard or mouse hit rectangles differ from DOS");
  check(draws.size()==5 && draws[3].name=="confirm.icn" && draws[3].x==235 && draws[3].y==101 &&
   draws[4].x==260 && draws[4].y==101,"YesNo sprites do not match hit rectangles");
+ // Dismissed with Text off, window 40 stays open until the Event run ends
+ // (DOS 0x25baf..0x25ca7, 0x28e92): the next message and choice keep it.
+ const auto sameNpc=[&](const IndexedFrame &frame) {
+  for(int y=0;y<100;++y)for(int x=226;x<319;++x)if(frame.pixels[y*320+x]!=shown.pixels[y*320+x])return false;
+  return true;
+ };
+ for(const auto mode:{0u,1u}) {
+  presenter.clear();request.npc->confirmationMode=mode;
+  request.response=mode?XeenPresentationResponseRequirement::Acknowledgment:XeenPresentationResponseRequirement::YesNo;
+  presenter.present(base,request);presenter.handle(DialogKeyAction{InputKey::Escape});
+  check(presenter.dismissSelection().pixels==shown.pixels,"Dismissal closed the compact NPC window or kept its buttons");
+  XeenPresentationRequest next;next.kind=XeenPresentationKind::MainWindowMessage;next.text="Choose";
+  next.response=XeenPresentationResponseRequirement::Presented;presenter.present(presenter.frame(),next);
+  next.kind=XeenPresentationKind::NumericChoice;next.text.clear();next.numeric=XeenEventChooseNumeric{{2}};
+  next.response=XeenPresentationResponseRequirement::NumericChoice;
+  check(sameNpc(presenter.present(presenter.frame(),next).frame) && sameNpc(presenter.rebase(base)),"Choice lost the compact NPC window");
+  check(presenter.input().hits.at(0).top==101,"Choice buttons cover the compact NPC window");
+  presenter.finishPresentation();
+  check(sameNpc(presenter.frame()),"Finishing a choice lost the compact NPC window");
+  presenter.closeEventWindows();
+  check(presenter.rebase(base).pixels==base.pixels,"Event end kept the compact NPC window");
+  // Discarding the NPC after a choice above it uncovers the scene.
+  presenter.clear();presenter.present(base,request);presenter.handle(DialogKeyAction{InputKey::Escape});presenter.dismissSelection();
+  presenter.present(presenter.frame(),next);presenter.finishPresentation();
+  check(presenter.discardNpc().pixels==base.pixels,"Discarding the NPC restored its own window");
+  // A password prompt closes it: nothing of the portrait may stay in its first frame.
+  presenter.clear();presenter.present(base,request);presenter.handle(DialogKeyAction{InputKey::Escape});presenter.dismissSelection();
+  XeenPresentationRequest word;word.kind=XeenPresentationKind::WordInput;word.title="Word";word.word=XeenEventConfirmWord{};
+  word.response=XeenPresentationResponseRequirement::WordInput;
+  const auto prompt=presenter.present(presenter.frame(),word).frame;
+  for(int y=0;y<100;++y)for(int x=226;x<319;++x)
+   check(prompt.pixels[y*320+x]==base.pixels[y*320+x],"The password prompt kept the compact NPC window");
+ }
 }
 void originalCues(XeenAssetSource &assets,const std::vector<XeenCdExtent> &extents) {
  XeenEventLoader loader([&](const std::string &name)->std::optional<std::vector<std::uint8_t>> {

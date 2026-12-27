@@ -342,9 +342,11 @@ bool XeenSpellDamageCandidate::service(XeenConsequenceDraw &draw) {
                 if(!compatible) {step=Step::Done;continue;}
                 step=Step::Save;continue;
             }
-            if(spell==XeenLearnedSpell::InsectSpray && species!=2) {step=Step::Done;continue;}
-            // Turn Undead calls attack2 with zero for other species: no wake/save.
-            if(spell==XeenLearnedSpell::TurnUndead && species!=4) {acceptedDamage=0;entersDamage=false;}
+            // Both enter attack2 with zero for other species: no wake/save, only the
+            // miss. The pin skips it for Insect Spray (DOS 0x2cf30..0x2cf9c).
+            if((spell==XeenLearnedSpell::InsectSpray && species!=2) || (spell==XeenLearnedSpell::TurnUndead && species!=4)) {
+                acceptedDamage=0;entersDamage=false;
+            }
             if(spell==XeenLearnedSpell::FingerOfDeath) {
                 if(species!=1 && species!=3) {step=Step::Done;continue;}
                 step=Step::FingerSave;continue;
@@ -363,7 +365,8 @@ bool XeenSpellDamageCandidate::service(XeenConsequenceDraw &draw) {
             // Every spell projectile supplies a nonzero attack-range argument,
             // including Single. Refuse after Finger's first save, before waking.
             if(entersDamage && clouds && resourceId==89) {step=Step::Done;continue;}
-            miss=!entersDamage && (spell==XeenLearnedSpell::HolyWord || spell==XeenLearnedSpell::TurnUndead);
+            miss=!entersDamage && (spell==XeenLearnedSpell::HolyWord ||
+                spell==XeenLearnedSpell::TurnUndead || spell==XeenLearnedSpell::InsectSpray);
             impact=entersDamage;
             step=entersDamage ? Step::Save : Step::Done;continue;
         }
@@ -478,9 +481,9 @@ XeenEnemyAttackCandidate::Step XeenEnemyAttackCandidate::afterSaves(XeenConseque
 	return damage>0 && monster.specialAttack() ? Step::Special : Step::Injury;
 }
 bool XeenEnemyAttackCandidate::service(XeenConsequenceDraw &draw) {
-	// charSavingThrow(DT_PHYSICAL): B(Luck) + L, success at R(1, v + 20) <= v.
+	// Physical save: B(2 * Luck) + L (DOS 0x2d0ee), success at R(1, v + 20) <= v.
 	const auto physicalSave=[&](const XeenCharacter &c) {
-		const auto v=std::int64_t(Rules::physicalBonus(Rules::effectiveLuck(c,inputs[target])))+c.currentLevel();
+		const auto v=std::int64_t(Rules::physicalBonus(2*Rules::effectiveLuck(c,inputs[target])))+c.currentLevel();
 		ruleRequire(v+20>0 && v+20<=std::numeric_limits<int>::max(),"Invalid physical save interval");
 		return v;
 	};
@@ -677,7 +680,7 @@ bool XeenPhysicalPlayerCandidate::service(XeenConsequenceDraw &draw) {
 		// DOS compares the final player hit total as a 16-bit unsigned word
 		// (sv-hit-total-unsigned), shared by melee and missile attacks.
 		if (static_cast<std::uint16_t>(hitTotal)>=unsigned(monster.armorClass()+10)) {
-			hit=true;accumulated=physicalChecked(std::int64_t(accumulated)+(shoot ? weapon : std::max(physicalChecked(std::int64_t(weapon)+might),1)));
+			hit=true;accumulated=physicalChecked(std::int64_t(accumulated)+(shoot ? weapon : std::max(physicalChecked(std::int64_t(weapon)+might),0)));
 		}
 		if (--attacks) { slot=0;weapon=0;hitBonus=0;elementalMaterial=0;hitTotal=baseHit;step=Step::Weapon;break; }
 		// attack2: effectiveness, then Lord Xeen, then physical resistance (bypassed

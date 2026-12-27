@@ -307,10 +307,29 @@ void visits(Inputs &in,const XeenItemCatalog &catalog) {
     }
 }
 }
+// The random pose of a new animation frame must leave the displayed menu
+// frame accepting keys until its successor is acquired.
+void animationKeepsInput(Inputs &in,const XeenItemCatalog &catalog) {
+    for(unsigned action:{0u,1u,2u,3u,4u,5u}) {
+        Visit live(in,town(in,29,action),catalog);live.enter();
+        unsigned redraws=0,drawn=0;
+        for(unsigned n=0;n<200 && drawn<3;++n) {
+            const auto shown=live.flow->frame().presentation();const auto random=*live.w.sessionState().journeyRandom();
+            live.now+=200;live.flow->beginCycle(++live.cycle);
+            const auto image=live.flow->updatePresentation();if(!image)continue;
+            ++redraws;if(*live.w.sessionState().journeyRandom()!=random)++drawn;
+            check(live.flow->acceptsInputFrame(shown),"Service animation retired the displayed menu before its successor");
+            live.present(*image);
+        }
+        check(redraws>=3,"Service animation did not run");
+        if(action==1 || action==5)check(drawn==3,"Service animation made no random pose draw");
+        live.leave();
+    }
+}
 int main(int argc,char **argv) {
     try {
         check(argc==2,"usage: darkside-service-tests <installation>");const auto install=xeenTestInstallationDetector().detect(argv[1]);check(bool(install),"Missing original installation");
-        Inputs in(*install);const auto catalog=loadXeenItemCatalog(in.assets);rules(in,*install);animation(in);depletion(in,catalog.catalog);visits(in,catalog.catalog);createAtCastleview(in,catalog.catalog);
+        Inputs in(*install);const auto catalog=loadXeenItemCatalog(in.assets);rules(in,*install);animation(in);animationKeepsInput(in,catalog.catalog);depletion(in,catalog.catalog);visits(in,catalog.catalog);createAtCastleview(in,catalog.catalog);
         std::cout<<"Darkside service rules, original town visits/purchases, Inn lodging and exact restoration passed\n";return 0;
     } catch(const std::exception &e){std::cerr<<"Darkside services: "<<e.what()<<'\n';return 1;}
 }

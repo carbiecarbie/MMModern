@@ -394,7 +394,8 @@ int XeenCharacterRules::damageSaveValue(const XeenCharacter &c,const XeenCombatI
 		XeenDamageType type,const XeenCharacterRulesContext &context) {
 	if (type==XeenDamageType::Physical) {
 		if (!input.luck) throw std::invalid_argument("Missing physical saving throw Luck");
-		return add<true>(statBonus(sheetStat(c,&input,6,context)),currentLevel<true>(c));
+		// DOS doubles Luck before the bonus table (0x2d0ee); the pin does not.
+		return add<true>(statBonus(multiply<true>(sheetStat(c,&input,6,context),2)),currentLevel<true>(c));
 	}
 	const auto index=static_cast<unsigned>(type);
 	if (index>6) throw std::invalid_argument("Unsupported character damage type");

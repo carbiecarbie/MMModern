@@ -416,7 +416,7 @@ void presentationLayout() {
 			longPresenter.diagnostics().empty(),"WhoWill layout produced response/diagnostic");
 		for(int y=0;y<200;++y)for(int x=0;x<320;++x) {
 			const auto offset=static_cast<std::size_t>(y*320+x);
-			if(x<225 || y<74 || y>=154)
+			if(x<225 || x>=319 || y<93 || y>=173)
 				check(clipped.frame.pixels[offset]==f.base.pixels[offset],"WhoWill drew outside original window 36");
 		}
 		check(normal.frame.pixels!=f.base.pixels,"WhoWill original window absent");

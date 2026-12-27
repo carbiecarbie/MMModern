@@ -1,9 +1,7 @@
 #include "XeenWrapSymbols.h"
 #include "SdlScriptedTestWait.h"
-// M75 DOS Awaken order and witness policy: 1398 -> 1305.
-// M75 DOS Awaken order and witness policy: 1297 -> 1305.
-// M75 DOS Awaken order and witness policy: 2232520509 -> 1372052976.
-// M75 DOS Awaken order and witness policy: 1227 -> 1337.
+// Seed 15 (M123): the DOS Physical save changes the fights, and the party of the
+// earlier seed, 1114, falls before it earns the injury this route needs.
 #include "XeenDecisionNine.h"
 #include "XeenTestInstallation.h"
 // Actual CLI/Application with deterministic typed input. Every response follows a
@@ -55,7 +53,7 @@ static const probe_fired::Expect playProbe{"Application::playGameplay","SDL_Rend
 extern "C" int wrappedPlay(const Application *app,const XeenGameplayServices &original,XeenCamera camera,
  const std::optional<fs::path> &target,bool resume,XeenEncounterEntry entry,
  std::optional<std::uint32_t> seed) {probe_fired::hit("Application::playGameplay");if(!resume)for(const char *probe:{"XEEN_REPLAY_COMMAND","XEEN_REPLAY_DRAW","XEEN_REPLAY_JOURNEY_CONSTRUCT","XEEN_REPLAY_REGIONAL_MOVE","XEEN_REPLAY_SERVICE","XEEN_REPLAY_TIME","XEEN_REPLAY_RETIRE","XEEN_REPLAY_INDOOR_MOVE","XEEN_REPLAY_EVENT_BEGIN","XEEN_REPLAY_FRESH_PUBLICATION_INITIALIZE"})probe_fired::expect(probe);
- // Keep the caller's real fixed seed (1114); do not replace it with the former
+ // Keep the caller's real fixed seed (15); do not replace it with the former
  // Slime whole-party witness's hidden seed override.
  if(resume) {
   replay_test::journeyInitializations=replay_test::journeyConstructions=0;
@@ -360,7 +358,7 @@ extern "C" int wrappedPlay(const Application *app,const XeenGameplayServices &or
     return context.readyForAction && !context.dialog && flow->canSave();
    }); // Part 0: Load entry after display, before the next queued input or F9.
   if(!resume) {
-   check(seed==1114u,"M71 repair witness retains its established fixed seed");
+   check(seed==15u,"M71 repair witness retains its established fixed seed");
    inspect([&]{m42_test::StockOracle fresh{*seed,0,{}};const auto expected=fresh.generate();check(m40_test::stockBytes(*party->serviceEconomy)==m40_test::stockBytes(expected) && world->sessionState().journeyRandom()->state==fresh.state && world->sessionState().journeyRandom()->count==fresh.count,"M71 Smith fresh stock/RNG oracle: catches wrong item or missing/extra generation draw");});
    // Ordinary unarmed fighting, Block, First Aid and Awaken earn a recoverable
    // body armor/cloak injury for Rebecca. Finish the fight and Rest so she can
@@ -371,8 +369,8 @@ extern "C" int wrappedPlay(const Application *app,const XeenGameplayServices &or
    inspect([&]{check(party->roster.at(18).weapons[0].frame==0,"M71 ordinary unarmed training precondition");breakArmor=true;});route("RUULUUU");
    inspect([&]{breakArmor=false;
     std::cout<<"M49 ARMOR HP="<<party->roster.at(1).currentHp<<" states="<<unsigned(party->roster.at(1).armor[0].state)<<":"<<unsigned(party->roster.at(1).armor[1].state)<<" dead="<<unsigned(party->roster.at(1).conditions[13])<<" blocks="<<blocks<<'\n';
-    // M87: DOS target draws and the opening Block policy earn HP -13 after 87 Blocks.
-    check(blocks==87 && party->roster.at(1).currentHp==-13 && party->roster.at(1).armor[0].state==128 && party->roster.at(1).armor[1].state==128 &&
+    // The opening Block policy earns HP -11 after 83 Blocks.
+    check(blocks==83 && party->roster.at(1).currentHp==-11 && party->roster.at(1).armor[0].state==128 && party->roster.at(1).armor[1].state==128 &&
       !party->roster.at(1).conditions[13],"M49 ordinary combat did not earn recoverable Rebecca armor injury");});
    action(RestAction{});action(YesAction{});settle();
    inspect([&]{check(party->encounterContext->day==8 && party->roster.at(1).currentHp==21 && party->roster.at(1).currentSp==21 && !party->roster.at(1).conditions[12] && !party->roster.at(1).conditions[13] && party->roster.at(1).armor[0].state==128 && party->roster.at(1).armor[1].state==128,"M71 ordinary Rest must recover the injured repair customer without repairing armor");});
@@ -385,7 +383,7 @@ extern "C" int wrappedPlay(const Application *app,const XeenGameplayServices &or
    // Part 0: numeric WhoWill responses and the map-load clear suppress Space Wait.
    // Ten well selections plus entrance remove101 minutes and11 ctr24 steps.
    route("UUUUU");inspect([&]{check(position->x==8 && position->y==4 && party->encounterContext->minutes==1305 && party->encounterContext->ctr24==14,"M38 five-cell corridor endpoint/time");
-    check(world->sessionState().journeyRandom()->state==1372052976u && world->sessionState().journeyRandom()->count==1337,"M71 ordinary pre-Smith cursor: catches extra combat/rest draws or incorrect RNG publication");});checkpoint('A');
+    check(world->sessionState().journeyRandom()->state==934739027u && world->sessionState().journeyRandom()->count==1338,"M71 ordinary pre-Smith cursor: catches extra combat/rest draws or incorrect RNG publication");});checkpoint('A');
   }
   // Exact before/after visits protect Fix price, selected owner/item, equipped AC,
   // one departure, and unrelated owners. Mutations: wrong tariff/item, a duplicate

@@ -15,7 +15,7 @@ namespace {
 void check(bool v,const char *m) { if (!v) throw std::runtime_error(m); }
 template<class F> void rejects(F f,const char *m) { bool refused=false;try { f(); } catch (const std::exception &) { refused=true; } check(refused,m); }
 using Draw=XeenCombatRandom::Draw;
-// Level-3 members, Luck 15 (+2): Physical save v = 5, interval 1..25.
+// Level-3 members, Luck 15 (doubled 30, +7): Physical save v = 10, interval 1..30.
 XeenConsequenceCharacters characters() {
 	XeenConsequenceCharacters result;
 	for (unsigned i=0;i<6;++i) { auto &c=result[i];c.rosterId=kXeenCombatOwners[i];c.permanentLevel=3;c.birthYear=592;c.currentHp=50;c.currentSp=30;c.intellect=c.personality=c.endurance={15,0}; }
@@ -43,39 +43,39 @@ XeenEnemyAttackCandidate attack(const XeenMonsterRecord &m,std::vector<Draw> tap
 void dosSequence() {
 	const auto c=characters();const auto i=inputs();
 	// A nonphysical attack skips the d20 and the hit parameter; the initial save
-	// draws 1..25 (Physical selector), and the element loop draws once even at zero.
+	// draws 1..30 (Physical selector), and the element loop draws once even at zero.
 	unsigned position=0;
-	auto zero=attack(profile(2,0),{{1,10,1},{1,25,5},{1,40,40}},c,i,&position);
+	auto zero=attack(profile(2,0),{{1,10,1},{1,30,10},{1,40,40}},c,i,&position);
 	check(position==3 && zero.result.injuryCount==1 && zero.result.injuries[0].amount==0 && zero.characters[0].currentHp==50 &&
 		zero.result.attackOutcome==XeenCombatAttackOutcome::HitZeroDamage,"Fire: no hit roll, Physical initial save, one loop draw at zero damage");
 	// With fire resistance 10 the loop interval is 1..50; successes halve 8 -> 4 -> 2 -> 1 -> 0 and the loop stops at zero.
-	auto loop=attack(profile(2,0),{{1,10,8},{1,25,25},{1,50,1},{1,50,1},{1,50,1},{1,50,1}},c,inputs(10),&position);
+	auto loop=attack(profile(2,0),{{1,10,8},{1,30,11},{1,50,1},{1,50,1},{1,50,1},{1,50,1}},c,inputs(10),&position);
 	check(position==6 && loop.result.injuries[0].amount==0 && loop.characters[0].currentHp==50,"Element loop halves while it succeeds and damage stays nonzero");
-	auto partial=attack(profile(2,0),{{1,10,8},{1,25,25},{1,50,1},{1,50,50}},c,inputs(10),&position);
+	auto partial=attack(profile(2,0),{{1,10,8},{1,30,11},{1,50,1},{1,50,50}},c,inputs(10),&position);
 	check(position==4 && partial.result.injuries[0].amount==4 && partial.characters[0].currentHp==46,"Element loop stops at the first failed save");
-	auto halvedTwice=attack(profile(2,0),{{1,10,8},{1,25,5},{1,50,10},{1,50,11}},c,inputs(10),&position);
+	auto halvedTwice=attack(profile(2,0),{{1,10,8},{1,30,10},{1,50,10},{1,50,11}},c,inputs(10),&position);
 	check(position==4 && halvedTwice.characters[0].currentHp==48,"Initial Physical save then one element success: 8 -> 4 -> 2");
 	// Poison correction: the initial save is the Physical selector, not poison resistance.
-	auto poison=attack(profile(5,0),{{1,10,6},{1,25,5},{1,40,40}},c,i,&position);
+	auto poison=attack(profile(5,0),{{1,10,6},{1,30,10},{1,40,40}},c,i,&position);
 	check(position==3 && poison.characters[0].currentHp==47 && poison.characters[0].conditions[3]==0,"Poison-type attack: Physical initial save halves 6 to 3; no condition without a special");
 	// Secondary save only for positive damage.
-	auto noSecondary=attack(profile(2,5),{{1,10,1},{1,25,1},{1,40,40}},c,i,&position);
+	auto noSecondary=attack(profile(2,5),{{1,10,1},{1,30,1},{1,40,40}},c,i,&position);
 	check(position==3 && noSecondary.characters[0].conditions[3]==0 && noSecondary.characters[0].currentHp==50,"Zero damage skips the secondary save");
-	auto secondary=attack(profile(2,5),{{1,10,4},{1,25,25},{1,40,40},{1,25,25}},c,i,&position);
+	auto secondary=attack(profile(2,5),{{1,10,4},{1,30,11},{1,40,40},{1,30,11}},c,i,&position);
 	check(position==4 && secondary.characters[0].conditions[3]==1 && secondary.characters[0].currentHp==46,"Positive damage draws the secondary save; failure poisons");
-	auto saved=attack(profile(2,5),{{1,10,4},{1,25,25},{1,40,40},{1,25,5}},c,i,&position);
+	auto saved=attack(profile(2,5),{{1,10,4},{1,30,11},{1,40,40},{1,30,10}},c,i,&position);
 	check(position==4 && saved.characters[0].conditions[3]==0 && saved.characters[0].currentHp==46,"A successful secondary save leaves the condition alone, damage applies");
 	// Physical: natural 1 misses without further draws; natural 20 applies damage, then the parameter path.
 	auto one=attack(profile(0,5),{{1,20,1}},c,i,&position);
 	check(position==1 && !one.result.injuryCount,"Natural 1 ends the attack");
-	auto twenty=attack(profile(0,5),{{1,20,20},{1,10,2},{1,25,25},{1,5,1},{1,10,3},{1,25,25}},c,i,&position);
+	auto twenty=attack(profile(0,5),{{1,20,20},{1,10,2},{1,30,11},{1,5,1},{1,10,3},{1,30,11}},c,i,&position);
 	check(position==6 && twenty.result.injuryCount==2 && twenty.characters[0].currentHp==45 && twenty.characters[0].conditions[3]==2,"Natural 20 applies twice with a secondary save each");
 	// A sleeping target skips the hit roll and wakes before the application.
 	auto asleep=characters();asleep[0].conditions[8]=1;
 	auto woke=attack(profile(0,0),{{1,10,7}},asleep,i,&position);
 	check(position==1 && woke.characters[0].currentHp==43 && !woke.characters[0].conditions[8],"Sleeping target: direct application and wake");
 	// Fresh dice per recipient: hatred 15, Cold, each member draws dice, the initial save and one element save.
-	std::vector<Draw> party;for (unsigned n=0;n<6;++n) party.insert(party.end(),{{1,10,unsigned(n+1)},{1,25,25},{1,40,40}});
+	std::vector<Draw> party;for (unsigned n=0;n<6;++n) party.insert(party.end(),{{1,10,unsigned(n+1)},{1,30,11},{1,40,40}});
 	auto all=attack(profile(4,0,15),party,c,i,&position);
 	check(position==18 && all.result.injuryCount==6,"Whole-party nonphysical attack draws three per member");
 	for (unsigned n=0;n<6;++n) check(all.characters[n].currentHp==50-int(n+1),"Each recipient keeps its own dice");
@@ -91,7 +91,7 @@ bool same(const XeenItem &a,unsigned material,unsigned id,unsigned state,unsigne
 }
 void secondaryEffects() {
 	const auto i=inputs();
-	const std::vector<Draw> hit{{1,20,19},{1,5,5},{1,10,4},{1,25,25}};
+	const std::vector<Draw> hit{{1,20,19},{1,5,5},{1,10,4},{1,30,11}};
 	const auto apply=[&](unsigned special,const XeenConsequenceCharacters &c,unsigned *position=nullptr) { return attack(profile(0,special),hit,c,i,position); };
 	unsigned position=0;
 	// Condition specials increment their byte and saturate at 255.
@@ -156,7 +156,7 @@ void secondaryEffects() {
 	check(stoned.characters[0].conditions[14]==1 && stoned.characters[0].currentHp==-4,"Stone zeroes HP then subtracts");
 	// Sleep special on a sleeping target: wake, then the special re-sleeps.
 	auto asleep=characters();asleep[0].conditions[8]=1;
-	auto resleep=attack(profile(0,9),{{1,10,4},{1,25,25}},asleep,i,&position);
+	auto resleep=attack(profile(0,9),{{1,10,4},{1,30,11}},asleep,i,&position);
 	check(position==2 && resleep.characters[0].conditions[8]==1 && resleep.characters[0].currentHp==46,"Sleep special after the wake");
 }
 void capabilities() {
@@ -187,7 +187,7 @@ void mixedVolley() {
 	XeenRegionalOpportunityCandidate opportunity(map,actors,camera,c,i,610,0x3f);
 	check(opportunity.shotCount==2 && opportunity.shots[0].source.recordIndex!=opportunity.shots[1].source.recordIndex,"Both ranged sources queue once");
 	// The queue follows the approach scan order; each source then draws its own type's sequence.
-	const std::vector<Draw> physical{{1,20,19},{1,5,5},{1,10,4}},fire{{1,10,8},{1,25,25},{1,40,40}};
+	const std::vector<Draw> physical{{1,20,19},{1,5,5},{1,10,4}},fire{{1,10,8},{1,30,11},{1,40,40}};
 	std::vector<Draw> tape;
 	for (unsigned n=0;n<2;++n) { const auto &part=opportunity.shots[n].source.recordIndex==0 ? physical : fire;tape.insert(tape.end(),part.begin(),part.end()); }
 	XeenCombatRandom rng(tape);

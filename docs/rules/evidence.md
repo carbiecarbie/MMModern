@@ -865,7 +865,7 @@ occupy each DAT's `[0x200,0x300)`. No drain cells occur. Ordinary Rest cell bit
 0x40 does occur on map 23; the external ledger lists every coordinate. Town run
 X/Y are DAT offsets `0x32f/0x338`, not inferred town-entry coordinates.
 
-The dawn mode/latch control flow retains its **Reference only** label;
+The dawn mode/latch control flow was confirmed later (M123, `0x26416..0x2648a`);
 the already confirmed temporary-reset field selection is cited, not
 reopened. Likewise the existing monster damage, terrain arrival, dream
 presentation, item generation and Smith-price findings retain their own
@@ -907,7 +907,7 @@ Home `0xdc`, End `0xdd`, Page Up `0xde`, Page Down `0xdf`.
 | Dialog modes | `0x3a669..0x3a695`: modes 7 and 4 start on Misc; mode 7 sets the "combat Use" local and becomes mode 0. Key table `0x3b921` (keys) / `0x3b95d` (handlers): Esc, 1-9, A B C D E F G I M Q R S U W, F1-F6. Same as pin. |
 | Equip/Remove/Use/Discard/Quest keys | `0x3b34d` (E: modes 0/6/11, not Misc), `0x3b37c` (R: modes 0/4), `0x3b3a9` (U: mode 0, Misc), `0x3b3c0` (D: mode 0), `0x3b401` (Q: mode 0, calls `0x3390f`). Action call `0x3b3cc..0x3b3dc` to `0x311ae`; result 1 returns a null member (`0x3b3f4`), 2 closes (`0x3b8aa`). No combat-specific restriction. Same as pin. |
 | F1-F6 | `0x3b4b1..0x3b5c7`: refused in the combat Use dialog, modes 3/4/6/11 and on map 0; count from `0x971f` with `0x9720` when the mode byte is 2, else `0xed8c`; transfer `0x3b5ca..0x3b89e` tests the source cursed bit `0x40` (`0x80bb` text) and the destination's slot 8 (`0x80de`, `0x8107`, `0x812e` and the Misc text), copies the record, clears the source, zeroes the destination frame and compacts both (`0x38ae8`). Same as pin. |
-| Item action routine | `0x311ae`: empty category returns (`0x311c8..0x3120c`); selection prompt window 13 (`0x3121d..0x3136a`); mode table `0x32006`, action table `0x31ffe`: Equip `0x37b83`, Remove `0x31119`, Use `0x313b7`, Discard `0x31018`. Same as pin except Discard's weapon test below. |
+| Item action routine | `0x311ae`: empty category returns (`0x311c8..0x3120c`); selection prompt window 13 (`0x3121d..0x3136a`); mode table `0x32006`, action table `0x31ffe`: Equip `0x37b83`, Remove `0x31119`, Use `0x313b7`, Discard `0x31018`. Same as pin except Discard's weapon test below, the empty category and Equip on a worn item ([M123](#m123-rules-a-player-feels)). |
 | Use path | Map 0 `0x313b7..0x313cb` (text DS `0x6b61`); condition table `0x31fee` refuses 8, 11-15 through `0x313ef` (DS `0x18ca` pointer), admits 9 and 10; sheet-in-combat flag `0x97c6` at `0x31411..0x3141e` (text DS `0x6b97`); power/charge/state tests `0x31420..0x3144c` (text DS `0x6bda`); charge `0x3145c`; caster `0x3146d`; windows 30, 29, 24 closed `0x31474..0x3148b`; dispatch `0x3149e`; exhausted item `0x314aa..0x314c6`; `0x314c9` shooting clear, `0x314ce` monster response, `0x314d3` turn cursor `0xff`, return 1. Flag `0x97c6` set at `0x3a468..0x3a476` with the sheet, cleared `0x3a59b`. Same as pin. |
 | Discard | `0x31018..0x31110`: cursed `0x31034..0x31054` (DS `0x6a62`); weapon ID exactly 34 `0x31061..0x3106f` (DS `0x6a86`, fixed text); confirmation DS `0x6acf` through `0x1ea3a`; Yes clears and compacts, No returns 0. Differs from pin, which has no weapon test and returns true on No. |
 | Remove | `0x31119..0x311ad`: cursed per category (DS `0x6af3`), else frame 0; Misc does nothing, not even the cursed test. Same as pin except Misc, where the pin refuses a cursed item. |
@@ -2614,7 +2614,59 @@ item categories at `0xa7`, `0xcc`, `0xf0`, `0x114` with 4-byte slots).
 | Power Shield and clamp | `0x2d3a9..0x2d3b5`; zero damage jumps to the subtraction at `0x2d6b5`. |
 | Secondary save and dispatch | special byte test `0x2d3e3`, Physical save `0x2d3ed..0x2d3fe`, `special - 5` bound `0x11` at `0x2d433`, jump table `0x2d6d9` (entries for specials 5..22). |
 | Handlers | Poison `0x2d442`, Sleep `0x2d462`, Disease `0x2d4a5`, Insane `0x2d486`, Confuse `0x2d4c4`, Curse `0x2d4e4`, Break Weapon `0x2d508`, Weaken `0x2d541`, Drain SP `0x2d561`, Paralyze `0x2d56e`, Aging `0x2d592`, Unconscious `0x2d5a2`, Eradicate `0x2d5c6` (helper `0x2bd6a`), Stone `0x2d611`, Death `0x2d641`, Curse Item `0x2d671`; specials 6 and 11 map to `0x2d6b5`. |
-| Saving throw helper | `0x2d0c2`: selector 0 adds level and `statBonus(Luck)` and draws `1..v + 20` (`0x2d0fe`); selectors 1-6 add the resistance pair and `itemScan` bonus and draw `1..r + 40` (`0x2d202`); success when the draw is at most the value (`0x2d212..0x2d21d`). |
+| Saving throw helper | `0x2d0c2`: selector 0 adds level and `statBonus(2 * Luck)` (doubled at `0x2d0ee`, M123) and draws `1..v + 20` (`0x2d0fe`); selectors 1-6 add the resistance pair and `itemScan` bonus and draw `1..r + 40` (`0x2d202`); success when the draw is at most the value (`0x2d212..0x2d21d`). |
+
+## M123 rules a player feels
+
+**2026-12-26 and 2026-12-27; DOS static, high confidence.** Read-only
+Python/Capstone reading of the baseline `WORLD/XEEN.DAT`, calibrated against
+the attribute bonus thresholds (DS `2da8`) and the spell cost table (DS `1ec2`).
+Every rule below equals the pin and MMModern except the corrections in the
+second table.
+
+| Rule | Original file offsets |
+| --- | --- |
+| Attribute, bonus and level | `0x21454`; `0x21fee` with DS `2da8`/`2dd8`; `0x21fc9` |
+| HP, SP and AC | `0x20182` (DS `18b8`, `299a`); `0x3bb30..0x3bcce`; `0x3bccf..0x3bd29`; equipment scan `0x211ba..0x21453` |
+| Item tables | Metal hit, damage and AC DS `20fe`, `2114`, `212a`; elemental damage and resistance DS `20d9`, `20b4`; armor DS `2242`; weapon dice DS `2250`, `2273` |
+| Player attack | Attempts `0x2c8b2..0x2c93a`; weapon helper `0x2dfdf..0x2e16b`; effectiveness `0x2c93c..0x2cb0f`; Shoot `0x2cb6b..0x2cbb9` |
+| Elemental share | Once per action, after physical resistance `0x2bf8a..0x2bf98`; resistance `0x2c675..0x2c893`; elemental-only damage arms no splat `0x2bf2e..0x2bf8a` |
+| Monster targets and hits; injury | `0x2d823..0x2dc5b`; `0x1f812..0x1f8b5` |
+| Initiative, Block and XP | `0x2e3e5..0x2e61e`; `0x2e205`; `0x2c5b2..0x2c674` |
+| Items and shops | Restrictions `0x3c516`; slots `0x37b83..0x37fae`; transfer `0x3b4b1..0x3b89e`; Buy, Sell, Fix, Identify `0x31926`, `0x31524`, `0x3165d`, `0x31859`; restock `0x373e0`; Smith day `0x1d77b..0x1d79d` |
+| Magic | Costs `0x2f2d6`, `0x2f34b`; dispatch `0x3382b`; resistance gate `0x2cd12..0x2cd74`; species `0x2cfab`; save `0x2e19b`; outcomes `0x2c59a` |
+| Time | `0x2533e`; `0x263b3`; interest `0x26492`; dawn `0x26416..0x2648a`; temporary reset `0x1e828`; condition modifiers `0x1f9a8` |
+
+| Correction | Evidence |
+| --- | --- |
+| [A hit weaker than zero adds nothing](../original-quirks.md#sv-weak-hit-zero) | `0x2e16c..0x2e199`; caller `0x2c929`; miss exit `0x2be33..0x2be3b` |
+| [Speed 0 keeps its turn](../original-quirks.md#sv-speed-zero-acts) | `0x2e575..0x2e5a8` |
+| [The Physical save doubles Luck](../original-quirks.md#sv-physical-save-double-luck) | `0x2d0cd..0x2d101`, doubled at `0x2d0ee`; no other caller of `0x21fee` doubles |
+| [An empty category keeps Items open](../original-quirks.md#sv-empty-category-stays-open) | `0x311ae..0x31209`, `0x31fb8`, `0x3b3e4..0x3b3f1` |
+| [Equip on a worn item is silent](../original-quirks.md#sv-equip-worn-item) | `0x379aa..0x379b2` |
+| [Insect Spray misses other species](../original-quirks.md#sv-insect-spray-miss) | `0x2cf30..0x2cf9c` |
+| [Bronze costs three quarters](../original-quirks.md#sv-bronze-price) | `0x3c772..0x3c785`, `0x3c8ea..0x3c909`, `0x3ca78..0x3ca83` |
+| [Window sizes](../original-quirks.md#sv-window-sizes) | Tables from `0x3dc4e`: x, y `+0x60`, width `+0xc0`, height `+0x120`, margin `+0x1e0`, indexed by window - 40 |
+| [Centered text rounds up](../original-quirks.md#sv-centered-text-rounding) | `0x43b43..0x43b8f` |
+| [The Text-off NPC window stays](../original-quirks.md#sv-textoff-npc-window-stays) | `0x25baf..0x25ca7`, `0x28e92`, `0x23faf`, `0x257ac` |
+
+**Side by side.** The same exported save and the same keys were given to the
+DOS program under DOSBox and to MMModern, and their off-screen 320x200 pictures
+compared: town, Smith, Temple, Bank, Guild, Tavern, Training, Rest, sheet, spell
+book, control panel, dungeon, fall, NPC, choices and combat. After the
+corrections the side panels are equal pixel for pixel, apart from the text
+cursor's blink and the save name. The combat comparison is by rules and ranges.
+Private captures stay outside the repository.
+
+**Unsettled.** Item to Gold on Accessories and Miscellaneous tests emptiness
+through an uninitialized local (`0x31eef`, `0x31f4c`). The details of Teleport,
+Lloyd's Beacon, Town Portal and Detect Monster, and the prompt keys of casting,
+were not read again. These **Reference only** marks also remain: the frozen picture
+of a monster held by a spell
+([combat](combat.md#initiative-block-run-and-monster-recovery)); how the four
+control spells are applied, the zero-level spell cases, some spell pictures and
+the character sheet's spell marks ([magic](magic.md)); and the color of item names
+in shop prompts ([items](items.md#buying-selling-identifying-and-repairing)).
 
 ## Event dispatch
 

@@ -83,7 +83,7 @@ void fixedObservations() {
 		r.targetMonster==XeenMonsterIdentity{23,5}&&!r.actingMonster&&!r.targetOwner&&r.damage==0&&
 		r.status==Status::Advanced&&r.phase==Phase::PlayerReady&&r.revision==r.oldRevision+1&&r.generation>0,
 		"copied Rebecca attack identity and publication facts");
-	check(miss.attackOutcome==Outcome::Miss&&zero.attackOutcome==Outcome::HitZeroDamage,"bare miss differs from successful zero-damage hit");
+	check(miss.attackOutcome==Outcome::Miss&&zero.attackOutcome==Outcome::Miss,"a hit too weak to add damage ends as a miss");
 	const XeenCombatResult positive=[] {
 		RegionalCombatFixture f{XeenCombatRandom(mixedTape())};f.enter();return f.action(Command::Attack);
 	}();
@@ -233,4 +233,25 @@ void controlledPreHp() {
    "Waking must publish before the pre-HP pose while controls that survive hits stay frozen");
  }
 }
-int main(){try{controlledPreHp();controlledContact();mixed();defeat();seeds();injuryAndBare();fixedObservations();acquiredAttackOrder();std::cout<<"Combat literal mixed victory, all-Block defeat, seeds, injury and acquired attack order passed\n";return 0;}catch(const std::exception &e){std::cerr<<e.what()<<'\n';return 1;}}
+// DOS fills the order down to Speed 0 inclusive (0x2e575..0x2e5a8): a member whose
+// Speed a condition has taken away still acts, after everyone else.
+void speedZeroActsLast() {
+ const auto slow=kXeenCombatOwners[0];
+ auto start=combatSnapshot(XeenCombatRandom(1));
+ start.characters[slow].conditions[unsigned(XeenCondition::Weak)]=200;
+ RegionalCombatFixture f{std::move(start),XeenCombatRandom(1)};
+ f.enter();
+ check(XeenCharacterRules::effectivePhysical(f.p.roster.at(slow),*f.p.roster.combatInputs(slow),XeenCharacterRules::PhysicalAttribute::Speed,{610})==0,"Weakness must bring Speed to 0");
+ for(unsigned round=0;round<2;++round) {
+  for(unsigned n=0;n<20 && f.combat->phase()!=Phase::PlayerReady;++n)f.service();
+  unsigned turns=0;int last=-1;
+  for(unsigned n=0;n<20 && !turns;++n) {
+   if(f.combat->phase()==Phase::PlayerReady) {last=f.combat->participant();if(last==0){++turns;break;}f.action(Command::Block);}
+   else f.service();
+  }
+  check(turns==1 && last==0,"A Speed 0 member must receive a turn every round");
+  if(!round)check(f.action(Command::Block).status!=Status::Refused,"A Speed 0 member may Block");
+  else check(f.action(Command::Run).status!=Status::Refused,"A Speed 0 member may Run");
+ }
+}
+int main(){try{speedZeroActsLast();controlledPreHp();controlledContact();mixed();defeat();seeds();injuryAndBare();fixedObservations();acquiredAttackOrder();std::cout<<"Combat literal mixed victory, all-Block defeat, seeds, injury and acquired attack order passed\n";return 0;}catch(const std::exception &e){std::cerr<<e.what()<<'\n';return 1;}}

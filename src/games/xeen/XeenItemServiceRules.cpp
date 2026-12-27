@@ -48,7 +48,9 @@ std::optional<std::uint32_t> xeenItemPrice(XeenInventoryCategory category,const 
         else if(category==XeenInventoryCategory::Accessories && item.id<std::size(accessories))value=accessories[item.id];
         else return {};
         const auto m=item.material;
-        if(m>=37 && m<=40)value/=m==37?10:m==39?2:4;
+        // Bronze keeps three quarters (DOS 0x3c772, 0x3c903, 0x3ca78).
+        if(m==40)value-=value/4;
+        else if(m>=37 && m<40)value/=m==37?10:m==39?2:4;
         else if(m>40 && m<59)value*=metal[m-37];
         if(m<37)value+=elemental[m]*100;
         // Calibrated DOS WORLD/XEEN.DAT 0x3c7fd/0x3c802, table 0x4f9e6.

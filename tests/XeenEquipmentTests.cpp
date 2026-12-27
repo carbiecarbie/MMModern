@@ -53,7 +53,10 @@ XeenEquipmentResult attempt(XeenPartyState &p, Category cat, unsigned slot,
 		": actual " + std::to_string(static_cast<int>(r.status)) + " expected " + std::to_string(static_cast<int>(status)));
 	sameParty(p, expected);
 	check(ownerAddress == &p.roster.at(0), "owner address changed");
-	const bool evaluated = status == Status::Success || status == Status::NoChange;
+	// Equip on a worn item stops at itself; rings and medals have no single slot.
+	const unsigned worn = op == Operation::Equip && status == Status::NoChange ?
+		unsigned(items(expected.roster.at(expected.party.activeRosterIds().at(active)), cat)[slot].frame) : 0u;
+	const bool evaluated = status == Status::Success || (status == Status::NoChange && (!worn || worn == 7 || worn == 8));
 	check(r.modeled.has_value() == evaluated && r.afterItem.has_value() == evaluated, "modeled/after availability");
 	check(r.conflict.has_value() == (status == Status::Conflict), "conflict availability");
 	check(r.matchingFrameCount.has_value() == (status == Status::RingLimit || status == Status::MedalLimit), "count availability");
@@ -162,7 +165,7 @@ void framesAndConflicts() {
 			check(r.conflict->category == s.category && r.conflict->physicalSlot == blocker, "first raw conflict");
 		}
 		auto p = fixture(); items(p.roster.at(0),s.category)[4] = {0,static_cast<std::uint8_t>(s.id),0,static_cast<std::uint8_t>(s.frame)};
-		attempt(p,s.category,4,Operation::Equip,Status::Conflict); // Self participates.
+		attempt(p,s.category,4,Operation::Equip,Status::NoChange); // DOS stays silent about the item itself.
 	}
 	// All positions, both melee frames, single ascending OR scan and same-before-cross.
 	for (unsigned first = 0; first < 8; ++first) for (unsigned frame : {1U,13U}) {

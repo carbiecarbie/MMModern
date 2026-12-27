@@ -33,8 +33,9 @@ void hits(){
  }
  check(!xeenSheetInput().click(250,50) && !xeenItemsInput(false).click(270,50),"outside dialog accepted");
  check(xeenConfirmInput().key(InputKey::Escape).has_value(),"Confirm Escape absent");
- check(xeenLocationInput(XeenLocationDialog::Training).button('t')->pressedFrame()==1 &&
-  xeenLocationInput(XeenLocationDialog::Training).button(InputKey::Escape)->pressedFrame()==3 &&
+ check(xeenLocationInput(XeenLocationDialog::Training).button('t')->pressedFrame()==3 &&
+  xeenLocationInput(XeenLocationDialog::Training).button(InputKey::Escape)->pressedFrame()==1 &&
+  xeenQuickFightInput().button('n')->frame==2 && xeenQuickFightInput().button(InputKey::Escape)->frame==0 &&
   xeenBuyInput().button('b')->frame==9 && xeenBuyInput(true).button('f')->frame==15,
   "original service persistent mode/pressed glyphs");
  check(xeenLocationInput(XeenLocationDialog::Smith).key('r').has_value() && !xeenLocationInput(XeenLocationDialog::Training).key(InputKey::Enter) &&
@@ -108,7 +109,7 @@ void original(const char *path){
  check(xeenTreasureText(dos,treasure,1)==last &&
      xeenTreasureText(dos,treasure,2)==last+std::string(dos.scalar("HIT_A_KEY")),"final color-37 prompt follows last item");
  XeenTextRenderOptions treasureOptions;treasureOptions.originalControls=treasureOptions.drawWindow=true;
- treasureOptions.windowBounds={226,0,320,146};treasureOptions.bounds={234,8,312,138};treasureOptions.x=234;treasureOptions.y=8;
+ treasureOptions.windowBounds={226,0,319,146};treasureOptions.bounds={234,8,311,138};treasureOptions.x=234;treasureOptions.y=8;
  for(unsigned page=0;page<3;++page) {
      const auto oracle=XeenTextRenderer(font).render(base,xeenTreasureText(dos,treasure,page),treasureOptions).pages.front();
      check(drawXeenTreasure(dos,base,font,treasure,page).pixels==oracle.pixels,"treasure window 10 bounds/text/colors");
@@ -185,7 +186,7 @@ void original(const char *path){
      xeenDialogFormat(dos.scalar("COMBAT_ROW_3"),{"32","C"})});
  check(xeenCombatPanelText(dos,rows)==expected,"combat DAT text/control stream");
  XeenTextRenderOptions combatOptions;combatOptions.originalControls=true;combatOptions.drawWindow=true;
- combatOptions.bounds={233,9,312,65};combatOptions.windowBounds={225,1,320,73};combatOptions.x=233;combatOptions.y=9;
+ combatOptions.bounds={233,9,311,65};combatOptions.windowBounds={225,1,319,73};combatOptions.x=233;combatOptions.y=9;
  auto combatExpected=XeenTextRenderer(font).render(base,expected,combatOptions).pages.front();
  draw(combatExpected,"combat.icn",32,233,37);
  check(drawXeenCombatPanel(dos,base,font,rows,1,draw).pixels==combatExpected.pixels,"combat window/marker/colors");

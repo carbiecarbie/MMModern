@@ -309,7 +309,8 @@ IndexedFrame XeenEventFlow::handleInventory(const PlayerAction &action) {
    const unsigned option=key=='e'?0:key=='r'?1:key=='u'?2:3;
    const auto &items=*xeenInventoryItems(_party.roster.at(*_inventory.sourceOwner),_inventory.category);
    const bool empty=misc?items[0].material==0:items[0].id==0;
-   if(empty) {if(!misc) {if(_sheet) _itemsVisible=false;else closeInventory();}}
+   // DOS 0x311c8..0x3120c returns 0 for an empty page, which keeps Items open.
+   if(empty) {}
    else if(_inventory.slot) performItemOption(option);
    else _itemOption=option;
   }

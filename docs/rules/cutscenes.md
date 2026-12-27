@@ -568,8 +568,8 @@ at `(71,68)`, with a 175-pixel wrap width and inner bottom 152. Normal lines
 advance ten pixels (`0x18aa6..0x18ab9`). The resource controls select body
 color 23 (palette entry 128) and prompt color 33 (entry 189); both pages
 center the prompt at relative y 70, hence screen y 138 (`0x189ec..0x189ff`).
-When the EXE halves a centered run's width it rounds upward
-(`0x18810..0x18818`); the 71-pixel prompt starts at x 124.
+Like the [game's text writer](../original-quirks.md#sv-centered-text-rounding), the
+EXE rounds a centered run's halved width upward (`0x18810..0x18818`); the 71-pixel prompt starts at x 124.
 
 The complete-program timing test answers page one at capture-aligned 252.0 s
 and page two at 255.7 s. These are fixed test inputs, not claims about the

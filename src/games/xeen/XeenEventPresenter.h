@@ -112,6 +112,7 @@ private:
 	std::size_t _page = 0;
 	IndexedFrame _frame;
 	IndexedFrame _underlay;
+	IndexedFrame _bottom; // The frame below every layer.
 	std::vector<std::string> _diagnostics;
 	bool _active = false;
 	struct Layer {
@@ -120,6 +121,8 @@ private:
 		std::optional<TextCursor> start;
 	};
 	std::vector<Layer> _layers;
+	static bool retainedCompactNpc(const XeenPresentationRequest &request);
+	bool retainCompactNpc();
 };
 
 } // namespace mmodern

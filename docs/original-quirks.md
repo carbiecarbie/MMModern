@@ -48,6 +48,55 @@ rechecked.
 | <a id="sv-m107-table-padspell"></a> The table plays `padspell.voc` once more before its last six frames. **ScummVM:** differs. | `0x10c95..0x10ca0`, after the 17-frame loop that already played it at frame 10. The pin omits it. |
 | <a id="sv-m107-texts"></a> World captions and the score page keep the EXE texts and layout. **ScummVM:** differs. | Score format DS `0x29be` is the Darkside first-page format with a leading blank line; the pin's World text lacks it. "They came..." and "With the prophecy complete..." begin with a line break, and the latter ends with a period (DS `0x31d7`, `0x362a`). The pin fades out after the score page; DOS returns without a fade (`0x6f22(1,0)`). |
 
+## Fidelity sweep corrections (M123)
+
+Calibrated DOS static analysis, 2026-12-26 and 2026-12-27, high confidence. The
+offsets are in [the evidence table](rules/evidence.md#m123-rules-a-player-feels).
+The pin differs in every entry; master not rechecked.
+
+- <a id="sv-weak-hit-zero"></a> **A weak hit can do nothing.** When Might and the
+  weapon together give less than 1, the hit adds 0, and an action that adds up to
+  0 ends as a miss. **ScummVM:** each hit does at least 1. Where:
+  `XeenPhysicalPlayerCandidate`.
+- <a id="sv-speed-zero-acts"></a> **Speed 0 keeps its turn.** The initiative order
+  counts down to Speed 0, included. **ScummVM:** a character or monster whose
+  Speed fell to 0 never acts. Where: `XeenCombat`.
+- <a id="sv-physical-save-double-luck"></a> **The Physical save doubles Luck.** The
+  effective Luck is doubled before the bonus table: `V = B(2 * Luck) + L`, draw
+  `1..V + 20`. It covers the first save against a nonphysical monster attack, the
+  save against a secondary effect, and recovery from Confusion. Luck 15 at level 5
+  succeeds 37.5% of the time, not 26%. **ScummVM:** uses Luck once. Where:
+  `XeenCharacterRules::damageSaveValue`, `XeenEnemyAttackCandidate`.
+- <a id="sv-empty-category-stays-open"></a> **An empty category keeps Items open.**
+  An action key on an empty category does nothing in all four categories, so
+  Enchant Item, Recharge Item and Item to Gold can still choose another one.
+  **ScummVM:** closes Items outside Miscellaneous, and the spell is lost. Where:
+  `XeenInventoryFlow`, `XeenCastingUi`.
+- <a id="sv-equip-worn-item"></a> **Equip on a worn item is silent.** The original
+  shows no notice when the item in the way is the selected one. With two rings or
+  two medals worn, Equip on one of them still says that no more fit. **ScummVM:** asks
+  the player to remove the item to equip it. Where: `xeenSetEquipment`.
+- <a id="sv-bronze-price"></a> **Bronze costs three quarters.** Material 40
+  subtracts a quarter of the base price. **ScummVM:** charges one quarter of it.
+  Where: `XeenItemServiceRules`.
+- <a id="sv-window-sizes"></a> **Right-hand windows leave the screen's last column
+  free.** Windows 1, 2, 10, 16, 35, 36, 38 and 40 end at x 319, and their text at
+  311. Window 36 (who will) starts at y 93 and ends at 173; window 6 ends at y 197.
+  **ScummVM:** ends them at 320, places window 36 at y 74 and ends window 6 at 198.
+- <a id="sv-centered-text-rounding"></a> **Centered text rounds up.** Half of an odd
+  remaining width goes to the left side everywhere, not only in the cutscenes, and
+  the space where a line wraps is not counted. **ScummVM:** rounds down, one pixel to the left.
+  Where: `XeenTextRenderer`.
+- <a id="sv-textoff-npc-window-stays"></a> **The Text-off NPC window stays until the
+  Event ends.** Answering or dismissing an NPC does not close window 40: the
+  portrait stays, without the answer buttons, through the Event's later steps. A
+  new NPC, a typed-word prompt or the end of the Event replaces it. **ScummVM:**
+  removes the portrait at once. Where: `XeenEventPresenter::retainCompactNpc`.
+
+M123 also moved the equipped-item rules that M67 took from the pin out of
+"Unconfirmed in DOS": the original confirms all of them
+([combat](rules/combat.md#a-characters-melee-attack)).
+
 ## Mixed World map rules established from DOS
 
 Calibrated static evidence for the World CD, 2026-11-01,
@@ -179,7 +228,7 @@ Pin `6814ee9b`; master was not rechecked.
 | Monster elemental resistance does not reduce spell damage: the spell path's elemental contribution starts at zero, so Energy Blast, Sparks and Toxic Cloud keep their base damage (the saving throw can still halve it). | Original program analysis, 2026-10-11 (`WORLD/XEEN.DAT` `0x2c675`, `0x2c70c`, `0x2c873`, `0x2bf8a`) matches pinned `combat.cpp::getMonsterResistance`. | M60 Part B, `XeenSpellDamageCandidate` | Looks like a bug, but it is the original rule. |
 | Zero-level Energy Blast, Shrapmetal and Sparks still draw a nonzero magic-resistance gate but skip the saving throw because their base damage is zero. Physical immunity after nonzero base damage still retains the saving throw. | Pinned `combat.cpp::attack/attack2`, revision `6814ee9ba54582f5b5adcffab49efbbd8f589edd`; ordinary DOS comparison pending for these target-stage boundary cases. Energy Blast's separate preparation draw is established below. | M60 Part B, `XeenSpellDamageCandidate` | Preserve draw order even at zero damage. |
 | <a id="sv-energy-blast-roll"></a> Energy Blast prepares `U(2,6) * current caster level`, once per cast, before its sound and projectile. | Calibrated DOS static, 2026-10-22, high confidence: ID 20 table entry `0x33853` reaches `0x333ab` and handler `0x2f584`; RNG `0x2f588`, level `0x2f599`, multiply `0x2f5a4`, effect 16 `0x2f5b7`, projectile 13 `0x2f5bf`. RNG calibrated against Power Cure/Recharge and level helper against Sparks. The draw remains at level zero and without a target. Pinned `Spells::energyBlast` instead uses fixed `2L`. | `XeenSpellDamagePreparation`, shared by learned and item casting in combat and exploration; existing target gate/save order retained. **ScummVM:** differs; master not rechecked. | Preserve the preparation draw independently of target availability and Efx. |
-| Insect Spray and Turn Undead draw the damage save for a compatible 25-damage target but ignore its result. Wrong-type Spray skips damage handling; wrong-type Turn Undead enters with zero and draws no save. Control spells do zero damage and do not change allegiance. | Reference only: pinned `combat.cpp::attack/attack2`, `6814ee9ba54582f5b5adcffab49efbbd8f589edd`; no new DOS claim. | M73 Part B, `XeenSpellDamageCandidate::service`; gate precedes species, and each target settles before the next gate. |
+| <a id="sv-insect-spray-miss"></a> Insect Spray and Turn Undead draw the damage save for a compatible 25-damage target but ignore its result. A wrong type enters damage handling with zero for both: no save, only the miss. Control spells do zero damage and do not change allegiance. | DOS static, high confidence (M123): `0x2cf30..0x2cf9c`. **ScummVM:** skips `attack2` for a wrong-type Spray. | M73 Part B, `XeenSpellDamageCandidate::service`; gate precedes species, and each target settles before the next gate. |
 | Magic Arrow draws the monster saving throw (`1..50 + resource ID`) although the result never changes its fixed 8 damage. | Original program analysis, 2026-10-11 (`WORLD/XEEN.DAT` `0x30fa8`, `0x2cde4`, `0x2c037`, `0x2c59a`) matches the reference. | Existing combat casting; M60 | Keep the draw: it advances the random sequence. |
 | Mylo and Rialdo charge for repeat lessons and increment the skill again. | CD `maze0028.evt` byte ranges [514,581) (Mylo) and [581,648) (Rialdo), each containing Event lines 0..6, have no learned-skill test; pinned `scripts.cpp::cmdTakeOrGive` and `party.cpp::giveTake` mode 13 increment and continue. Maintainer scope clarification, 2026-10-11: follow these scripts, superseding the M58 plan's once-only assumption. | M58, `XeenEventInterpreter.cpp`, `XeenEventValues.cpp::xeenEventGive` | No idempotent learned flag or repeat-lesson refusal. Ordinary DOS repeat-lesson comparison remains pending. |
 | Party skill checks count holders regardless of condition, including dead and unconscious members. | Calibrated DOS static analysis, 2026-10-19: complete helper `0x215b9..0x21609` reads only active-party size and indexed skill bytes; table `0x2160a` requires two holders for Mountaineer/Pathfinder and all members for Crusader/Swimming. High confidence; [evidence](rules/evidence.md#outdoor-movement-skills). | M58, `XeenSkills.h`, party skill queries | Agrees with pinned `party.cpp::checkSkill`; do not add an eligibility filter. |
@@ -327,30 +376,6 @@ replaces the flip in any case. Where:
 `XeenWorld::applyMoveObject/applyRemove`, `XeenEventPublication::prepareRemove`;
 `XeenSaveStateTests.cpp::removeThenMoveRoundTrip`. Not confirmed in DOS.
 
-**Equipped item contributions (M67):** the following follow the pinned
-reference (`combat.cpp::attack/attack2/getWeaponDamage/getMonsterResistance`,
-`character.cpp::itemScan`, `interface_scene.cpp`) and are not confirmed in DOS
-beyond the retained scans listed above; the maintainer's DOSBox comparison in
-the M67 play-test is the intended check.
-
-- The elemental weapon contribution is added once per action, after the
-  accumulated attempts, effectiveness and physical resistance, and is never
-  tripled; Shoot halves the combined amount on a monster save.
-- Elemental-only damage shows no splat: `attack2` arms the splat duration only
-  for a positive physical share, then draws the elemental frame beside it with
-  its own scale (`XeenScenePresentation::Splat::elementalFrame`).
-- Effectiveness triples once per matching equipped weapon, so two matching
-  weapons give nine times; Shoot never applies it.
-- Only weapon ID 34 (Xeen Slayer Sword) bypasses physical resistance ([exact
-  ID](#sv-slayer-sword-exact-id)). Lord Xeen's immunity to spell and Poison
-  Volley damage (M74 Part B, the ID 89 refusal below) and his melee `+100` (M89)
-  are implemented.
-- `getWeaponDamage` assigns a metal weapon's damage modifier instead of adding
-  it; with one equipped melee or missile weapon this is unobservable, and
-  MMModern assigns as the reference does.
-- Heroism adds to the hit modifier per matching slot. M76 Part 0 confirms
-  this DOS rule, including Shoot and Poison Volley; see [the consumers](rules/magic.md#party-effects-and-movement).
-
 ## Original findings and current discrepancies
 
 These findings include calibrated DOS analysis and explicitly labelled
@@ -378,7 +403,7 @@ calibration, retained REA records and limitations are in
 | Every map load rebuilds each live monster at its MON HP and asleep, with its status cleared; the save keeps monster positions only. A wounded or woken monster is healed and asleep after the party leaves its map and returns, and after a game is loaded. | DOS map load `0x0f542` zeroes the 107-by-20-byte monster array (`0x0f5be..0x0f5c7`, helper `0x96a7`/`0x9683`), wake byte +4 and status +7 included, then sets HP from the MON record's word `+0x14` (`0x0fa99..0x0faa8`). The `.mob` writer stores only x/y (`0x266e3..0x2671c`). Game load copies the slot archive (`0x0ee4c`) and re-enters the main loop (`0x0b819..0x0b839`), which loads the current map (`0x0d086..0x0d08c`). Calibrated against the Spawn handler `0x27a6b..` (the pin's `cmdSpawn` field order) and recovery `0x20ce1`; high confidence, same as the pin. The maintainer's DOSBox check (wound a monster, leave its map and return; the same across a save and load) confirmed it (reported 2026-11-10). | **Implemented (M69 A2)**: map entry (`XeenWorld::reloadMapMonsters`) and game load (`XeenSaveState::restoreJourney`) refill HP and clear wake before the arrival view wakes what it sees; saves retain positions/lifecycle; `xeenRefillLoadedMonster` rebuilds HP and wake state. **M73 Part A:** status resets on every slot before the arrival view, including Disabled, Unresolved and Defeated slots. M73 Part B supplies the learned and item spell producers. |
 | <a id="sv-monster-recovery"></a> Monster recovery clears status when `R(1, resource ID + 50) <= resource ID`; the pin instead uses `>= ID`. | DOS caller `0x20ca9..0x20cf1`, resource ID `0x20cd2`, helper compare/branch `0x2e1b2..0x2e1b4`, clear `0x20ce1`; high confidence. Equality succeeds in both. The 2026-10-17 bounded check scans the MOB count (`0x9c59`) in slot order, testing only status 0/13, with no HP, lifecycle or position filter; calibrated against status +7 and species +6. Recovery call `0x20167` precedes ranged dispatch `0x20171` (queue `0x3694f`, 36 entries `0x36958..0x369a6`). | **Implemented (M73 Part A)** in `XeenRegionalOpportunityCandidate::service`: resumable all-slot recovery before queued shots; Physical and Dragon Sleep never draw. M73 Part B applies these statuses through learned casts and item Use. **ScummVM:** differs. |
 | <a id="sv-break-weapon"></a> Break Weapon marks the weapon broken and unequips it; the pin deliberately retains the frame. | DOS `0x2d52c..0x2d532`; [combat](rules/combat.md), high confidence. | **Implemented (M68 Part A)** in `xeenApplySpecialAttack`: equipped, nonempty weapons other than ID 34 lose their frame. **ScummVM:** differs. |
-| <a id="sv-poison-first-save"></a> A nonphysical monster attack's first saving throw uses the Physical selector (`B(Luck) + L`, draw `1..v + 20`), not the element; the pin draws the element save twice. | DOS `0x2d2e4..0x2d2f7` pushes selector 0 before the type-specific protection switch; the element selector is first used by the loop at `0x2d35e`. 2026-10-15, high confidence. | **Implemented (M68 Part A)**, `XeenEnemyAttackCandidate::InitialSave`. This corrects the Poison attacks already playable in Vertigo (Slime, Doom Bug): their first save now draws `1..v + 20` instead of `1..poison resistance + 40`. **ScummVM:** differs. |
+| <a id="sv-poison-first-save"></a> A nonphysical monster attack's first saving throw uses the Physical selector (`B(2 * Luck) + L`, [doubled Luck](#sv-physical-save-double-luck), draw `1..v + 20`), not the element; the pin draws the element save twice. | DOS `0x2d2e4..0x2d2f7` pushes selector 0 before the type-specific protection switch; the element selector is first used by the loop at `0x2d35e`. 2026-10-15, high confidence. | **Implemented (M68 Part A)**, `XeenEnemyAttackCandidate::InitialSave`. This corrects the Poison attacks already playable in Vertigo (Slime, Doom Bug): their first save now draws `1..v + 20` instead of `1..poison resistance + 40`. **ScummVM:** differs. |
 | <a id="sv-element-save-extra-draw"></a> The element save loop draws once on entry even when the damage is already zero, then halves and repeats while the save succeeds and the damage stays nonzero. | DOS `0x2d35e..0x2d374` draws the save, exits when it fails, halves the damage and loops back while the damage is nonzero; the pin tests `damage > 0` before each draw. High confidence. | **Implemented (M68 Part A)**, `ElementSave`. One extra draw per nonphysical application whose initial save reduced the damage to zero. **ScummVM:** differs. |
 | <a id="sv-eradicate-items"></a> Eradicate clears the equipped frames of weapons, armor and accessories (not miscellaneous) and skips a weapon slot holding ID 34 entirely; empty slots receive the broken bit too. | DOS helper `0x2bd6a..0x2bdbc`, called from `0x2d5e8`; the pin keeps every frame ("WORKAROUND") and breaks weapons below 34. High confidence. | **Implemented (M68 Part A)**. The unequipped items stay in the pack as broken; the AC and attack contributions drop immediately. **ScummVM:** differs. |
 | <a id="sv-curse-item-slayer"></a> Curse Item leaves a weapon slot holding ID 34 untouched; every other slot of every category, empty ones included, gets the cursed bit. | DOS `0x2d671..0x2d6ab`; the pin clears that weapon's cursed bit (`_cursed = curse && id < 34`). High confidence. | **Implemented (M68 Part A)**. Not observable with current content (no Slayer Sword). **ScummVM:** differs. |

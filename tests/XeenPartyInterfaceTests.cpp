@@ -384,6 +384,8 @@ void monsterDropReceipts(Inputs &in,XeenMapIdentity map,const std::vector<unsign
  }
  check(placed,"Original monster closure has no quiet contact approach");
  const auto owner=s.activeRosterIds[0];const auto &caster=s.characters[owner];
+ // Bare hands damage only through the Might bonus.
+ s.journey->supplements[owner].inputs.might={15,0};
  auto approachActors=originals;
  for(auto &a:approachActors){a.x=a.y=-128;a.hp=0;a.lifecycle=XeenActorLifecycle::Defeated;a.activated=false;}
  for(const auto slot:slots){auto &a=approachActors[slot];a.x=s.camera.x-2;a.y=s.camera.y;a.hp=1;a.lifecycle=XeenActorLifecycle::Present;a.activated=true;}

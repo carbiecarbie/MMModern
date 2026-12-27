@@ -116,9 +116,8 @@ bool itemsOpen(Fixture &f,unsigned action) {
     return input.dialog && !input.dialog->anyKey && input.dialog->key(action) && input.dialog->key('w');
 }
 void emptyCategories(Inputs &in) {
-    // DOS 0x311c8..0x3120c, pin doItemOptions: before the row prompt an empty
-    // category returns 2 outside Misc (Items closes, the spell stays spent) and
-    // 0 in Misc (Items stays open). The rule is shared by all three item spells.
+    // DOS 0x311c8..0x3120c: before the row prompt every empty category returns 0,
+    // so Items stays open for another choice. The rule is shared by all three spells.
     for(unsigned spell:{19u,57u,39u})for(bool misc:{false,true}) {
         scenario="empty category spell="+std::to_string(spell)+" misc="+std::to_string(misc);
         auto s=source(in,spell);const auto recipient=s.activeRosterIds[1];
@@ -130,16 +129,11 @@ void emptyCategories(Inputs &in) {
         const auto action=spell==19?'e':spell==57?'r':'g';
         if(misc!=(spell==57))key(f,misc?'m':'w');
         key(f,action);
-        if(misc) {
-            check(itemsOpen(f,action),"Empty Misc closed Items or opened the row prompt");
-            if(spell==39) {key(f,'a');key(f,'1');key(f,'g');check(!xeenInventoryItems(f.p.roster.at(recipient),C::Armor)->at(0).id,"Items after empty Misc did not convert");}
-            else key(f,InputKey::Escape);
-        } else {
-            const auto input=f.flow->inputContext(f.flow->frame().presentation());
-            check(!input.dialog || !input.dialog->key('1'),"Empty category opened the row prompt instead of closing Items");
-            check(sameItems(f.p.roster.at(recipient).armor,target.armor) && sameItems(f.p.roster.at(recipient).miscellaneous,target.miscellaneous),"Empty category changed another item");
-            check(f.p.purse->gold==gold && f.w.sessionState().journeyRandom()==random,"Empty category converted or drew");
-        }
+        check(itemsOpen(f,action),"An empty category closed Items or opened the row prompt");
+        check(sameItems(f.p.roster.at(recipient).armor,target.armor) && (misc || sameItems(f.p.roster.at(recipient).miscellaneous,target.miscellaneous)),"Empty category changed another item");
+        check(f.p.purse->gold==gold && f.w.sessionState().journeyRandom()==random,"Empty category converted or drew");
+        if(spell==39) {key(f,'a');key(f,'1');key(f,'g');check(!xeenInventoryItems(f.p.roster.at(recipient),C::Armor)->at(0).id,"Items after an empty category did not convert");}
+        else key(f,InputKey::Escape);
         quiet(f);spent(f,spell);roundtrip(in,f);
     }
 }

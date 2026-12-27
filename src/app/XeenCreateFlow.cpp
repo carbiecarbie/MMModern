@@ -116,7 +116,7 @@ IndexedFrame XeenEventFlow::renderCreate(bool cosmetic) {
             }
             if(c.naming) {
                 XeenTextRenderOptions o;o.originalControls=true;o.colorIndex=4;o.drawWindow=true;
-                o.windowBounds={52,149,268,198};o.bounds={60,157,260,190};o.x=60;o.y=157;
+                o.windowBounds={52,149,268,197};o.bounds={60,157,260,189};o.x=60;o.y=157;
                 frame=writeCreate(frame,_inventoryFont,std::string(dosText().scalar("CREATE_NAME")),o);
                 o.drawWindow=false;o.x=60;o.y=177;
                 const auto layout=xeenDialogFormat(dosText().scalar("NAME_INPUT_LAYOUT"),{"200"});
@@ -124,7 +124,7 @@ IndexedFrame XeenEventFlow::renderCreate(bool cosmetic) {
             }
         }
         if(!ui.feedback.empty()) {
-            XeenTextRenderOptions o;o.drawWindow=true;o.windowBounds={52,149,268,198};o.bounds={60,157,260,190};o.x=60;o.y=157;o.colorIndex=4;
+            XeenTextRenderOptions o;o.drawWindow=true;o.windowBounds={52,149,268,197};o.bounds={60,157,260,189};o.x=60;o.y=157;o.colorIndex=4;
             frame=writeCreate(frame,_inventoryFont,xeenDialogFormat(dosText().scalar("ERROR_SCROLL"),{ui.feedback}),o);
         }
         if(ui.phase==InnUi::Phase::FadeToCreate || ui.phase==InnUi::Phase::FadeInCreate ||

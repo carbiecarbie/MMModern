@@ -37,7 +37,8 @@ struct RegionalCombatFixture:regional_test::Fixture {
     bool usesTape;
     XeenCombatRandom *previous=tape;
     XeenCombat *combat=nullptr;
-    explicit RegionalCombatFixture(XeenCombatRandom random=XeenCombatRandom(1),unsigned minutes=480):regional_test::Fixture(combatSnapshot(random,minutes)),rng(std::move(random)),usesTape(taped(rng)){}
+    explicit RegionalCombatFixture(XeenCombatRandom random=XeenCombatRandom(1),unsigned minutes=480):RegionalCombatFixture(combatSnapshot(random,minutes),random){}
+    RegionalCombatFixture(XeenSaveSnapshot start,XeenCombatRandom random):regional_test::Fixture(std::move(start)),rng(std::move(random)),usesTape(taped(rng)){}
     ~RegionalCombatFixture(){tape=previous;}
     void enter(bool delayed=false){
         if(delayed){actionBefore(XeenEncounterAction::Right);actionBefore(XeenEncounterAction::Forward);}

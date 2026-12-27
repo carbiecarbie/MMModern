@@ -209,10 +209,11 @@ XeenTextRenderResult renderOriginal(const IndexedFrame &base, const std::string 
                 else if(c==8 && scan<text.size() && text[scan]==' ') {--width;++scan;}
                 else break;
             }
-            // EXE 0x187c4..0x187d4 deducts 4 (reduced 3) for the trailing space.
-            if(end<text.size() && text[end]==' ' && !(end>=2 && marker[end-2])) width-=(size==XeenFontSize::Reduced?4:5)-int(o.exeCenterRounding);
+            // DOS deducts 4 (reduced 3) for the trailing space and rounds a
+            // centered run up (DAT 0x43b43..0x43b8f, EXE 0x187c4..0x18818).
+            if(end<text.size() && text[end]==' ' && !(end>=2 && marker[end-2])) width-=size==XeenFontSize::Reduced?3:4;
             if(alignment==XeenTextAlignment::Right) x=(x==o.bounds.left?o.bounds.right:x)-width-1;
-            else x=x==o.bounds.left?(o.bounds.left+o.bounds.right+1-width+int(o.exeCenterRounding))/2:(x*2-width+int(o.exeCenterRounding))/2;
+            else x=x==o.bounds.left?(o.bounds.left+o.bounds.right+2-width)/2:(x*2+1-width)/2;
         }
         while(i<text.size() && i<=end) {
             if(marker[i]) {glyph(literal(i));i+=3;continue;}

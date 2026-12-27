@@ -283,7 +283,7 @@ void testEquipmentArmorAndResistances() {
 	character = basicCharacter();
 	character.accessories[0] = {99, 1, 0, 8}; // Luck bonus 5.
 	checkEqual(XeenCharacterRules::effectiveLuck(character, input), 16, "Luck attribute material");
-	checkEqual(XeenCharacterRules::damageSaveValue(character, input, XeenDamageType::Physical, kContext), 3, "physical save: B(16) = 2 plus level 1");
+	checkEqual(XeenCharacterRules::damageSaveValue(character, input, XeenDamageType::Physical, kContext), 8, "physical save: B(2 * 16) = 7 plus level 1");
 	character.skills[0] = 1; character.accessories[1] = {121, 1, 0, 8}; // Thievery bonus 4.
 	checkEqual(XeenCharacterRules::thievery(character), 6, "Thievery: 2 per level plus the equipment bonus");
 }

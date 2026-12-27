@@ -13,8 +13,9 @@ inclusive bounded draw and `L = max(permanent level + temporary level, 0)`.
 
 ## Spell identity, books and costs
 
-**Evidence: DOS static (2026-10-12) for the 76 SP/gem table entries;
-Reference only for book layout and Guild pricing.** Sources: [spell cost/dispatch routines][spells],
+**Evidence: DOS static (2026-10-12) for the 76 SP/gem table entries and, high
+confidence (M123, 2026-12-27), for the books (DS `201e`) and Guild pricing
+(`0x3426b`, table `0x3470b`).** Sources: [spell cost/dispatch routines][spells],
 `Spells::calcSpellCost`, `calcSpellPoints`, `subSpellCost`, `addSpellCost`;
 [constants][constants], `SPELLS_ALLOWED`, `SPELL_COSTS`, `SPELL_GEM_COST`;
 [character rules][character], `getSpellsCategory`, `getSpellsExpenseFactor`,
@@ -143,7 +144,10 @@ resource-backed Guild site. `spldesc.bin` uses DARK.CC.
 
 ## Admission, targeting and cancellation
 
-**Evidence: Reference only**, except the explicitly marked DOS corrections.
+**Evidence: DOS static, high confidence (M123, 2026-12-27)** for the debit and refund
+(`0x2f2d6`, `0x2f34b`), the dispatch of all 76 spells (`0x3382b`), the combat
+refusals and the caster's condition gate (`0x1e3bc`); **Reference only** for prompt
+keys and dialogs unless marked.
 Sources: [casting][spells] `Spells::castSpell`, [dialogs][dialogs]
 `SpellOnWho::execute`, `SelectElement::execute`, `CastSpell::execute`.
 
@@ -219,8 +223,9 @@ the M75 own-ID target prompts and refunds above, including charged-item
 cancellation.
 
 **Evidence: DOS static (2026-10-17), high confidence** for the twelve M75
-spells and the shared healing helper's terminal guards and condition order;
-other rows remain Reference only unless marked. See the
+spells and the shared healing helper's terminal guards and condition order,
+and (M123, 2026-12-27) for the amounts of the other rows (`0x2ee3a`,
+`0x2f3b3..0x30d4f`). See the
 [bounded handler checks](evidence.md#party-healing-spells).
 Sources: [spell handlers][spells], [character rules][character]
 `Character::addHitPoints`, `isDead`.
@@ -263,9 +268,10 @@ Power Cure's one draw of 5 gives 35 healing before the HP cap.
 ## Damage preparation and resolution
 
 **Evidence: DOS static (2026-10-17), high confidence** for the 18 ordinary
-M74 spells' preparation, ranges, draws and costs; other rows remain
-**Reference only**, except Pain's retained DOS correction and Energy Blast's
-calibrated DOS static correction below. Sources: [handlers][spells], [combat][combat]
+M74 spells' preparation, ranges, draws and costs, and (M123, 2026-12-27) for the
+amount, type and range of the other contact spells (`0x2f462..0x31017`), with
+Pain's retained DOS correction and Energy Blast's calibrated DOS static
+correction below. Sources: [handlers][spells], [combat][combat]
 `rangedAttack`, `attack`, `attack2`, `getMonsterResistance`.
 The checked image and mapping are in [evidence](evidence.md#exact-baseline).
 Pain, the zero elemental contribution and item dispatch were recalibrated
@@ -407,9 +413,9 @@ three paths. The pin agrees. See [party bounds](party.md#shared-state-and-consum
 
 ## Monster-specific magic
 
-**Evidence: Reference only**, except Finger of Death, Holy Word, Mass
-Distortion and Golem Stopper, whose species gates, amounts and saves are
-**DOS static (2026-10-17), high confidence**. Source: [combat][combat] `Combat::attack` and
+**Evidence: DOS static, high confidence** for the species gates, amounts and
+saves (2026-10-17 for Finger of Death, Holy Word, Mass Distortion and Golem
+Stopper; M123, 2026-12-27 for the rest, `0x2cd12..0x2cfab`). Source: [combat][combat] `Combat::attack` and
 `attack2`. Every branch below first goes through the magic-resistance gate.
 These are dispatch rules, not a complete account of status duration/AI.
 
@@ -448,9 +454,10 @@ waking are documented in [combat](combat.md#initiative-block-run-and-monster-rec
 their separate evidence labels; application tests do not establish DOS play.
 
 Insect Spray and Turn Undead prepare 25 for Insect and Undead respectively,
-then consume the ordinary save without halving. Wrong-type Spray skips
-`attack2`; wrong-type Turn Undead enters it with zero, so draws no save and
-does not wake Sleep. **Evidence: Reference only** (`attack`, `attack2`).
+then consume the ordinary save without halving. Against any other type both enter
+`attack2` with zero: no save, no waking, and the miss cue. **Evidence: DOS static,
+high confidence (M123)**, `0x2cf30..0x2cf9c`; the pin skips `attack2` for Spray
+([evidence](../original-quirks.md#sv-insect-spray-miss)).
 Both use group range; Insect Spray uses Spray (`pow10.icn`), sound FX17, while
 Turn Undead uses Energy Blast (`pow13.icn`), sound FX18.
 
@@ -777,9 +784,11 @@ The pin rejects all weapon IDs at least 34 and retains its previously
 documented attribute-material pricing difference.
 
 All three item spells share the item action's empty-category test, made
-before the row prompt (`0x311c8..0x3120c`): an empty Misc category keeps
-Items open, any other empty category closes it (`0x3b8aa`) like the later
-Escape, with the spell still spent and no draw. In Item to Gold, E outside
+before the row prompt (`0x311ae..0x31209`): an empty category, whichever it is,
+returns zero (`0x31fb8`) and Items stays open, so the player can still choose
+another category (`0x3b3e4..0x3b3f1` closes only on result 2). The pin closes
+Items outside Misc and loses the spell
+([empty category](../original-quirks.md#sv-empty-category-stays-open)). In Item to Gold, E outside
 Misc reaches the same action as G with the Equip prompt index 0
 (`0x3b34d..0x3b36b`, `0x3b247`); Enchant's E uses index 4. Same as pin.
 

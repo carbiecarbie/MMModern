@@ -233,7 +233,7 @@ extern "C" int wrappedPlay(const Application *app,const XeenGameplayServices &or
                         party->encounterContext->day==8 && party->encounterContext->minutes==templeArrivalMinutes &&
                         party->purse->gold==800 && party->roster.at(6).currentHp==-28 &&
                         party->roster.at(6).currentSp==27 && party->roster.at(6).conditions[13] &&
-                        woundedMember()==1 && party->roster.at(18).currentHp==16 && party->roster.at(18).currentSp==0,
+                        woundedMember()==1 && party->roster.at(18).currentHp==17 && party->roster.at(18).currentSp==0,
                         "M43 restored original refusal A baseline differs");
                 else if(stage=="depleted" || stage=="depleted-unpaid" || stage=="depleted-training")
                     check(position->mapId==XeenMapIdentity(28) && position->x==8 && position->y==4 &&
@@ -297,7 +297,7 @@ extern "C" int wrappedPlay(const Application *app,const XeenGameplayServices &or
                 "M49 paid resurrection differs from the original rule");
             std::cerr<<"M49 PAID RESURRECTION owner "<<unsigned(owner)<<" price "<<resurrection->result.price<<'\n';});
         inspect([&]{check(woundedMember()==1 && party->party.activeRosterIds()[1]==18 &&
-                party->roster.at(18).currentHp==16 && party->roster.at(18).currentSp==0,"Temple patient index/HP/SP literals");
+                party->roster.at(18).currentHp==17 && party->roster.at(18).currentSp==0,"Temple patient index/HP/SP literals");
             *healIndex=1;*initialHeal=expectedTemple(18,30,48,0,420,390);});
         steps.push_back([&]{act(SelectMemberAction{*healIndex});return true;});action(DialogKeyAction{'h'});
         steps.push_back([&]{return party->purse->gold==initialHeal->result.goldAfter;});

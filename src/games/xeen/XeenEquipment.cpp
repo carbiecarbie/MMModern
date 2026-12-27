@@ -118,6 +118,13 @@ XeenEquipmentResult xeenSetEquipment(XeenPartyState &party, std::size_t activeIn
 			const bool melee = category == Category::Weapons && candidateFrame != 4;
 			result.conflict = firstConflict(character, category, melee ? 1 : candidateFrame,
 				melee ? 13 : candidateFrame);
+			// DOS shows no notice when the item in the way is the one already worn
+			// (0x379aa..0x379b2).
+			if (result.conflict && result.conflict->category == category &&
+					result.conflict->physicalSlot == physicalSlot) {
+				result.conflict.reset();
+				return refuse(Status::NoChange);
+			}
 			if (result.conflict) return refuse(Status::Conflict);
 		}
 		if (category == Category::Weapons && candidateFrame == 13)

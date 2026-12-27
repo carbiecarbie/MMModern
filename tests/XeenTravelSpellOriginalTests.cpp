@@ -201,7 +201,7 @@ void presentation(Inputs &in) {
         // Window 10 (cast window, corners and statue) lies under the learned dialog only.
         if(spell==44)check(same(learned,item,{0,0,320,146}),"Item Beacon differs from learned window 10 presentation");
         else check(same(learned,item,{24,0,215,146}),"Item travel dialog kept the inventory underneath");
-        if(spell==69)check(same(learned,item,{52,149,268,198}),"Item Teleport prompt differs from learned");
+        if(spell==69)check(same(learned,item,{52,149,268,197}),"Item Teleport prompt differs from learned");
     }
     // Town Portal uses window 20, Rect(72,37,248,163) (TownPortal::execute),
     // and Input::show centers its one-digit field at x 160 on the last row.

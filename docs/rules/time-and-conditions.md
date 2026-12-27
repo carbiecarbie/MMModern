@@ -142,7 +142,8 @@ and current cell overrides participate in the forward-word check.
 
 ## Calendar and kinds of time advance
 
-**Evidence: Reference only.** Source: [Party::changeTime/addTime][party].
+**Evidence: DOS static, high confidence (M123, 2026-12-27)** (`0x2533e`, `0x263b3`), equal
+to the pin. Source: [Party::changeTime/addTime][party].
 Time is measured in minutes, with 1,440 minutes per day and 100 days per
 year. Internal days range 0-99. Midnight subtracts 1,440, increments day,
 and wraps day 100 to 0 while incrementing year. Dawn is 05:00 (minute 300);
@@ -342,12 +343,14 @@ character calculation, not to this additive condition table.
 
 ## Per-call recovery checks
 
-**Evidence: Reference only.** Sources: [Party::changeTime][party],
-[Character::charSavingThrow][character]. After calendar/dawn processing,
+**Evidence: DOS static, high confidence (M123, 2026-12-27)** (`0x25619..0x2568f`). DOS
+draws 1..3 and 1..5 where the pin draws `U(0,2)` and `U(0,4)`: same odds.
+Sources: [Party::changeTime][party], [Character::charSavingThrow][character]. After calendar/dawn processing,
 for every active member:
 
 - If Confused, draw `U(0,2)`. On 1, perform the physical character save:
-  `V = statBonus(effective Luck) + L`, draw `U(1,V+20)`, pass at `<= V`.
+  `V = statBonus(2 * effective Luck) + L`, draw `U(1,V+20)`, pass at `<= V`
+  ([doubled Luck](../original-quirks.md#sv-physical-save-double-luck)).
   Success clears Confused; failure decrements it by one. Other first-draw
   values leave it unchanged. This is not the monster's resource-ID save.
 - If Paralyzed, draw `U(0,4)`; on 1 decrement by one. No second save.
@@ -361,7 +364,8 @@ MMModern's validation is not evidence of a DOS clamp.
 
 ## Dawn and temporary effects
 
-**Evidence: Reference only** for the dawn mode/latch control flow;
+**Evidence: DOS static, high confidence (M123, 2026-12-27)** for the dawn mode/latch
+control flow (`0x26416..0x2648a`);
 **DOS static (retained)** confirms the temporary-reset field selection in
 the direct-year Event path (`0x2329c`, `0x21043`, `0x1e828`) and Weak
 increment (`0x26452`). Sources: [Party::addTime/resetTemps][party].

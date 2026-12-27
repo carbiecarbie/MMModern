@@ -20,18 +20,19 @@ XeenTextRenderOptions XeenEventPresenter::optionsFor(
     case XeenPresentationKind::RewardGeneration: break;
     case XeenPresentationKind::RewardWarning:
     case XeenPresentationKind::RewardReceipt:
-        o.bounds={234,8,312,138};o.windowBounds={226,0,320,146};
+        o.bounds={234,8,311,138};o.windowBounds={226,0,319,146};
         o.drawWindow=true;break;
     case XeenPresentationKind::DeferredAudio:
-        o.windowBounds={52,149,268,198};o.drawWindow=true;
-        o.bounds={60,157,260,190};break;
+        o.windowBounds={52,149,268,197};o.drawWindow=true;
+        o.bounds={60,157,260,189};break;
     case XeenPresentationKind::CharacterSelection:
-        o.windowBounds={225,74,320,154};o.drawWindow=true;
-        o.bounds={233,82,312,146};break;
+        // Window 36 opens under the compact NPC window (DOS table 0x3dc46/0x3dca6).
+        o.windowBounds={225,93,319,173};o.drawWindow=true;
+        o.bounds={233,101,311,165};break;
     case XeenPresentationKind::NothingHere:
     case XeenPresentationKind::CenteredMessage:
-        o.windowBounds={225,140,320,199};o.drawWindow=true;
-        o.bounds={233,148,312,191};break;
+        o.windowBounds={225,140,319,199};o.drawWindow=true;
+        o.bounds={233,148,311,191};break;
     case XeenPresentationKind::BottomWindowMessage:
     case XeenPresentationKind::BottomWindowTwoLines:
         o.windowBounds={0,143,320,199};o.drawWindow=true;
@@ -167,7 +168,7 @@ IndexedFrame XeenEventPresenter::drawWord(const IndexedFrame &base) const {
     }
     XeenTextRenderOptions o;o.originalControls=true;o.drawWindow=true;
     // Original window 6: a 200-pixel input field within the dialog's inner margins.
-    o.windowBounds={52,149,268,198};o.bounds={60,157,260,190};o.x=60;o.y=157;
+    o.windowBounds={52,149,268,197};o.bounds={60,157,260,189};o.x=60;o.y=157;
     const auto title=_request.word->marker==55 || _request.word->titleText?_request.title:std::string(_dosText->scalar("WHATS_THE_PASSWORD"));
     const auto prompt=xeenDialogFormat(_dosText->scalar("WORD_INPUT_WINDOW"),{title})+"\3l\t000\4" "200\3c";
     return _wordInput.render(base,_font,prompt,o);
@@ -278,8 +279,8 @@ XeenTextRenderResult XeenEventPresenter::drawSelection(const IndexedFrame &base,
 		const XeenPresentationRequest &request) const {
 	XeenTextRenderOptions options;
 	options.originalControls=true;options.drawWindow=true;options.stopAtBottom=true;
-	options.bounds={233,82,312,146};options.windowBounds={225,74,320,154};
-	options.x=233;options.y=82;
+	options.bounds={233,101,311,165};options.windowBounds={225,93,319,173};
+	options.x=233;options.y=101;
 	return _renderer.render(base,request.text,options);
 }
 
@@ -301,27 +302,43 @@ XeenPresentationUpdate XeenEventPresenter::present(const IndexedFrame &base,
 		const auto end = drawText(base, previous.request, previous.start);
 		start = TextCursor{end.writeX, end.writeY, end.writeSize, end.writeColor, end.writeAlignment};
 	}
-	_underlay = base;
+	std::optional<IndexedFrame> reopened;
+	if(request.kind==XeenPresentationKind::NpcAcknowledgment || request.kind==XeenPresentationKind::WordInput) {
+        // A new NPC takes over window 40 and, with Text off, closes window 11
+        // (DOS 0x257ac); the word prompt closes window 40 (0x23faf).
+        const auto closed=std::remove_if(_layers.begin(),_layers.end(),[&](const auto &layer) {
+            return retainedCompactNpc(layer.request) ||
+                (request.npcBodyHidden && layer.request.kind==XeenPresentationKind::MainWindowMessage);
+        });
+        if(closed!=_layers.end()) {
+            // `base` still shows the closed windows: draw what lay under them.
+            _layers.erase(closed,_layers.end());
+            reopened=rebase(IndexedFrame(_bottom));
+        }
+    }
+    if(_layers.empty() && !reopened)_bottom=base;
+    const auto &under=reopened?*reopened:base;
+	_underlay = under;
 	_request = request;
 	_layers.push_back({request, retainedNpcPage, start});
 	_page = retainedNpcPage;
 	_diagnostics.clear();
 	if(request.kind==XeenPresentationKind::NumericChoice) {
-        _pages={drawNumeric(base,request)};
+        _pages={drawNumeric(under,request)};
     } else if(request.kind==XeenPresentationKind::WordInput || request.kind==XeenPresentationKind::ArenaNumber) {
-        _wordInput.clear();_wordInput.begin();_pages={drawWord(base)};
+        _wordInput.clear();_wordInput.begin();_pages={drawWord(under)};
     } else if (request.kind == XeenPresentationKind::NpcAcknowledgment) {
 		_npcTiming = {};
-		layoutNpc(base, request);
+		layoutNpc(under, request);
 		startNpcPage();
 	} else if (request.kind == XeenPresentationKind::CharacterSelection) {
-		const auto rendered = drawSelection(base, request);
+		const auto rendered = drawSelection(under, request);
 		_pages = rendered.pages;
 		_diagnostics = rendered.diagnostics;
 	} else if (request.kind == XeenPresentationKind::Confirmation) {
-		_pages = {drawConfirmation(base, request)};
+		_pages = {drawConfirmation(under, request)};
 	} else {
-		const auto rendered = drawText(base, request, start);
+		const auto rendered = drawText(under, request, start);
 		_pages = rendered.pages;
 		_diagnostics = rendered.diagnostics;
 	}
@@ -459,6 +476,7 @@ XeenPresentationUpdate XeenEventPresenter::handle(const PlayerAction &action, bo
 IndexedFrame XeenEventPresenter::finishPresentation() {
 	if (!_active) return _frame; // handle() and respond() may finish the same request.
 	_active = false;
+	if (retainCompactNpc()) return _frame;
 	if (_request.kind == XeenPresentationKind::NumericChoice || _request.kind == XeenPresentationKind::ArenaNumber || _request.kind == XeenPresentationKind::WordInput || _request.kind == XeenPresentationKind::NpcAcknowledgment ||
 			_request.kind == XeenPresentationKind::RewardWarning ||
 			_request.kind == XeenPresentationKind::RewardReceipt ||
@@ -471,12 +489,32 @@ IndexedFrame XeenEventPresenter::finishPresentation() {
 	return _frame;
 }
 
+bool XeenEventPresenter::retainedCompactNpc(const XeenPresentationRequest &request) {
+    return request.npc && request.npcBodyHidden && request.npc->confirmationMode!=2 &&
+        request.response==XeenPresentationResponseRequirement::Presented;
+}
+
+bool XeenEventPresenter::retainCompactNpc() {
+    // With Text off, dismissing an NPC leaves window 40 open until the Event
+    // run ends (DOS 0x25baf..0x25ca7, CloseAll 0x28e92). Its CD is stopped,
+    // so the portrait rests on frame zero.
+    if(_layers.empty())return false;
+    auto &request=_layers.back().request;
+    if(!request.npc || !request.npcBodyHidden || request.npc->confirmationMode==2)return false;
+    if(retainedCompactNpc(request))return true;
+    request.response=XeenPresentationResponseRequirement::Presented;request.speechNotice.clear();
+    _layers.back().page=0;_npcTiming={};
+    layoutNpc(_underlay,request);_frame=drawNpcPage(request,0);
+    return true;
+}
+
 IndexedFrame XeenEventPresenter::dismissSelection() {
 	// Mode 2 returns with its art alive until Event cleanup (DOS 0x25aa3,
 	// 0x291a9). Every following prompt shares that retained location layer.
 	if (!_layers.empty() && _layers.back().request.npc &&
 			_layers.back().request.npc->confirmationMode == 2)
 		return _frame;
+	if (retainCompactNpc()) return _frame;
 	if (!_layers.empty() && _layers.back().request.kind == XeenPresentationKind::NpcAcknowledgment)
 		return discardNpc();
 	if (!_layers.empty() && _layers.back().request.kind == XeenPresentationKind::CharacterSelection) {
@@ -497,6 +535,7 @@ IndexedFrame XeenEventPresenter::rebase(const IndexedFrame &base) {
 	if (!base.isValid())
 		throw std::invalid_argument("invalid Xeen presentation base");
 	IndexedFrame current = base;
+	_bottom = base;
 	for (const auto &layer : _layers) {
 		_underlay = current;
 		if (layer.request.kind == XeenPresentationKind::NpcAcknowledgment) {
@@ -582,7 +621,8 @@ IndexedFrame XeenEventPresenter::drawNpcPage(const XeenPresentationRequest &requ
 	auto frame = _pages.at(page);
     drawNpcPortrait(frame,request);
 	// Confirmation mode 0 adds the Yes/No buttons after the last page's text.
-	if (request.npc->confirmationMode == 0 && page + 1 == _pages.size())
+	if (request.response == XeenPresentationResponseRequirement::YesNo &&
+			request.npc->confirmationMode == 0 && page + 1 == _pages.size())
 		frame = drawConfirmation(frame, request);
 	if(!request.speechNotice.empty()) {
         XeenPresentationRequest notice;notice.kind=XeenPresentationKind::DeferredAudio;notice.text=request.speechNotice;
@@ -613,7 +653,8 @@ IndexedFrame XeenEventPresenter::discardNpc() {
 	if (!_layers.empty() && _layers.back().request.kind == XeenPresentationKind::NpcAcknowledgment) {
 		_layers.pop_back();
 		_active = false;
-		_frame = _underlay;
+		// `_underlay` can belong to a window opened above a retained NPC.
+		rebase(IndexedFrame(_bottom));
 		_npcTiming = {};
 	}
 	return _frame;

@@ -351,6 +351,7 @@ void m73Spells() {
         const bool halves=spell==S::Sparks || spell==S::ToxicCloud;
         check(cast.damage==(passes?(halves && save<=6?base/2:base):0) && rng.position()==tape.size() &&
             cast.status==(passes && base?A::Physical:A::DragonSleep),"Damage formula/species/save/wake tape differs");
+        check(cast.miss==(passes && !base && (spell==S::InsectSpray || spell==S::TurnUndead)),"Wrong species must enter the zero-damage miss");
         const auto cost=XeenLearnedSpellRules::cost(unsigned(spell),level);
         check(cost.sp==(spell==S::Sparks?level:spell==S::ToxicCloud?4u:5u) && cost.gems==(spell==S::TurnUndead?2u:1u),"Damage cost differs");
     }

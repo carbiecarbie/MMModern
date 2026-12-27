@@ -111,7 +111,7 @@ void native(Inputs &in,bool smith) {
         handler.completeInputHandoff=[&](const auto &origin){f.flow->completeInputHandoff(origin);};
         handler.framePresented=[&](const auto &frame){f.flow->framePresented(frame,true);shown=frame;};
         handler.beginCycle=[&](auto){check(++cycles<400,"native service input loop bound");f.flow->beginCycle(++f.cycle);};
-        handler.drawButton=[&](auto &frame,const InputButton &b){++feedback;check(b.frame==0,"service button normal frame differs");
+        handler.drawButton=[&](auto &frame,const InputButton &b){++feedback;check(b.frame==(smith?0:2),"service button normal frame differs");
             f.flow->drawDialogSprite(frame,b.resource,b.pressedFrame(),b.x,b.y);};
         handler.withPresentedInput=[&](const auto &action,auto input,const auto &origin)->std::optional<IndexedFrame>{
             ++dispatches;check(dispatches==1,"held/batched service input duplicated intent");return f.flow->handle(action,input,origin);};

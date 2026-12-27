@@ -94,7 +94,7 @@ void consumers() {
     {
         XeenGameplayContext context;context.effects[XeenPartyEffect::PowerShield]=3;context.lightAndResistances[2]=4;
         monster={};monster.raw[24]=1;monster.raw[25]=3;monster.raw[26]=1;monster.raw[28]=20;monster.raw[29]=2;monster.raw[30]=5;
-        XeenCombatRandom random(std::vector<D>{{1,20,20},{1,25,1},{1,40,40},{1,25,25}});
+        XeenCombatRandom random(std::vector<D>{{1,20,20},{1,30,1},{1,40,40},{1,30,11}});
         XeenEnemyAttackCandidate attack(c,in,monster,610,63,{},XeenActorStatus::Physical,context);finish(attack,random);
         check(attack.result.damage==3 && attack.characters[0].conditions[3]==1 && random.position()==4,"Positive shielded monster damage retains secondary save after shield");
         c[0].conditions[8]=1;monster.raw[29]=0;monster.raw[31]=5;context.effects[XeenPartyEffect::PowerShield]=20;
@@ -110,7 +110,7 @@ void consumers() {
         in[0].resistances->firePermanent=in[0].resistances->electricalPermanent=in[0].resistances->coldPermanent=10;
         in[0].poisonResistance=XeenAttributeValue{10,0};
         XeenGameplayContext context;context.lightAndResistances[type]=4;context.effects[XeenPartyEffect::PowerShield]=shield;
-        XeenCombatRandom random(std::vector<D>{{1,20,20},{1,25,1},{1,50,1},{1,50,50}});
+        XeenCombatRandom random(std::vector<D>{{1,20,20},{1,30,1},{1,50,1},{1,50,50}});
         XeenEnemyAttackCandidate attack(c,in,monster,610,63,{},XeenActorStatus::Physical,context);finish(attack,random);
         check(!attack.result.damage && !attack.characters[0].conditions[3] && random.position()==4,"Monster protection/save/shield order and suppressed secondary save");
         XeenDamageProtection protection;protection.resistances[type-2]=4;protection.powerShield=shield;

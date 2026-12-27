@@ -147,6 +147,14 @@ M83 follows the installed digital driver and CD rules:
   (`0xd4d0 -> 0x3da87`, exploration table `0xd63c`). The pin also has no
   F8 speech binding. [Decision](original-quirks.md#dev-cd-f8-omitted).
   M83 Part B; approved DOS omission; master not rechecked.
+- **Text-off portraits stay.** With Text off, an NPC's portrait stays after the
+  answer until the Event ends; ScummVM removes it at once.
+  [Evidence](original-quirks.md#sv-textoff-npc-window-stays). Pin: differs; master not rechecked.
+- **Window sizes and centered text.** The right-hand windows end one pixel before
+  the edge of the screen, the "who will" window sits lower, and centered text
+  rounds to the right by a pixel.
+  [Windows](original-quirks.md#sv-window-sizes),
+  [text](original-quirks.md#sv-centered-text-rounding). Pin: differs; master not rechecked.
 - **Compact Text-off NPC window.** DOS uses the upper-right window 40
   rather than the pin's full-screen window-40 definition.
   [Geometry evidence](original-quirks.md#sv-cd-textoff-window).
@@ -264,6 +272,17 @@ M83 follows the installed digital driver and CD rules:
   a damage-stage save. The call difference is confirmed; its audible result
   remains unplayed. **Implemented (M74 Part B)**; M82 includes the shared FX6 miss cue.
   [Evidence](original-quirks.md#sv-holy-word-miss). Pin: differs; master not rechecked.
+  Insect Spray against anything but an insect does the same (M123).
+- **Weak hits.** A hit whose strength and weapon add up to less than 1 does no
+  damage in the original; ScummVM always takes at least 1 hit point.
+  [Evidence](original-quirks.md#sv-weak-hit-zero). Pin: differs; master not rechecked.
+- **Speed 0.** A character or monster whose Speed fell to 0 still gets a turn, the
+  last of the round. In ScummVM it never acts.
+  [Evidence](original-quirks.md#sv-speed-zero-acts). Pin: differs; master not rechecked.
+- **Luck in saving throws.** The original doubles Luck in the save against a
+  monster's special attacks, against the first half of its magical damage, and to
+  recover from Confusion. ScummVM uses Luck once, so characters resist less often.
+  [Evidence](original-quirks.md#sv-physical-save-double-luck). Pin: differs; master not rechecked.
 - **Energy Blast damage.** DOS rolls 2–6 once per cast and multiplies by
   current caster level; the pin uses fixed twice the level. MMModern keeps
   that preparation draw even at level zero and with no target, before the
@@ -350,6 +369,13 @@ M83 follows the installed digital driver and CD rules:
 
 ## Items and treasure
 
+- **Empty item categories.** Pressing an item action on an empty category does
+  nothing in the original. ScummVM closes the item screen unless the category is
+  Miscellaneous, and an Enchant Item, Recharge Item or Item to Gold spell is lost.
+  [Evidence](original-quirks.md#sv-empty-category-stays-open). Pin: differs; master not rechecked.
+- **Equipping a worn item** shows nothing in the original; ScummVM asks the player
+  to remove the item to equip it.
+  [Evidence](original-quirks.md#sv-equip-worn-item). Pin: differs; master not rechecked.
 - **Loading leaves dormant loot in the running DOS process.** Pending loot is
   absent from DOS saves. Loading clears its currency/readiness but retains the
   current staged items, even if acquired after that save; a fresh launch starts
@@ -531,6 +557,9 @@ against the pin; master was not rechecked.
   bonus; ScummVM reads another table out of range, so buying, selling and
   repairing these items cost a different amount.
   [Evidence](original-quirks.md#sv-attribute-material-price). Master: differs.
+- **Bronze prices.** Bronze takes a quarter off the price; ScummVM charges only a
+  quarter of it.
+  [Evidence](original-quirks.md#sv-bronze-price). Pin: differs; master not rechecked.
 - **Fix and Identify prompts** appear swapped in ScummVM, whose English text
   orders the two verbs unlike the CD.
   [Evidence](original-quirks.md#sv-fix-identify-order). Master: differs.

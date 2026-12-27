@@ -1340,7 +1340,7 @@ void partBVernGuild(Inputs &in) {
  check(pending.pendingPresentation->request.verbIndex==21 && pending.pendingPresentation->request.textIndex==41,"Vern selection text changed");
  const auto &request=pending.pendingPresentation->request;
  XeenTextRenderOptions who;who.originalControls=true;who.drawWindow=true;who.stopAtBottom=true;
- who.bounds={233,82,312,146};who.windowBounds={225,74,320,154};who.x=233;who.y=82;
+ who.bounds={233,101,311,165};who.windowBounds={225,93,319,173};who.x=233;who.y=101;
  const auto originalWho=XeenTextRenderer(in.font).render(f.flow->frame(),xeenDialogFormat(in.assets.uiText().scalar("WHO_WILL"),
   {request.text,in.assets.uiText().table("WHO_ACTIONS").at(*request.verbIndex),std::to_string(request.members.size())}),who);
  check(originalWho.diagnostics.empty(),"Vern original WhoWill control stream");

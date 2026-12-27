@@ -227,8 +227,8 @@ void panelControls(XeenAssetSource &assets,const XeenFontFormat &font) {
  const auto retired=dev.flow.frame().presentation();dev.key(27);check(!dev.flow.current() && !dev.flow.acceptsInput(retired),"panel Escape invalidates input");
  Driver cursorFlow(services());cursorFlow.key('a');cursorFlow.key('3');cursorFlow.key(13);
  const auto cursorPixels=[&](unsigned glyph) {
-  XeenTextRenderOptions o;o.originalControls=true;o.drawWindow=true;o.windowBounds={52,149,268,198};
-  o.bounds={60,157,260,190};o.x=60;o.y=157;XeenTextRenderer renderer(font);
+  XeenTextRenderOptions o;o.originalControls=true;o.drawWindow=true;o.windowBounds={52,149,268,197};
+  o.bounds={60,157,260,189};o.x=60;o.y=157;XeenTextRenderer renderer(font);
   const auto prompt=renderer.render(assets.snapshot(),std::string(assets.uiText().scalar("NAME_PROMPT")),o);
   o.drawWindow=false;o.x=prompt.writeX;o.y=prompt.writeY;o.size=prompt.writeSize;o.colorIndex=prompt.writeColor;
   return renderer.render(prompt.pages.front(),std::string(1,char(glyph)),o).pages.front().pixels;

@@ -30,7 +30,7 @@ void dailyTimeOracles() {
  c=characters();c[0].conditions[10]=2;c[0].conditions[11]=2;
  // Character physical save: statBonus(Luck 15) + level 3 + 20, no equipment bonus.
  t.minutes=500;
- XeenCombatRandom confusion(std::vector<XeenCombatRandom::Draw>{{0,2,1},{1,25,1},{0,4,1}});
+ XeenCombatRandom confusion(std::vector<XeenCombatRandom::Draw>{{0,2,1},{1,30,1},{0,4,1}});
  XeenConditionTimeCandidate each(t,1,c,in);finish(each,confusion,1);
  check(each.characters[0].conditions[10]==0 && each.characters[0].conditions[11]==1 && confusion.position()==3,
   "Confused and Paralyzed process on every changeTime in active order");

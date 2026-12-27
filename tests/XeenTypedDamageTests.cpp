@@ -79,8 +79,8 @@ void resistanceInputs() {
 	rejects([&]{XeenCharacterRules::damageSaveValue(missing,absent,XeenDamageType::Physical,{610});});
 	rejects([&]{XeenCharacterRules::damageSaveValue(f.characters[0],f.inputs[0],XeenDamageType(7),{610});});
 	f.characters[0].conditions[0]=3;
-	check(XeenCharacterRules::damageSaveValue(f.characters[0],f.inputs[0],XeenDamageType::Physical,{610})==3,
-		"Physical save uses condition-adjusted Luck bonus plus current level");
+	check(XeenCharacterRules::damageSaveValue(f.characters[0],f.inputs[0],XeenDamageType::Physical,{610})==8,
+		"Physical save uses the bonus of twice the condition-adjusted Luck plus current level");
 }
 void damageOrder() {
 	for (unsigned type=0;type<=6;++type) {

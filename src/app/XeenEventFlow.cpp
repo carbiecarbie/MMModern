@@ -2924,9 +2924,13 @@ bool XeenEventFlow::pulseServiceArt(ServiceArtState &state, IndexedFrame &art) {
         _encounter->journeySavePreimage().check();return false; // Keep choice/index for retry.
     }
     if(state.randomBefore && !state.randomPublished) {
+        const bool shown=encounterFrameCurrent();
         try {_encounter->publishServiceAnimationRandom(*state.randomBefore,*state.randomAfter);}
         catch(const std::bad_alloc &) {_encounter->journeySavePreimage().check();return false;}
         state.randomPublished=true;
+        // The pose draw leaves the menu as displayed: its frame keeps accepting
+        // keys, so none is lost while the next animation frame replaces it.
+        if(shown)_encounterFrame=_encounter->ticket();
     }
     art=std::move(candidate);state.index=*state.pendingIndex;state.awaitingFrame=true;
     if(state.pendingDarkside)state.selector=state.pendingDarkside->selector;

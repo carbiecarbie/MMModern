@@ -13,9 +13,11 @@ character's current level is `L = max(permanent level + temporary level, 0)`.
 
 ## Sources and evidence boundaries
 
-**Evidence: Reference only, except the DOS findings explicitly labelled in
-each section.** Source links are pinned, so future
-upstream changes cannot silently change this chapter.
+**Evidence:** each section carries its own label. M123 checked the character,
+player attack, monster attack, initiative and experience rules in the original
+program ([offsets](evidence.md#m123-rules-a-player-feels)); the pinned source
+remains the description they were compared with. Source links are pinned, so
+future upstream changes cannot silently change this chapter.
 
 | Topic | Pinned source and symbols |
 | --- | --- |
@@ -30,7 +32,8 @@ upstream changes cannot silently change this chapter.
 
 ## Attribute bonus, HP, SP and armor class
 
-**Evidence: Reference only.** These formulas use effective attributes, after age,
+**Evidence: DOS static, high confidence (M123, 2026-12-27)**, equal to the pin.
+These formulas use effective attributes, after age,
 equipment, temporary modifiers and conditions. Do not copy ScummVM's condition
 modifier implementation wholesale: retained DOS evidence establishes different
 Insane, In Love, Drunk and unsigned-counter rules; see
@@ -118,7 +121,7 @@ The sheet's base-only variant omits Blessed and temporary AC, but still asks for
 the effective Speed attribute. Combat Block adds a separate hit threshold; it
 does not change this stored or displayed AC formula.
 
-**Implemented (M67), Reference only:** the monster hit threshold, the character
+**Implemented (M67); DOS static, high confidence (M123, 2026-12-27):** the monster hit threshold, the character
 sheet and the injury observations share one equipment scan
 (`XeenCharacterRules::equipmentArmorClass`): `ARMOR_STRENGTHS[id]` plus
 `METAL_LAC[material - 37]` for good equipped metal armor 37-58, plus the AC
@@ -129,7 +132,8 @@ broken gives 6, and material 38 adds 0.
 
 ## A character's melee attack
 
-**Evidence: Reference only.** Symbols: `attack`, `hitMonster`, `getWeaponDamage`,
+**Evidence: DOS static, high confidence (M123, 2026-12-27)**, equal to the pin except
+where marked. Symbols: `attack`, `hitMonster`, `getWeaponDamage`,
 `getMonsterDamage`, `attack2`, `getMonsterResistance`.
 
 The action makes `floor(L / melee attack divisor) + 1` attempts against its
@@ -157,8 +161,10 @@ weapon damage before its hit roll, including attempts that miss.
    the total is at least `monster AC + 10`. DOS compares the total as an
    unsigned 16-bit word, so a negative total hits; the pin compares signed
    ([negative hit totals](../original-quirks.md#sv-hit-total-unsigned)).
-6. On a hit, add `max(B(Might) + weapon damage, 1)` to the action total. On a
-   miss, add zero. Repeat from weapon calculation for the next attempt.
+6. On a hit, add `max(B(Might) + weapon damage, 0)` to the action total. On a
+   miss, add zero. Repeat from weapon calculation for the next attempt. The pin
+   adds at least 1. An action whose hits all add zero ends as a miss
+   ([weak hits](../original-quirks.md#sv-weak-hit-zero)).
 7. Scan all equipped weapons for matching effectiveness counters. Dragon,
    Undead, Golem, Insect, Monsters or Animal effectiveness each multiplies the
    accumulated total by 3 when the monster's type matches. Then apply the
@@ -170,7 +176,7 @@ Its effectiveness scan tests only `frame != 0`, including equipped ranged and ba
 weapons. **DOS static, high confidence:** bad-state gate `0x2e057..0x2e05d`
 skips material but reaches base dice `0x2e0e9..0x2e134`; effectiveness tests
 frame at `0x2c950`, selector at `0x2c96f`, and multiplies at `0x2caed..0x2cb00`.
-**Implemented (M67), Reference only for the order:** `XeenPhysicalPlayerCandidate`
+**Implemented (M67); order confirmed by DOS static (M123):** `XeenPhysicalPlayerCandidate`
 applies the metal hit and damage modifiers, the elemental selector, the
 effectiveness multiplier (once per matching equipped weapon, bad and missile
 weapons included; never in Shoot) and the Slayer Sword bypass below;
@@ -186,7 +192,7 @@ M67 examples (Warrior, level-1 Knight, Accuracy 12, Might 15, monster AC 5):
   total is `0 + 6 + 1 + d20`, so 8 hits exactly; damage `16 + 2 = 18`. In
   Adventurer the weapon amount is 48 and the hit total starts at 12: damage 50.
 - Short sword (2d3) of material 38 (`-6` damage, `-4` hit): dice 1+1 give
-  `-4`, clamped to 0; a hit needs a d20 of 18 and does `max(0 + 2, 1) = 2`.
+  `-4`, clamped to 0; a hit needs a d20 of 18 and does `max(0 + 2, 0) = 2`.
 - Long sword of material 0 with effectiveness counter 4 (Insect) against an
   Insect (type 2): dice 6, `6 + 2 = 8`, tripled to 24; against an Animal 8.
   Two matching equipped weapons give 72; a broken effective weapon still triples.
@@ -239,7 +245,7 @@ The contribution is not multiplied by Adventurer, number of successful attempts,
 or effectiveness. A positive input can therefore be reduced to zero physical
 damage and still do elemental damage. Melee does not draw the monster save.
 
-**Implemented (M67), Reference only:** the candidate publishes the physical
+**Implemented (M67); DOS static, high confidence (M123, 2026-12-27):** the candidate publishes the physical
 share, the elemental share and the total; the monster record supplies the six
 element resistances (`XeenMonsterRecord::elementalResistance`). Presentation
 follows `attack2`/`interface_scene.cpp`: the hit splat is armed only when the
@@ -272,8 +278,7 @@ dice 3 clamps to 0 and draws no save. Effectiveness never applies to Shoot.
 
 **Evidence: DOS static (retained evidence) for the first three rules;
 calibrated DOS static, high confidence (M111 Part 0, 2026-11-03) for the
-selector and physical-cast inventory; Reference only for general pipeline
-context.**
+selector and physical-cast inventory.**
 
 - Monster elemental resistance does not reduce the base damage of elemental
   spells: `getMonsterResistance` starts its spell-path contribution at zero.
@@ -299,7 +304,8 @@ spell behavior.
 
 ## Monster targeting and hit resolution
 
-**Evidence: Reference only, except the rules marked DOS static.** Symbols: both
+**Evidence: DOS static, high confidence (M123, 2026-12-27)**, equal to the pin except
+where marked. Symbols: both
 `doMonsterTurn` overloads. A monster's `numberOfAttacks` repeats target
 selection and resolution; `strikes` is instead the number of damage dice within
 one successful damage application.
@@ -387,16 +393,18 @@ before its secondary save. For any other damage type, the exact order is:
    effect.
 6. Subtract the resulting HP damage, after applying the secondary effect.
 
-A character's Physical save uses `v = B(Luck) + L` and succeeds when
-`R(1, v + 20) <= v` (`0x2d0cd..0x2d101`). An elemental/magical save uses
+A character's Physical save uses `v = B(2 * Luck) + L` and succeeds when
+`R(1, v + 20) <= v` (`0x2d0cd..0x2d101`). The original doubles the effective
+Luck before the bonus table (`0x2d0ee`); the pin does not
+([doubled Luck](../original-quirks.md#sv-physical-save-double-luck)). An elemental/magical save uses
 permanent plus temporary plus equipment resistance `r`, and succeeds when
 `R(1, r + 40) <= r` (`0x2d116..0x2d21d`; the selector maps 1 Magical, 2 Fire,
 3 Electrical, 4 Cold, 5 Poison, 6 Energy to the character's resistance pairs).
 Party protection is a separate subtraction and is not part of `r`. At
 resistance zero the draw still occurs but cannot succeed.
 
-Example: 23 rolled Fire damage against Luck 15 (`+2`) at level 3 (`v = 5`): an
-initial draw of 1..25 at most 5 halves to 11; party Fire protection 3 leaves 8;
+Example: 23 rolled Fire damage against Luck 15 (doubled 30, `+7`) at level 3
+(`v = 10`): an initial draw of 1..30 at most 10 halves to 11; party Fire protection 3 leaves 8;
 with fire resistance 10 a loop draw of 1..50 at most 10 halves to 4, a second
 success to 2, a failure stops; Power Shield 2 leaves 0 and no secondary save is
 drawn. The same 23 with a failed initial save and a failed first loop draw
@@ -453,7 +461,8 @@ per semantic draw, while reconstruction reads retained values. Recipient damage
 holds and sequential sparkles are described under
 [presentation intervals](time-and-conditions.md#synchronous-presentation-intervals).
 
-**Evidence: Reference only.** `Character::subtractHitPoints`, with the reference's
+**Evidence: DOS static, high confidence (M123, 2026-12-27)** (`0x1f812..0x1f8b5`), equal
+to the pin. `Character::subtractHitPoints`, with the reference's
 optional durable-armor extension disabled.
 
 After subtracting damage, HP at least 1 leaves unconscious/death thresholds
@@ -469,7 +478,7 @@ maximum HP 6 therefore breaks equipped armor when dying at -6.
 
 ## Initiative, Block, Run and monster recovery
 
-**Evidence: Reference only.** Sources:
+**Evidence: DOS static, high confidence (M123, 2026-12-27)**, except where marked. Sources:
 [setSpeedTable](https://github.com/scummvm/scummvm/blob/6814ee9ba54582f5b5adcffab49efbbd8f589edd/engines/mm/xeen/combat.cpp#L1084),
 [block and run](https://github.com/scummvm/scummvm/blob/6814ee9ba54582f5b5adcffab49efbbd8f589edd/engines/mm/xeen/combat.cpp#L1593),
 [monsterOvercome](https://github.com/scummvm/scummvm/blob/6814ee9ba54582f5b5adcffab49efbbd8f589edd/engines/mm/xeen/combat.cpp#L792).
@@ -477,7 +486,8 @@ maximum HP 6 therefore breaks equipped armor when dying at -6.
 The speed table sorts combat members and the three front monster slots by
 descending effective Speed/resource speed, without an initiative roll. Ties keep
 insertion order: party members first in combat order, then front monster slots
-0, 1 and 2. Speed zero is omitted from this table. The table alone does not grant
+0, 1 and 2. The order runs down to Speed zero, included
+([Speed 0](../original-quirks.md#sv-speed-zero-acts)); the pin omits it. The table alone does not grant
 an action to a disabled character; action eligibility is handled separately.
 
 **DOS static (2026-10-17), high confidence: re-enabled members.** The
@@ -538,7 +548,8 @@ this opportunity. Disabled movement or characters shooting skips the entire
 opportunity. The bounded DOS check `0x20ca9..0x20cf1` has no HP, lifecycle or
 position filter, calibrated against status +7, species +6 and MOB count `0x9c59`.
 Learned casts and item Use now apply the statuses (M73). Damage saving throws
-also use `<= ID`. **Implemented (M73 Part A), Reference only:** melee, Shoot and existing spells
+also use `<= ID`. **Implemented (M73 Part A); waking is DOS static (`0x2be7a..0x2beab`, M123), the
+frozen monster frames Reference only:** melee, Shoot and existing spells
 wake Sleep/Dragon Sleep on nonzero entry damage, before physical resistance and
 the damage save, even if final damage becomes zero. Misses, failed magic gates
 and zero entry damage do not wake; Beast Master/Hypnotize survive hits. Every
@@ -621,8 +632,9 @@ existing float of flying monsters.
 
 ## Experience and monster treasure
 
-**Evidence: Reference only for the XP division below; the treasure and scripted
-death-hook findings carry their own DOS evidence labels.** Symbols: `giveExperience`, the death branch in
+**Evidence: DOS static, high confidence (M123) for the XP division below
+(`0x2c5b2..0x2c674`); the treasure and scripted death-hook findings carry their
+own DOS evidence labels.** Symbols: `giveExperience`, the death branch in
 `attack2`, `MONSTER_ITEM_RANGES`, `Party::giveTreasure` and `arePacksFull`.
 
 On a kill, XP is divided by the eligible recipient count with integer division.

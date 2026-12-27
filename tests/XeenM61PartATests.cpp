@@ -41,6 +41,7 @@ void prices(const char *root) {
         unsigned value=bases[c][id];
         if(c==3)value+=containers[m];
         else if(m<37)value+=elements[m]*100;
+        else if(m==40)value-=value/4; // DOS; the reference divides by four.
         else if(m<41)value/=m==37?10:m==39?2:4;
         else if(m<59)value*=metal[m-37];
         else value+=attributes[m-59]*100; // DOS table; reference's lookup is invalid.

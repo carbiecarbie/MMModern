@@ -81,7 +81,7 @@ void physical() {
 	for (auto &owner:c) owner.conditions[8]=1;
 	c[5].conditions[13]=1;
 	std::vector<XeenCombatRandom::Draw> tape;
-	for (unsigned n=0;n<6;++n) { tape.push_back({1,10,2});tape.push_back({1,25,25}); }
+	for (unsigned n=0;n<6;++n) { tape.push_back({1,10,2});tape.push_back({1,30,11}); }
 	XeenCombatRandom partyTape(tape);XeenEnemyAttackCandidate all(c,i,profile(15,9),610,0x3f);finish(all,partyTape,1);
 	check(all.result.injuryCount==6 && partyTape.position()==12,"Hates party includes dead targets without selection draws");
 	for (const auto &owner:all.characters) check(owner.currentHp==48 && owner.conditions[8]==1,"Wake precedes Sleep reapplication");
@@ -95,7 +95,7 @@ void physical() {
 	XeenEnemyAttackCandidate ordinary(c,i,profile(3),610,0x3f);finish(ordinary,ordinaryTape);
 	check(ordinary.characters[0].currentHp==47,"Ordinary threshold");
 	c[0].conditions[3]=255;c[0].conditions[8]=1;
-	XeenCombatRandom overflowTape(std::vector<XeenCombatRandom::Draw>{{1,10,1},{1,25,25}});
+	XeenCombatRandom overflowTape(std::vector<XeenCombatRandom::Draw>{{1,10,1},{1,30,11}});
 	XeenEnemyAttackCandidate overflow(c,i,profile(3,5),610,0x3f);finish(overflow,overflowTape);check(overflow.characters[0].conditions[3]==255,"Combat Poison saturates");
 	check(c[0].currentHp==50 && c[0].conditions[3]==255,"Pure overflow does not mutate source");
 }
@@ -297,7 +297,7 @@ void additionalTapes() {
  XeenEnemyAttackCandidate single(c,i,profile(),610,0x3f);finish(single,fallback,1);
  check(single.result.targetOwner==c[2].rosterId && fallback.position()==4,"One surviving fallback still draws [0,0]");
  c=characters();c[0].characterClass=XeenCharacterClass::Cleric;
- XeenCombatRandom critical(std::vector<XeenCombatRandom::Draw>{{1,20,20},{1,10,1},{1,25,25},{1,5,1},{1,10,1},{1,25,5}});
+ XeenCombatRandom critical(std::vector<XeenCombatRandom::Draw>{{1,20,20},{1,10,1},{1,30,11},{1,5,1},{1,10,1},{1,30,10}});
  XeenEnemyAttackCandidate poison(c,i,profile(3,5),610,0x3f);finish(poison,critical,1);
  check(poison.result.injuryCount==2 && poison.characters[0].conditions[3]==1 && poison.characters[0].currentHp==48 && critical.position()==6,"Critical first injury then parameter, equality saves second Poison");
  check(poison.result.injuries[0].beforeAc==2 && poison.result.injuries[0].afterAc==1 && poison.result.injuries[1].beforeAc==1,"Poison injury observation retains pre-special AC and next-application AC");
@@ -487,7 +487,16 @@ void equippedContributions() {
  // Metal 38 (index 1): -4 hit, -6 damage; a negative weapon amount clamps to zero, Might still counts.
  {auto c=knight(false,38,0,2);auto in=in12();
   XeenCombatRandom rng(std::vector<Draw>{{1,3,1},{1,3,1},{1,20,18}});XeenPhysicalPlayerCandidate a(c[0],in[0],monster(),6,610,false,Warrior::Warrior);finish(a,rng,1);
-  check(a.hit && a.damage==2,"Metal 38: 2d3=2-6 clamps to 0, max(0+2,1)=2, hit at 1-4+18");}
+  check(a.hit && a.damage==2,"Metal 38: 2d3=2-6 clamps to 0, 0+2=2, hit at 1-4+18");}
+ // DOS 0x2e18e..0x2e199: weapon plus Might below 1 adds 0, not 1, so a landed blow can do nothing.
+ {for(int die=1;die<=3;++die) {
+   auto c=knight(false,0,0,2);auto in=in12();in[0].might={5,0};
+   const auto roll=std::uint32_t(die);
+   XeenCombatRandom rng(std::vector<Draw>{{1,3,1},{1,3,roll},{1,20,14}});XeenPhysicalPlayerCandidate a(c[0],in[0],monster(),6,610,false,Warrior::Warrior);finish(a,rng,1);
+   check(a.hit && a.damage==std::max(1+die-3,0),"Might 5 (-3): 2d3 minus 3, never raised to 1");}
+  auto c=characters();c[0].characterClass=XeenCharacterClass::Knight;c[0].permanentLevel=1;for(auto &w:c[0].weapons)w={};auto in=in12();in[0].might={12,0};
+  XeenCombatRandom rng(std::vector<Draw>{{1,20,14}});XeenPhysicalPlayerCandidate bare(c[0],in[0],monster(),6,610,false,Warrior::Warrior);finish(bare,rng,1);
+  check(bare.hit && bare.damage==0 && !bare.impact,"Bare hands with Might 12 (+0) land without damage");}
  // Elemental fire 5 (damage 10) once after physical resistance; resistance 100 removes it.
  for(unsigned fire:{0u,50u,100u}) {auto c=knight(false,5);auto in=in12();auto m=monster(25);m.raw[34]=std::uint8_t(fire);
   XeenCombatRandom rng(std::vector<Draw>{{1,3,2},{1,3,2},{1,3,2},{1,20,14}});XeenPhysicalPlayerCandidate a(c[0],in[0],m,6,610,false,Warrior::Warrior);finish(a,rng,1);

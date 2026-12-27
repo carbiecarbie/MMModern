@@ -188,7 +188,7 @@ IndexedFrame drawXeenTreasure(const XeenDosText &text,const IndexedFrame &base,c
         const XeenTreasureDisplay &treasure,std::size_t page,bool warning) {
     const auto stream=warning?xeenDialogFormat(text.scalar("PARTY_FOUND"),{n(treasure.gold),n(treasure.gems)}):
         xeenTreasureText(text,treasure,page);
-    auto frame=render(base,font,stream,{226,0,320,146},{234,8,312,138});
+    auto frame=render(base,font,stream,{226,0,319,146},{234,8,311,138});
     return warning?drawXeenErrorScroll(frame,font,str(text.scalar("BACKPACKS_FULL_PRESS_KEY"))):frame;
 }
 IndexedFrame drawXeenDeathFire(const IndexedFrame &saved,unsigned evenFrame,const XeenDialogSpriteDraw &draw) {
@@ -279,8 +279,8 @@ DialogInput xeenExchangeInput() {
 }
 DialogInput xeenQuickFightInput() {
     DialogInput input;input.keySet="QUICK_FIGHT";partyButtons(input);
-    button(input,242,108,266,128,'n',"train.icn",0);
-    button(input,281,108,305,128,InputKey::Escape,"train.icn",2);
+    button(input,242,108,266,128,'n',"train.icn",2);
+    button(input,281,108,305,128,InputKey::Escape,"train.icn",0);
     input.keys.push_back(InputKey::Enter);return input;
 }
 IndexedFrame drawXeenDismiss(const XeenDosText &text,const IndexedFrame &base,const XeenFontFormat &font,const XeenDialogSpriteDraw &draw) {
@@ -293,8 +293,8 @@ IndexedFrame drawXeenExchange(const XeenDosText &text,const IndexedFrame &base,c
 }
 IndexedFrame drawXeenQuickFight(const XeenDosText &text,const IndexedFrame &base,const XeenFontFormat &font,
         const XeenCharacter &c,std::size_t slot,const XeenDialogSpriteDraw &draw) {
-    auto frame=render(base,font,xeenDialogFormat(text.scalar("QUICK_FIGHT_TEXT"),{xeenLiteralText(c.name),str(text.table("QUICK_FIGHT_OPTIONS").at(c.quickOption))}),{226,0,320,146},{234,8,312,138});
-    if(draw) {draw(frame,"train.icn",0,242,108);draw(frame,"train.icn",2,281,108);}
+    auto frame=render(base,font,xeenDialogFormat(text.scalar("QUICK_FIGHT_TEXT"),{xeenLiteralText(c.name),str(text.table("QUICK_FIGHT_OPTIONS").at(c.quickOption))}),{226,0,319,146},{234,8,311,138});
+    if(draw) {draw(frame,"train.icn",2,242,108);draw(frame,"train.icn",0,281,108);}
     highlight(frame,slot,draw);return frame;
 }
 
@@ -362,7 +362,7 @@ IndexedFrame drawXeenCast(const XeenDosText &text,const IndexedFrame &base,const
     const auto category=XeenLearnedSpellRules::categoryForClass(c.characterClass);
     const auto id=category?XeenLearnedSpellRules::spellForSlot(*category,c.currentSpell):std::nullopt;
     const auto cost=XeenLearnedSpellRules::cost(id.value_or(76),c.currentLevel());
-    auto frame=render(base,font,xeenDialogFormat(text.scalar("CAST_SPELL_DETAILS"),{xeenLiteralText(c.name),names.names[id.value_or(76)],n(cost.sp),n(cost.gems),n(c.currentSp)}),{226,0,320,146},{234,8,312,138});
+    auto frame=render(base,font,xeenDialogFormat(text.scalar("CAST_SPELL_DETAILS"),{xeenLiteralText(c.name),names.names[id.value_or(76)],n(cost.sp),n(cost.gems),n(c.currentSp)}),{226,0,319,146},{234,8,311,138});
     if(draw)for(const auto &hit:xeenCastInput().hits)if(hit.button) {const auto &b=*hit.button;draw(frame,b.resource,b.frame,b.x,b.y);}
     if(draw)draw(frame,"border.icn",52,215,32); // Window 10 covers the right statue.
     highlight(frame,member,draw);return frame;
@@ -397,7 +397,7 @@ IndexedFrame drawXeenSpellConfirm(const IndexedFrame &base,const XeenFontFormat 
     if(draw && !info){draw(frame,"confirm.icn",0,120,133);draw(frame,"confirm.icn",2,176,133);}return frame;
 }
 IndexedFrame drawXeenSpellTarget(const XeenDosText &text,const IndexedFrame &base,const XeenFontFormat &font) {
-    return render(base,font,str(text.scalar("ON_WHO")),{228,106,320,146},{236,114,312,138});
+    return render(base,font,str(text.scalar("ON_WHO")),{228,106,319,146},{236,114,311,138});
 }
 std::vector<std::string> xeenSpellDescriptions(const std::vector<std::uint8_t> &bytes,XeenLanguage language) {
     if(bytes.empty() || bytes.size()>65535)throw std::invalid_argument("Invalid spldesc.bin size");
@@ -486,8 +486,8 @@ DialogInput xeenLocationInput(XeenLocationDialog location) {
         button(input,234,54,308,62,'d');button(input,234,64,308,72,'f');
         button(input,234,74,308,82,'t');button(input,234,84,308,92,'r');
     } else if(location==XeenLocationDialog::Training) {
-        button(input,281,108,305,128,InputKey::Escape,"train.icn",2);
-        button(input,242,108,266,128,'t',"train.icn",0);
+        button(input,281,108,305,128,InputKey::Escape,"train.icn",0);
+        button(input,242,108,266,128,'t',"train.icn",2);
     } else {
         button(input,261,108,285,128,InputKey::Escape,"esc.icn");
         if(location==XeenLocationDialog::Smith) {
@@ -527,8 +527,8 @@ std::string xeenBankText(const XeenDosText &text,const XeenPartyState &p,bool wi
 }
 IndexedFrame drawXeenBankCurrency(const XeenDosText &text,const IndexedFrame &base,const XeenFontFormat &font,
         const XeenPartyState &p,bool withdrawal,const XeenDialogSpriteDraw &draw,bool refresh) {
-    auto frame=render(base,font,xeenBankText(text,p,withdrawal),{226,26,320,146},{234,34,312,138});
-    if(refresh)frame=render(frame,font,xeenBankText(text,p,withdrawal,true),{226,26,320,146},{234,34,312,138},false);
+    auto frame=render(base,font,xeenBankText(text,p,withdrawal),{226,26,319,146},{234,34,311,138});
+    if(refresh)frame=render(frame,font,xeenBankText(text,p,withdrawal,true),{226,26,319,146},{234,34,311,138},false);
     if(draw)for(const auto &hit:xeenBankInput().hits)if(hit.button) {
         const auto &b=*hit.button;draw(frame,b.resource,b.frame,b.x,b.y);
     }
@@ -541,7 +541,7 @@ IndexedFrame drawXeenBankAmount(const XeenDosText &text,const IndexedFrame &base
     // NumericInput in window 35 clears 77 pixels, centers only the digits,
     // then draws its cursor at the resulting write position.
     XeenTextRenderOptions options;options.originalControls=true;
-    options.bounds={234,34,312,138};options.x=234;options.y=34;
+    options.bounds={234,34,311,138};options.x=234;options.y=34;
     auto result=XeenTextRenderer(font).render(base,str(text.scalar("AMOUNT"))+"\x03l\t000\x04" "077\x03" "c"+digits,options);
     if(result.pages.size()!=1 || !result.diagnostics.empty())throw std::runtime_error("Original Bank amount layout overflow");
     options.x=result.writeX;options.y=result.writeY;options.size=result.writeSize;options.colorIndex=result.writeColor;
@@ -619,7 +619,7 @@ IndexedFrame drawXeenLocation(const XeenDosText &text,const IndexedFrame &base,c
     // transparent ornaments overlap the scene rectangle, including speech.
     if(draw)CloudsUiComposer::drawBorder(p,[&](const char *name,unsigned index,int x,int y){draw(frame,name,index,x,y);});
     frame=render(frame,font,location==XeenLocationDialog::Temple && templePrices ?
-        xeenTempleText(text,p,member,*templePrices,templeBlessed):xeenLocationText(text,location,p,member,map,templeBlessed,tavernStatus),{226,0,320,146},{234,8,312,138});
+        xeenTempleText(text,p,member,*templePrices,templeBlessed):xeenLocationText(text,location,p,member,map,templeBlessed,tavernStatus),{226,0,319,146},{234,8,311,138});
     if(draw) for(const auto &hit:xeenLocationInput(location).hits) if(hit.button) {
         const auto &b=*hit.button;draw(frame,b.resource,b.frame,b.x,b.y);
     }
@@ -678,7 +678,7 @@ std::string xeenCombatPanelText(const XeenDosText &text,const std::array<XeenCom
 }
 IndexedFrame drawXeenCombatPanel(const XeenDosText &text,const IndexedFrame &base,const XeenFontFormat &font,
         const std::array<XeenCombatPanelRow,3> &rows,std::optional<unsigned> selected,const XeenDialogSpriteDraw &draw) {
-    auto frame=render(base,font,xeenCombatPanelText(text,rows),{225,1,320,73},{233,9,312,65});
+    auto frame=render(base,font,xeenCombatPanelText(text,rows),{225,1,319,73},{233,9,311,65});
     const auto targets=text.combatTargets();
     if(selected && *selected<3 && draw)draw(frame,"combat.icn",32,233,int(targets.top+targets.stride**selected));
     return frame;
@@ -871,10 +871,10 @@ IndexedFrame drawXeenPopup(const IndexedFrame &base,const XeenFontFormat &font,c
     const auto b=popup.bounds;return render(base,font,popup.text,b,{b.left+8,b.top+8,b.right-8,b.bottom-8});
 }
 IndexedFrame drawXeenErrorScroll(const IndexedFrame &base,const XeenFontFormat &font,const std::string &message,bool startupColors) {
-    return render(base,font,"\x03" "c\v010\t000"+message,{52,149,268,198},{60,157,260,190},true,startupColors);
+    return render(base,font,"\x03" "c\v010\t000"+message,{52,149,268,197},{60,157,260,189},true,startupColors);
 }
 IndexedFrame drawXeenErrorScroll(const XeenDosText &text,const IndexedFrame &base,const XeenFontFormat &font,const std::string &message) {
-    return render(base,font,xeenDialogFormat(text.scalar("ERROR_SCROLL"),{message}),{52,149,268,198},{60,157,260,190});
+    return render(base,font,xeenDialogFormat(text.scalar("ERROR_SCROLL"),{message}),{52,149,268,197},{60,157,260,189});
 }
 IndexedFrame drawXeenConfirm(const IndexedFrame &base,const XeenFontFormat &font,const std::string &message,bool large,const XeenDialogSpriteDraw &draw,bool startupColors,bool stopAtBottom) {
     auto frame=render(base,font,message,large?XeenTextRect{65,23,250,163}:XeenTextRect{99,59,237,141},large?XeenTextRect{73,31,242,155}:XeenTextRect{107,67,229,133},true,startupColors,stopAtBottom);
@@ -886,7 +886,7 @@ IndexedFrame drawXeenItemSelection(const XeenDosText &text,const IndexedFrame &b
     if(draw) draw(frame,"esc.icn",0,235,111);return frame;
 }
 IndexedFrame drawXeenItemTarget(const XeenDosText &text,const IndexedFrame &base,const XeenFontFormat &font) {
-    return render(base,font,str(text.scalar("ON_WHO")),{228,106,320,146},{236,114,312,138});
+    return render(base,font,str(text.scalar("ON_WHO")),{228,106,319,146},{236,114,311,138});
 }
 std::string xeenBackpackFull(const XeenDosText &text,XeenInventoryCategory category,const std::string &name) {
     return xeenDialogFormat(text.table("CATEGORY_BACKPACK_IS_FULL").at(static_cast<unsigned>(category)),{name});

@@ -33,8 +33,8 @@ IndexedFrame XeenEventFlow::drawTravelDialog(const IndexedFrame &base) const {
         XeenTextRenderOptions options;options.originalControls=true;options.drawWindow=true;
         const bool beacon=ui.spell==XeenLearnedSpell::LloydsBeacon;
         // TownPortal::execute and LloydsBeacon::execute: windows[20] and [10].
-        options.windowBounds=beacon?XeenTextRect{226,0,320,146}:XeenTextRect{72,37,248,163};
-        options.bounds=beacon?XeenTextRect{234,8,312,138}:XeenTextRect{80,45,240,155};options.x=options.bounds.left;options.y=options.bounds.top;options.stopAtBottom=true;
+        options.windowBounds=beacon?XeenTextRect{226,0,319,146}:XeenTextRect{72,37,248,163};
+        options.bounds=beacon?XeenTextRect{234,8,311,138}:XeenTextRect{80,45,240,155};options.x=options.bounds.left;options.y=options.bounds.top;options.stopAtBottom=true;
         const auto text=beacon?xeenDialogFormat(dosText().scalar("LLOYDS_BEACON"),{ui.names[0],std::to_string(c.lloydX),std::to_string(c.lloydY)}):
             xeenDialogFormat(dosText().scalar("TOWN_PORTAL"),{ui.names[0],ui.names[1],ui.names[2],ui.names[3],ui.names[4]});
         // Window 10 redraws the protection corners and covers the right statue,
@@ -64,7 +64,7 @@ IndexedFrame XeenEventFlow::drawTravelDialog(const IndexedFrame &base) const {
         return frame;
     }
     XeenTextRenderOptions options;options.originalControls=true;options.drawWindow=true;
-    options.windowBounds={52,149,268,198};options.bounds={60,157,260,190};options.x=60;options.y=157;
+    options.windowBounds={52,149,268,197};options.bounds={60,157,260,189};options.x=60;options.y=157;
     const auto prompt=xeenDialogFormat(dosText().scalar("HOW_MANY_SQUARES"),
         {dosText().table("DIRECTION_TEXT").at(unsigned(XeenDirection(_camera.direction)))});
     auto frame=_travelUi->digits.render(base,_inventoryFont,prompt,options);
@@ -202,10 +202,10 @@ IndexedFrame XeenEventFlow::handleSpellItems(const PlayerAction &action,std::uin
             equip=ui.spell==XeenLearnedSpell::ItemToGold && key=='e' && !misc;
             !ui.choosing && (equip || key==(ui.spell==XeenLearnedSpell::EnchantItem?'e':ui.spell==XeenLearnedSpell::RechargeItem?'r':'g'))) {
         const auto &items=*xeenInventoryItems(_party.party.member(_party.roster,selection.source),selection.category);
-        // DOS 0x311c8..0x3120c, pin doItemOptions: an empty category returns before
-        // the row prompt; 0 in Misc keeps Items open, 2 outside it closes Items
-        // (0x3b8aa) like the later Escape, with the spell still spent.
-        if(misc?!items[0].material:!items[0].id) {if(misc)return renderEncounter();}
+        // DOS 0x311c8..0x3120c: every empty category returns 0 before the row
+        // prompt, and only 2 closes Items (0x3b3e4..0x3b3f1). The pin closes it
+        // outside Misc, which wastes the spell.
+        if(misc?!items[0].material:!items[0].id)return renderEncounter();
         else if(!selection.slot) {
             ui.choosing=true;ui.prompt=equip?0:ui.spell==XeenLearnedSpell::EnchantItem?4:ui.spell==XeenLearnedSpell::RechargeItem?5:6;
             return renderEncounter();

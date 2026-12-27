@@ -34,7 +34,7 @@ struct Scenario {
 };
 const Scenario table[]{
     {"mainland","mainland-combat-myra-phirna",3626689381u,"mainland","mainland.mmsave","mainland.mmsave-final.mmsave",{}},
-    {"services","vertigo-buy-repair-training",7u,"services","services-paid.mmsave","services-paid.mmsave-final.mmsave",{}},
+    {"services","vertigo-buy-repair-training",9u,"services","services-paid.mmsave","services-paid.mmsave-final.mmsave",{}},
     {"temple","temple-recovery",3626689381u,nullptr,"temple.mmsave","temple.mmsave",{}},
     {"roundtrip","vertigo-f3-roundtrip",3626689381u,"roundtrip","roundtrip.mmsave","roundtrip.mmsave-final.mmsave",{"A","B"}},
 };

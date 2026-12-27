@@ -265,13 +265,13 @@ void XeenTitleFlow::render(bool semantic) {
   frame=drawXeenConfirm(frame,font,xeenDialogFormat(dos.scalar("OVERWRITE_CONFIRM"),{xeenLiteralText(name)}),false,_services.draw,!_services.panel,true);
  } else if(_screen==Screen::Name) {
   XeenTextRenderOptions options;options.originalControls=true;options.startupColors=!_services.panel;
-  options.bounds={60,157,260,190};options.x=60;options.y=157;
-  options.drawWindow=true;options.windowBounds={52,149,268,198};
+  options.bounds={60,157,260,189};options.x=60;options.y=157;
+  options.drawWindow=true;options.windowBounds={52,149,268,197};
   frame=_name.render(frame,font,str(dos.scalar("NAME_PROMPT")),options);
  } else if(_screen==Screen::Quit || _screen==Screen::Wizard) {
   frame=drawXeenConfirm(frame,font,str(dos.scalar(_screen==Screen::Quit?"CONFIRM_QUIT":"MR_WIZARD")),false,_services.draw);
  } else if(_screen==Screen::Difficulty) {
-  frame=text(frame,font,str(dos.scalar("DIFFICULTY_TEXT")),{52,149,268,198},{60,157,260,190},true);
+  frame=text(frame,font,str(dos.scalar("DIFFICULTY_TEXT")),{52,149,268,197},{60,157,260,189},true);
   for(const auto &hit:dialog().hits)if(hit.button){const auto &b=*hit.button;_services.draw(frame,b.resource,b.frame,b.x,b.y);}
  } else if(_screen==Screen::SavedNotice) {
   // DOS save routine at 0x1ed5e writes SAVED_NOTICE directly to window 21.

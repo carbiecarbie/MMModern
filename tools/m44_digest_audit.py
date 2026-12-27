@@ -15,7 +15,7 @@ REPO = Path(__file__).resolve().parents[1]
 EXECUTABLES = ('mmodern_m44_baseline_witness.exe', 'mmodern_m43_cli_witness.exe',
                'mmodern_m44_baseline_restart.exe', 'mmodern_save_dump.exe')
 SCENARIOS = (('mainland', 'mainland-combat-myra-phirna', 3626689381, 'mainland.mmsave'),
-             ('services', 'vertigo-buy-repair-training', 7, 'services-paid.mmsave'),
+             ('services', 'vertigo-buy-repair-training', 9, 'services-paid.mmsave'),
              ('temple', 'temple-recovery', 3626689381, 'temple.mmsave'),
              ('roundtrip', 'vertigo-f3-roundtrip', 3626689381, 'roundtrip.mmsave'))
 # Checkpoints a scenario also resumes from, each in its own resume-<label>

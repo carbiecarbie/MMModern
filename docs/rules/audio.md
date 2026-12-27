@@ -1253,6 +1253,9 @@ lines at y=64 and 74; `0x2582b..0x2584a` resets the resource tab to zero. The ti
 `0x256ef..0x25716`, drawn at `0x2591d..0x2592d`. These match the
 small upper-right parchment in `gunther-textoff-dos.webp`; the former
 full-screen bounds were borrowed incorrectly from the pin's window-40 table.
+Neither the answer nor the dismissal closes window 40 (`0x25baf..0x25ca7`):
+the portrait stays until a new NPC, a typed-word prompt or the end of the Event
+([M123](../original-quirks.md#sv-textoff-npc-window-stays)).
 Acknowledgment still accepts any key or mouse click. Mode-0 YesNo buttons
 and hit rectangles remain at x=235/260, y=101 (`0x25969..0x259ac`);
 The mode-0 redraw at `0x259bb..0x25a31` restores the compact window

@@ -242,7 +242,7 @@ struct XeenCombat::Impl {
         const auto category=XeenLearnedSpellRules::categoryForClass(ch.characterClass);
         const auto spell=category ? XeenLearnedSpellRules::spellForSlot(*category,r.slot) : std::nullopt;
         const bool item=bool(casting->sourceItem);
-        require(ch.canAct() && playerSpeeds[r.participant]>0 && (item || (ch.hasSpells &&
+        require(ch.canAct() && (item || (ch.hasSpells &&
             XeenLearnedSpellRules::known(ch,r.slot) && spell && *spell==r.spell)) &&
             ch.currentSp==r.originalSp-(paid ? int(r.cost) : 0) &&
             party.purse->gems==r.originalGems-(paid ? r.gemCost : 0),"Cast payer/spell reservation changed");
@@ -410,11 +410,11 @@ struct XeenCombat::Impl {
 		for(auto i:order) if(!acted[i]) {
             // Spend disabled party slots as DOS nextChar does. Re-sorting and
             // new monster contacts retain their existing selection semantics.
-            if(i<owners.size() && (participants & (1u<<i)) && (!character(i).canAct() || playerSpeeds[i]==0)) {
+            if(i<owners.size() && (participants & (1u<<i)) && !character(i).canAct()) {
                 acted[i]=true;
                 continue;
             }
-            if(i>=6 ? bool(contact[i-6]) : ((participants & (1u<<i)) && character(i).canAct() && playerSpeeds[i]>0)) {
+            if(i>=6 ? bool(contact[i-6]) : ((participants & (1u<<i)) && character(i).canAct())) {
                 turn=i; phase=i>=6?Phase::PendingEnemy:moveDue?Phase::PendingRound:Phase::PlayerReady;
                 work=i>=6?Work::Enemy:moveDue?Work::Round:Work::None; return;
             }
@@ -856,7 +856,7 @@ bool XeenCombat::runAvailable() const {
 XeenCombatResult XeenCombat::command(const Ticket &t,XeenCombatCommand action) {
 	auto &d=*impl;if(!current(t))return d.observation(Status::Stale);
 	if(d.busy||d.phase!=Phase::PlayerReady||(action!=XeenCombatCommand::Attack&&action!=XeenCombatCommand::Block&&action!=XeenCombatCommand::Run&&action!=XeenCombatCommand::Skip))return d.observation(Status::Refused);
-	if(action==XeenCombatCommand::Run && (d.turn<0 || d.turn>=6 || !(d.participants&(1u<<d.turn)) || !d.character(d.turn).canAct() || d.playerSpeeds[d.turn]<=0)) return d.observation(Status::Refused);
+	if(action==XeenCombatCommand::Run && (d.turn<0 || d.turn>=6 || !(d.participants&(1u<<d.turn)) || !d.character(d.turn).canAct())) return d.observation(Status::Refused);
 	if(action==XeenCombatCommand::Run && !runAvailable())return d.observation(Status::Refused);
 	if(!d.exact()||!d.boundary.quiet())return fail(t,Failure::Integrity);
 	try {d.capacity();}catch(...){return fail(t,Failure::Overflow);}
@@ -964,7 +964,7 @@ XeenCombatResult XeenCombat::beginCast(CastResponse &response,const std::functio
         d.turn<0 || d.turn>=6 || !(d.participants&(1u<<d.turn)))return d.observation(Status::Refused);
     if(!d.exact() || !d.boundary.quiet())return fail(t,Failure::Integrity);
     const auto &ch=d.character(d.turn);
-    if(!ch.canAct() || d.playerSpeeds[d.turn]<=0)return d.observation(Status::Refused);
+    if(!ch.canAct())return d.observation(Status::Refused);
     Busy busy(d.busy);
     std::unique_ptr<Impl::Casting> next;
     try {
@@ -1097,7 +1097,7 @@ XeenCombatResult XeenCombat::respondCast(CastResponse &response,XeenCombatCastIn
         const bool ranged=XeenLearnedSpellRules::target(*id)==XeenSpellTarget::Contact;
         require(v.phase==CP::Confirm,"Invalid cast phase");
         xeenValidateJourneyMelee(d.party);
-        require(ch.canAct() && d.playerSpeeds[v.participant]>0 && (d.participants&(1u<<v.participant)) &&
+        require(ch.canAct() && (d.participants&(1u<<v.participant)) &&
             d.party.party.activeRosterIds()[v.participant]==v.owner,"Cast actor reservation changed");
         Impl::Casting::Reservation reservation;
         reservation.participant=v.participant;reservation.owner=v.owner;reservation.slot=v.slot;reservation.spell=*id;
@@ -1414,7 +1414,7 @@ XeenCombatResult XeenCombat::serviceCast(const Ticket &t,std::uint64_t now) {
         if(stage==XeenCombatCastPhase::PostImpact && c.drop && !c.drop->service(draw)){++d.generation;return d.adopt(c.operation,Status::Pending);}
         auto r=c.operation;r.actorHpBefore=bound.hp;r.damage=c.arrow->damage;
         r.actorHpAfter=std::max<std::int64_t>(std::int64_t(bound.hp)-r.damage,0);
-        r.attackOutcome=reserved.spell==unsigned(XeenLearnedSpell::PoisonVolley) && c.arrow->miss ? AttackOutcome::Miss : r.damage ? AttackOutcome::HitPositiveDamage : AttackOutcome::HitZeroDamage;
+        r.attackOutcome=c.arrow->miss ? AttackOutcome::Miss : r.damage ? AttackOutcome::HitPositiveDamage : AttackOutcome::HitZeroDamage;
         auto actor=bound;actor.hp=r.actorHpAfter;actor.status=c.arrow->status;
         std::optional<XeenJourneyLethal> lethal;std::set<XeenMonsterIdentity> expectedAccounting;
         if(!r.actorHpAfter) {
@@ -1560,7 +1560,7 @@ XeenCombatResult XeenCombat::serviceConsequences(const Ticket &t) {
 		const bool end=d.work==Work::End;
 		if ((end || d.work==Work::Round) && !d.consequences) {
 			if (!end && !d.moveDue) {
-				bool awake=false;for(unsigned i=0;i<d.owners.size();++i) awake=awake || ((d.participants&(1u<<i)) && d.character(i).canAct() && d.playerSpeeds[i]>0);
+				bool awake=false;for(unsigned i=0;i<d.owners.size();++i) awake=awake || ((d.participants&(1u<<i)) && d.character(i).canAct());
 				d.acted.fill(false);
 				// Interface::nextChar inner cycle retains Block and owes no round.
 				if (!awake) {
@@ -1639,7 +1639,8 @@ XeenCombatResult XeenCombat::serviceConsequences(const Ticket &t) {
 			if(!c.player->service(draw)) return pending();
 			c.result.damage=c.player->damage;c.result.elementalDamage=c.player->elemental;c.result.elementalFrame=c.player->elementalFrame;
 			c.result.actorHpAfter=std::max(c.result.actorHpBefore-c.player->damage,0);
-			c.result.attackOutcome=!c.player->hit?AttackOutcome::Miss:c.player->damage?AttackOutcome::HitPositiveDamage:AttackOutcome::HitZeroDamage;
+			// A hit too weak to add damage ends as a miss (sv-weak-hit-zero).
+			c.result.attackOutcome=!c.player->impact?AttackOutcome::Miss:c.player->damage?AttackOutcome::HitPositiveDamage:AttackOutcome::HitZeroDamage;
 			if(!c.result.actorHpAfter)
 				c.drop.emplace(d.world.treasureStaging(),*d.actors.at(c.result.monster.recordIndex).statistics,d.camera.mapId,d.actors.at(c.result.monster.recordIndex).original.resourceId);
 			c.physicalDone=true;
@@ -1764,7 +1765,7 @@ XeenCombatResult XeenCombat::serviceConsequences(const Ticket &t) {
 		else if(d.disengagementDue()) {}
 		else {
 			if(operation==Operation::EnemyAttack) d.acted[d.turn]=true;
-			if((operation==Operation::Round || operation==Operation::Rotate || operation==Operation::Movement) && d.contact[0] && selected>=0 && selected<d.owners.size() && (d.participants&(1u<<selected)) && d.character(selected).canAct() && d.playerSpeeds[selected]>0) {
+			if((operation==Operation::Round || operation==Operation::Rotate || operation==Operation::Movement) && d.contact[0] && selected>=0 && selected<d.owners.size() && (d.participants&(1u<<selected)) && d.character(selected).canAct()) {
 				d.turn=selected;d.phase=Phase::PlayerReady;d.work=Work::None;
 			} else d.selectNext();
 		}

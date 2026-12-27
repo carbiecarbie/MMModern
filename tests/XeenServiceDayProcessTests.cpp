@@ -21,20 +21,20 @@ void equal(const fs::path &left,const fs::path &right) {
 }
 void independentTrace(const std::vector<std::string> &actual) {
     // Literal request/value oracle from the DOS single-target poison rule (M68:
-    // target, d2, the Physical-selector initial save 1..B(Luck)+L+20, then the
+    // target, d2, the Physical-selector initial save 1..B(2*Luck)+L+20, then the
     // poison save 1..resistance+40 drawn once even at zero damage), independent of
     // production draw conversion/generation. Algorithm-1 steps reconstruct raw.
     // M87: four six-participant attacks each draw R(1,6), then R(0,4).
-    // Selected lanes 2,4,3,3 determine the two saving-throw bounds per strike.
+    // Selected lanes 0,0,2,2 determine the two saving-throw bounds per strike.
     const unsigned lo[]{1,0,1,1,1,1,0,1,1,1,1,0,1,1,1,1,0,1,1,1,1};
-    const unsigned hi[]{6,4,2,22,42,6,4,2,24,47,6,4,2,27,60,6,4,2,27,60,50};
-    const unsigned value[]{2,2,2,20,16,5,4,1,8,46,2,3,1,21,35,4,3,1,18,58,40};
+    const unsigned hi[]{6,4,2,28,47,6,4,2,28,47,6,4,2,27,42,6,4,2,27,42,50};
+    const unsigned value[]{5,0,1,15,33,4,0,1,3,15,1,2,2,3,11,5,2,1,4,20,49};
     static_assert(sizeof(hi)/sizeof(*hi)==21 && sizeof(value)/sizeof(*value)==21 && sizeof(lo)/sizeof(*lo)==21);
     child_test::require(actual.size()==21,"M40 post-stock trace raw-attempt count differs");
-    std::uint32_t raw=290695566u;std::string canonical;
+    std::uint32_t raw=3613917273u;std::string canonical;
     for(unsigned i=0;i<21;++i) {
         raw^=raw<<13;raw^=raw>>17;raw^=raw<<5;
-        const auto line="DRAW "+std::to_string(lo[i])+":"+std::to_string(hi[i])+":"+std::to_string(value[i])+":"+std::to_string(raw)+":"+std::to_string(2238+i);
+        const auto line="DRAW "+std::to_string(lo[i])+":"+std::to_string(hi[i])+":"+std::to_string(value[i])+":"+std::to_string(raw)+":"+std::to_string(2215+i);
         child_test::require(actual[i]==line,"M40 independent request/raw/value trace differs");canonical+=line+'\n';
     }
     // Every old secondary trace-hash mutation is caught by the complete
@@ -55,7 +55,7 @@ int main(int argc,char **argv) {
             portable_test::setEnvironment("MMODERN_M40_CONTROL",control.empty()?nullptr:fs::path(control).c_str());
             portable_test::setEnvironment("MMODERN_M40_BRANCH",fs::path(branch).c_str());
             std::vector<std::string> args;
-            if(source.empty())args={"--journey-region","--combat-seed","1114",game.u8string(),"--save-file",save.u8string()};
+            if(source.empty())args={"--journey-region","--combat-seed","15",game.u8string(),"--save-file",save.u8string()};
             else {fs::copy_file(source,save);args={"--load-game",game.u8string(),save.u8string()};}
             const auto before=source.empty()?std::vector<std::uint8_t>{}:XeenSaveFormat::encode(XeenSaveFile::read(save));
             const auto result=child_test::launch(exe,args,dir/(name+".log"),false,false,120000);
@@ -102,19 +102,19 @@ int main(int argc,char **argv) {
         child_test::require(a.journey && a.journey->schema==9 && a.journey->content==14 && a.journey->serviceEconomy &&
             a.journey->context->day==8 && a.journey->context->minutes==1305+prefixMinutes && a.journey->context->ctr24==(14+prefixSteps)%24 &&
             a.journey->purse->gold==840 && a.characters[1].armor[0].state==128 && a.characters[1].armor[1].state==128 &&
-            a.journey->random->state==1372052976u && a.journey->random->count==1337,"M40 A original-resource checkpoint differs");
+            a.journey->random->state==934739027u && a.journey->random->count==1338,"M40 A original-resource checkpoint differs");
         child_test::require(b.journey->context->day==11 && b.journey->context->minutes==1305+prefixMinutes && b.journey->purse->gold==830 &&
-            b.characters[1].armor[0].state==0 && b.characters[1].armor[1].state==128 && b.journey->random->state==290695566u && b.journey->random->count==2237,"M40 B generating departure checkpoint differs");
+            b.characters[1].armor[0].state==0 && b.characters[1].armor[1].state==128 && b.journey->random->state==3613917273u && b.journey->random->count==2214,"M40 B generating departure checkpoint differs");
         child_test::require(c.journey->context->day==11 && c.journey->context->minutes==1319+prefixMinutes && c.journey->context->ctr24==(4+prefixSteps)%24 &&
             d.journey->context->day==12 && d.journey->context->minutes==1319+prefixMinutes && d.journey->purse->gold==829 && d.characters[1].armor[1].state==0 &&
             c.journey->random==d.journey->random,"M40 C/D later navigation/repair checkpoint differs");
         child_test::require(e.journey->context->day==12+resetEndMinutes/1440 && e.journey->context->minutes==resetEndMinutes%1440 && e.journey->context->ctr24==prefixSteps%24 &&
             e.journey->purse->gold==829 && e.characters[1].currentSp==16 && e.characters[6].currentSp==24 &&
-            e.journey->random->state==2602426289u && e.journey->random->count==2258 && e.map(28).monsters->slots.size()==46 &&
+            e.journey->random->state==1035235998u && e.journey->random->count==2235 && e.map(28).monsters->slots.size()==46 &&
             e.map(28).monsters->slots.at(36).lifecycle==XeenActorLifecycle::Defeated,"M40 E reset-Slime combat/casting checkpoint differs");
         // Mutation: incorrect item/material/charges, extra/missing generation
         // draws, duplicate restock or a partial RNG/stock publication.
-        m42_test::StockOracle freshOracle{1114u,0,{}};const auto initialStock=freshOracle.generate();
+        m42_test::StockOracle freshOracle{15u,0,{}};const auto initialStock=freshOracle.generate();
         m42_test::StockOracle restockOracle{a.journey->random->state,a.journey->random->count,{}};
         const auto restocked=restockOracle.generate();
         child_test::require(m40_test::stockBytes(*a.journey->serviceEconomy)==m40_test::stockBytes(initialStock) &&

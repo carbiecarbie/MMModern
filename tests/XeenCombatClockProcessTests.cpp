@@ -24,7 +24,7 @@ int main(int argc,char **argv) {
             child_test::require(final,"Focused clock run needs certified post-service and final snapshots");expected=fs::path(final);
         } else {
             const auto save=dir/"production.mmsave";
-            const auto fresh=child_test::launch(exe,{"--journey-region","--combat-seed","1114",game.u8string(),"--save-file",save.u8string()},dir/"production.log",false,false,120000);
+            const auto fresh=child_test::launch(exe,{"--journey-region","--combat-seed","15",game.u8string(),"--save-file",save.u8string()},dir/"production.log",false,false,120000);
             child_test::require(fresh.exit==0 && fresh.output.find("M40 PRODUCTION WITNESS PASSED")!=std::string::npos,"Genuine service route failed before clock regression");
             incarnations.insert({fresh.pid,fresh.created});source=dir/"production-D.mmsave";expected=save;
         }

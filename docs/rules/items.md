@@ -7,7 +7,8 @@ Reference only are not promoted to DOS facts by their presence in this guide.
 
 ## Representation and inventory order
 
-**Evidence: Reference only**, with the Misc record layout independently confirmed
+**Evidence: DOS static, high confidence (M123, 2026-12-27)** for clearing (`0x38a45`),
+compaction (`0x38ae8`) and the emptiness test, with the Misc record layout confirmed
 by the DOS item-use and monster-loot paths described below. Sources:
 [item.h][itemh], `XeenItem`, `ItemState`, `InventoryItems`;
 [item.cpp][item], `synchronize`, `sort`, `removeItem`.
@@ -34,7 +35,9 @@ was removed.
 
 ## Equipment slots and restrictions
 
-**Evidence: Reference only.** Source: [item.cpp][item],
+**Evidence: DOS static, high confidence (M123, 2026-12-27)**: restrictions `0x3c516`,
+slots and conflicts `0x37b83..0x37fae`, Remove `0x31119`; equal to the pin except
+where marked. Source: [item.cpp][item],
 `WeaponItems::equipItem`, `ArmorItems::equipItem`, `AccessoryItems::equipItem`,
 `InventoryItems::passRestrictions`; [character.cpp][character], `itemScan`.
 
@@ -61,7 +64,9 @@ confirmed to enumerate classes for the selected ID/category; the pinned
 Identify helper passes the wrong arguments. See [original quirks](../original-quirks.md).
 
 Equipping does not automatically remove a conflicting item. The original asks
-the player to remove it first. Passive attribute/resistance scanning generally
+the player to remove it first. Equip on an item already worn does nothing and
+shows no message, except on one of two worn rings or medals, where the limit
+notice comes first ([worn item](../original-quirks.md#sv-equip-worn-item)). Passive attribute/resistance scanning generally
 requires an equipped, non-bad item, but weapon damage and effectiveness have
 their own tests; see [combat](combat.md). Do not replace all these call-site rules
 with one broad claim that a broken item has no effect. **Implemented (M67):**
@@ -77,7 +82,9 @@ recorded in [original quirks](../original-quirks.md), including the
 [ItemsDialog::calcItemCost][dialogs].
 
 For weapons, armor and accessories, start with the category's base price `B`.
-For material 37 divide `B` by 10; for 38 or 40 divide by 4; for 39 divide by 2.
+For material 37 divide `B` by 10; for 38 divide by 4; for 39 divide by 2; for
+Bronze, 40, subtract a quarter, `B - floor(B/4)` (`0x3c8ea..0x3c909`). The pin
+divides Bronze by 4 ([Bronze](../original-quirks.md#sv-bronze-price)).
 For materials 41-58 multiply by `METAL_BASE_MULTIPLIERS[material-37]`.
 Keep each integer division at that position. Then:
 
@@ -147,20 +154,20 @@ exact restoration of depleted stock in all four shops, without regenerating it.
 
 ## Buying, selling, identifying and repairing
 
-**Evidence: Reference only** for transaction sequencing and refusals unless
-explicitly qualified below. Source: [ItemsDialog::doItemOptions][dialogs].
+**Evidence: DOS static, high confidence (M123, 2026-12-27)** for transaction sequencing
+and refusals: Buy `0x31926`, Sell `0x31524`, Fix `0x3165d`, Identify `0x31859`. Source: [ItemsDialog::doItemOptions][dialogs].
 
 | Action | Admission and confirmation | Successful mutation |
 | --- | --- | --- |
 | Buy | Refuse full destination category; confirm quote; require carried gold | Debit once, transfer the entire stock record with frame reset to 0, clear source, compact both inventories |
-| Sell | Refuse cursed item; also refuse weapon ID at or above Xeen Slayer Sword (34); confirm quote | Remove and compact, add quote to carried gold; the reference does not append the sold record to shop stock |
+| Sell | Refuse cursed item; also refuse the Xeen Slayer Sword (weapon ID 34); confirm quote | Remove and compact, add quote to carried gold; the sold record does not join the shop stock |
 | Identify | Confirm and require carried gold | Debit and display detailed properties; no durable identified flag |
 | Fix | Require broken; confirm and require carried gold | Debit and clear only broken, preserving curse, counter, material, ID and frame |
 
 **DOS play (retained, 2026-10-12):** broken items can be sold at normal value,
 identified with their full properties and repaired. No lasting identified
-state was observed. Cursed Sell refusal remains reference-only (Discard's is
-[DOS static](#discard-recharge-and-enchant)); the maintainer's ordinary play
+state was observed. The cursed Sell refusal is DOS static (M123, `0x31524`),
+like [Discard's](#discard-recharge-and-enchant); the maintainer's ordinary play
 did not reach a cursed item.
 
 **DOS static (retained):** broken/cursed weapon names hide both material and
@@ -178,8 +185,8 @@ whole name white. **Reference only:** the pin passes it with color 15 to the
 Buy, Sell, Fix/Identify, Identify, No Need of This and No Special Abilities
 prompts; MMModern follows it there too (`XeenItemDescription::coloredName`).
 
-**Reference only:** Smith departure costs one day even when the player cancels
-all transactions. Individual transactions do not themselves advance time.
+**DOS static, high confidence (M123, 2026-12-27), `0x1d77b..0x1d79d`:** Smith departure costs
+one day even when the player cancels all transactions. Individual transactions do not themselves advance time.
 Source: [BaseLocation::show][locations], after the Smith dialog returns. This is a service-exit
 charge, not one day per purchase.
 
@@ -282,7 +289,7 @@ re-evaluation after the load ([M77 evidence](evidence.md#open-questions-from-thi
 **Evidence: DOS static (2026-10-18), high confidence** for Discard's refusals
 and confirmation (`0x31018..0x31110`), with retained **DOS play** for ordinary
 Discard's selection, permanent-discard confirmation, Yes removal and No
-preservation. **Reference only** for Enchant's source listing below. Sources:
+preservation. Enchant is DOS static too (`0x31c76..0x31da3`). Sources:
 [InventoryItems::discardItem/enchantItem][item],
 [ItemsDialog::doItemOptions/itemToGold][dialogs].
 

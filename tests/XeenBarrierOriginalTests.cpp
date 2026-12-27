@@ -257,12 +257,12 @@ int main(int argc,char **argv) {
 		const auto input=f.flow->inputContext(f.flow->frame().presentation());
 		check(input.dialog && input.dialog->hits.size()==6 && !input.acceptsQueuedInput,"WhoWill needs strict keyboard and portrait mouse input");
         XeenTextRenderOptions selectorOptions;selectorOptions.originalControls=true;selectorOptions.drawWindow=true;
-        selectorOptions.stopAtBottom=true;selectorOptions.windowBounds={225,74,320,154};
-        selectorOptions.bounds={233,82,312,146};selectorOptions.x=233;selectorOptions.y=82;
+        selectorOptions.stopAtBottom=true;selectorOptions.windowBounds={225,93,319,173};
+        selectorOptions.bounds={233,101,311,165};selectorOptions.x=233;selectorOptions.y=101;
         const auto selectorText=xeenDialogFormat(in.assets.uiText().scalar("WHO_WILL"),{
             in.assets.uiText().table("WHO_WILL_ACTIONS")[0],in.assets.uiText().table("WHO_ACTIONS")[13],"6"});
         const auto selectorExpected=XeenTextRenderer(in.font).render(f.flow->frame(),selectorText,selectorOptions).pages.front();
-        for(int y=74;y<154;++y)for(int x=225;x<320;++x)
+        for(int y=93;y<173;++y)for(int x=225;x<319;++x)
             check(selectorExpected.pixels[y*320+x]==f.flow->frame().pixels[y*320+x],"Grate WhoWill must use the full original DAT template");
 		const auto selectorFrame=f.flow->frame().presentation();const auto selectorInput=f.flow->displayedInput();
 		f.act(CancelInteractionAction{});check(f.flow->canSave() && XeenSaveFormat::encode(f.snapshot())==before,"Cancelled real grate changed HP/XP/RNG/walls/time");
