@@ -3,7 +3,8 @@
 **Tier A. Status: design and sketches approved by the maintainer on 2026-12-27.
 Parts A, B and C implemented and play-tested the same day; one defect fixed. Part D,
 asked for after the play-test, approved with its sketches, reviewed and implemented the
-same day; its play-test pending. Acceptance pending.** Step 1.2 of the [road to 1.5](roadmap.md#15-enhanced). The
+same day; play-tested without defects. Part E, asked for after that, is designed; its
+sketches await approval. Acceptance pending.** Step 1.2 of the [road to 1.5](roadmap.md#15-enhanced). The
 design of Parts A to C comes from reading the code at `b5c9ed4`, before anything was
 built.
 
@@ -20,7 +21,8 @@ the mouse, without selecting before acting, and the player sees the damage, the
 item details and the active spells. It keeps the game's current look. Original
 stays the default and does not change by one pixel, key, tick or random draw, with
 one approved exception: Shift+F11, which today does the same as F11 (next picture
-filter), switches the mode. Plain F11 keeps the filter.
+filter), switches the mode. Plain F11 keeps the filter. Part E adds a second one, a
+button that turns Enhanced on.
 
 ## Decided by the maintainer
 
@@ -67,6 +69,17 @@ The maintainer asked for these on 2026-12-27 and approved sketches 19 to 22 the 
 | 11 | Casting | The spell window opens on the list with the current spell marked. One click shows a spell's name and cost, a double click casts it, and a right click or Info shows the game's own description |
 | 12 | Repeat | A star button on the stone strip casts the ready spell again with one click |
 | 13 | Scrolling | The mouse wheel, and a scroll bar whose box can be held and dragged |
+
+### Part E, asked for after the second play-test
+
+The maintainer asked for these on 2026-12-27. Sketches 23 to 27 await approval, and with
+them the place of the button.
+
+| # | Subject | Decision |
+| --- | --- | --- |
+| 14 | Spell damage | The description of a spell shows its damage or healing already calculated for the caster |
+| 15 | Wrong descriptions | In Enhanced, three original descriptions say what the game really does. Original keeps its text |
+| 16 | A button for Enhanced | Original gets a button that turns Enhanced on, so that Shift+F11 is not the only way while playing. The second approved exception to Original staying identical. Proposed in the Control Panel (sketch 26); the alternative is the stone strip (27) |
 
 ## What the mouse cannot reach today
 
@@ -286,6 +299,41 @@ buttons give it both.
     three rows; steps that arrive together make one action, at the next moment the list
     takes a key. In Original, and outside these lists, the wheel does nothing, as today.
 
+20. **Spell amounts** (Part E). A line above the cost, in the description window and, in
+    Enhanced, in the Guild's Spell Info: `Damage 60-120`, `Heals 60-360`, or one number
+    when nothing is drawn. The level is the caster's `currentLevel()`, permanent plus
+    temporary, and in the Guild the selected member's. Nothing else changes a spell's
+    amount in the original: not attributes, items or Heroism.
+    - The amounts come from the rules that deal them, not from a second table: the
+      fixed values and draw bounds of `XeenSpellDamagePreparation`, of the special
+      dispatch in `XeenSpellDamageCandidate` and of the healing spells are read by both.
+      Asking for them draws nothing.
+    - The value is the one before the target: resistance, a saving throw, physical
+      immunity and the member's maximum still apply. The guide says so, not the window.
+    - Finger of Death shows its limit, 50. Poison Volley shows 10, the damage of one
+      arrow; the missile weapon of each member can add to it. Moon Ray shows both lines.
+      Mass Distortion, Holy Word and Divine Intervention depend on the target and their
+      text says how, so they show no number, like every spell that neither hurts nor heals.
+21. **Corrected descriptions** (Part E). All 76 were compared with the
+    [magic rules](rules/magic.md). Three give a wrong amount or type of damage or healing:
+
+    | Spell | Original text | The game |
+    | --- | --- | --- |
+    | Deadly Swarm | 25 points | 40 |
+    | Moon Ray | cures 30 points | 1 to 30, drawn for each member |
+    | Star Burst | Physical | Fire |
+
+    Only the wrong words are replaced, when the text is drawn, in English and Russian.
+    The original sentence is not copied into the code; if the expected words are not
+    there exactly once, the text stays as it is. Heroism, Hypnotize and Create Food are
+    also inexact, but not about damage; they stay unless the maintainer asks.
+22. **The button in Original** (Part E). In the panel, the Interface line of decision 1
+    also appears in Original, with the word Original, in the taller Enhanced panel. The
+    line keeps no letter key, and every other key and button of the panel acts as today.
+    On the strip, if chosen, it would be a button of the Enhanced strip shown in Original
+    while exploring and in combat. Tests that compare the Original panel, or screen, are
+    updated for this change alone.
+
 ## Parts
 
 - **A - switch and items.** Settings, launcher, setup screen, Shift+F11, panel line;
@@ -299,6 +347,8 @@ buttons give it both.
 - **D - healing, critical hits and casting.** This amendment gets its own independent
   review before it is programmed, because the wheel and the scroll bar change the
   shared input loop.
+- **E - spell amounts and the button in Original.** Independent review of this
+  amendment before it is programmed.
 
 The switch comes first because every other piece depends on it. Each part is
 reviewed, passes the Windows suite and records its own approved deviations before it
@@ -354,6 +404,11 @@ and amend this plan first.
   the spell window and a Guild, with Escape, a dialog change, focus loss and the
   controller, and with the clock and random position unchanged by a drag; the wheel in
   Original.
+- **Part E:** for all 76 spells, the shown bounds against the smallest and largest result
+  of the real rule at several levels, with temporary level; no draw used; the three
+  corrections and the longest windows in both languages, in the spell window and the
+  Guild; Original texts unchanged; the button in both directions, by mouse and
+  controller, with the rest of the panel unchanged.
 - Rendered frames of every new control, inspected in both languages.
 - The complete Windows and Linux suites at the end; the `verify` skill before each
   part is called done.
@@ -369,7 +424,8 @@ and whether the new pieces look like part of the game.
 
 ## Acceptance
 
-- With `interface=original`, or no setting, nothing changes except Shift+F11.
+- With `interface=original`, or no setting, nothing changes except Shift+F11 and the
+  button of Part E.
 - In Enhanced, every row of the inventory above works by mouse, except the one that
   stays on the keyboard, and every key still works.
 - Items are equipped, removed, given, swapped and compared without selecting first,
