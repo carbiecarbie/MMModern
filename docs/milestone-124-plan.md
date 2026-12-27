@@ -1,8 +1,9 @@
 # Milestone 124 plan - Enhanced mode
 
 **Tier A. Status: design and sketches approved by the maintainer on 2026-12-27;
-implementation not authorized.** Step 1.2 of the [road to 1.5](roadmap.md#15-enhanced). Everything
-below comes from reading the code at `b5c9ed4`; nothing was built or run.
+implementation not authorized.** Step 1.2 of the
+[road to 1.5](roadmap.md#15-enhanced). Everything below comes from reading the code
+at `b5c9ed4`; nothing was built or run.
 
 Tier A because drag, double click and right click change the shared SDL input
 loop, which also decides when the game's own passes run, as in
@@ -15,7 +16,9 @@ state.
 With one switch, the whole game except typed names and words can be played with
 the mouse, without selecting before acting, and the player sees the damage, the
 item details and the active spells. It keeps the game's current look. Original
-stays the default and does not change by one pixel, key, tick or random draw.
+stays the default and does not change by one pixel, key, tick or random draw, with
+one approved exception: Shift+F11, which today does the same as F11 (next picture
+filter), switches the mode. Plain F11 keeps the filter.
 
 ## Decided by the maintainer
 
@@ -48,7 +51,8 @@ are kept outside Git.
 
 Smaller choices taken with the plan: hints appear after half a second; with a
 controller, RT held drags and X in the Items window is the right click. Outside
-item rows the right button keeps acting like the left one.
+item rows the right button keeps acting like the left one. A placement that no
+approved sketch shows gets one, approved by the maintainer, before it is coded.
 
 ## What the mouse cannot reach today
 
@@ -56,13 +60,17 @@ Checked in the input tables and [controls](controls.md).
 
 | Place | Keyboard only | Enhanced |
 | --- | --- | --- |
-| Exploration | Wait (W, and the Wait of Space) | Button |
+| Exploration | Wait (W, and the Wait of Space) | Button: Wait alone, without Space's interaction |
 | Combat | Map (M), automap (=) | Buttons |
 | Spell or item "On who?", Who will, element choice, Lloyd's Beacon | Cancel | ESC button |
-| Bank amount, Town Portal, Teleport | Digits, erase, confirm | Number pad |
+| Other Options, difficulty, a new game whose save failed | Cancel (in the last, any click retries) | ESC button |
+| Title menu | Escape hides the menu and shows the title picture | Click outside its buttons |
+| Bank amount, Town Portal, Teleport | Digits, erase, confirm, cancel | Number pad |
+| Attribute exchange in Create, Russian program | The second attribute: its buttons send Latin letters that the program does not accept | The click chooses the attribute |
 | Intro and story skip, score and World opening pages | Escape or any key | Click |
-| Names, save names, Event words and mirrors | Typing | Stays typed |
-| Service failure and upgrade notices | Enter, Escape | Click |
+| Service failure notices | Enter, Escape | Click |
+| Temple upgrade notice | Escape only | ESC button |
+| Names, save names, Event words and mirrors | Typing, with its Enter and Escape | Stays on the keyboard |
 
 Reachable another way, so left alone: Quests paging (Up and Down have buttons),
 the smith's R, and duplicate Enter, Space and letter shortcuts. Host keys
@@ -77,46 +85,100 @@ buttons give it both.
    `settings.ini` is refused as a whole when it has an unknown key, so an older
    version would lose the wins and the language. The defaults are `original`, `on`
    and `on`; the last two matter only in Enhanced. An older version that rewrites
-   `window.ini` drops the keys, which returns to Original.
+   `window.ini` drops the keys, which returns to Original. `WindowPlacement`'s
+   equality includes the three fields, or a change to one of them is never written.
+   The launcher reads them again when the game ends, as it does with the filter.
 2. **Switching** takes effect at the next input boundary. It cancels a drag, closes
-   the comparison and clears numbers and hints; it makes no gameplay pass.
+   the comparison and clears numbers and hints; it makes no gameplay pass. The loop
+   tests Shift+F11 (either Shift) before F11 and retains it across a context change,
+   like F11; its repeats do nothing.
 3. **Gestures** belong to the SDL loop, active only in Enhanced and only over item
-   rows the dialog declares. A press that moves more than a few pixels becomes a
-   drag; otherwise it is today's click. Escape, the other button, focus loss or a
-   dialog change cancels it. The loop counts double clicks itself (same row, time
-   limit), so the mouse and the controller follow one path. The first click still
-   acts at once, so nothing waits to find out whether a second one comes.
-4. **The game does not run while the button is held**, as today: no idle, time or
+   rows the dialog declares. There the press is held back instead of queued. On
+   release it becomes a click, delivered then as today's is, or, when the pointer
+   moved more than a few pixels, a drop. Nothing waits to find out whether a second
+   click comes. A second click on the same row within the time limit replaces the
+   ordinary click, which would unselect the row. The loop counts the clicks itself,
+   so mouse and controller follow one path. A gesture carries the list's context,
+   owner, category, slot and item record; if any changed, it does nothing. Escape,
+   the other button, focus loss, a dialog change or a controller disconnection
+   cancels it.
+4. **Controller.** Today RT's release repeats the coordinates of its press, and a
+   disconnection sends an ordinary release. During a drag the release uses the
+   pointer's current position, and a disconnection cancels. X is the right click only
+   over declared item rows and keeps typing in Russian text entry.
+5. **The game does not run while the button is held**, as today: no idle, time or
    random draw. The dragged name, the lit portrait and the hint are host overlays
    drawn like the cursor and the F11 label, outside the game's frame. The label
    (Equip, Give or the reason it cannot) comes from a query that changes nothing.
-5. **Item actions** use the existing owners. A gesture arms the same selection
+6. **Item actions** use the existing owners. A gesture arms the same selection
    certificate as today and calls the same equip, remove and transfer functions, in
-   combat through the combat inventory change. Cursed, class, full-pack, combat and
-   Inn refusals and their messages stay. Miscellaneous items are given, never
-   equipped.
-6. **The automatic swap** is prepared whole and published once: every displaced item
-   is checked first (cursed, limits), and one refusal leaves everything as it was.
-   `xeenSetEquipment` reports only the first conflict, so the preparation repeats
-   until none is left. No partial swap can be saved.
-7. **Comparison** reuses the values behind the smith's details, split from their
-   text. Broken and cursed items show what they really contribute. Opening it spends
-   no gold and no time. Class letters show who can use the item.
-8. **Damage numbers** are a separate cosmetic list (value, place, start), fed where
-   the result is already published, never read back by rules and never saved. The
-   original splat cannot carry them: it ignores spells, purely elemental hits and
-   kills. They expire on the presentation clock and extend no hold, so Quick Fight
-   keeps its pace; a newer number on the same target replaces the older one. One
-   number per attack is the damage applied after resistances, even above the
-   target's remaining hit points.
-9. **Buttons and hints.** The new buttons are drawn by the project in the stone
-   style, with no original art copied, and send the existing Wait, Map and automap
-   actions through the usual queue. ESC buttons reuse the resource the other
-   dialogs draw. A hint shows the selected language's key, or only the name when
-   that program has none.
-10. **Text.** New words need English and Russian strings that fit the shorter Russian
+   combat through one `changeInventory` call. It is allowed exactly where the keys
+   are: the sheet's Items and the combat U window keep their different limits,
+   portraits map to members through `dialogMember` after someone runs, and the
+   transfer limits that live in `XeenInventoryFlow` apply. Cursed, class, full-pack,
+   combat and Inn refusals and their messages stay. Miscellaneous items are given,
+   never equipped.
+7. **The automatic swap** has one preparer, used by the label, the comparison and the
+   action. It works on a private copy, because `xeenSetEquipment` writes on each
+   success and reports only the first conflict: it removes each item in the way,
+   equips the new one, and stops at the first refusal. Only a complete result is
+   published, once. A two-handed weapon with a cursed shield therefore leaves the old
+   weapon worn. The original medal that sits in a ring place counts as a ring, as
+   today.
+8. **Details and comparison.** The details are the smith's own values, without the
+   purchase: no gold, no mark on the item. The gains and losses are not computed from
+   them, because the smith shows nominal values (it omits the resistance of material
+   36 and ignores broken and cursed). They come from the character and combat rules
+   applied to the current equipment and to the preparer's result, so a two-handed
+   weapon also shows the lost shield. With both rings or medals worn, the item is
+   compared with each one. Class letters show who can use the item.
+9. **The comparison window** is modal and drawn by the host. A portrait changes the
+   member; Escape, a right click or a click elsewhere closes it, and nothing reaches
+   the dialog below. That dialog keeps its normal passes: at a Darkside service the
+   animation goes on drawing random numbers, exactly as while the player looks at the
+   shop's own list. The window adds no pass, charge, game minute or draw.
+10. **Damage numbers** are a separate cosmetic list, fed where the result is already
+    published, never read back by rules and never saved. The unit is one number per
+    resolved attack and victim: the damage applied after resistances, even above the
+    target's remaining hit points. A melee attack with several blows is one number,
+    because the rules add the blows before resistance.
+    - Each entry has the operation, victim, ordinal, value, place and start. The
+      identity stops the repeated publications of one injury (before and after the
+      hit points change, or the accumulated list of a monster's sequence) from
+      showing it twice. A newer number on the same victim replaces the older one.
+    - `HitZeroDamage` alone does not mean 0: it also covers a cast without a target,
+      sleep and control spells and a spell with no effect on that species. The 0
+      appears only for damage that reached the target and was resisted completely.
+      The candidates keep that distinction for the presentation; nothing is computed
+      or drawn again.
+    - Terrain damage differs per member, but `XeenTerrainArrivalCandidate` drops each
+      member's amount. It keeps them until the arrival is published. Trap and event
+      injuries are shown at their final publication, not at intermediate steps.
+    - The place over a monster comes from its drawn position, for all twelve slots a
+      spell can reach, and is taken before a dead monster leaves the scene. The
+      original splat cannot carry this: it has three rows and ignores spells, purely
+      elemental hits and kills.
+    - Numbers expire on the presentation clock and extend no hold, so Quick Fight
+      keeps its pace.
+11. **Buttons.** Drawn by the project in the stone style, with no original art copied,
+    they send the existing Wait, Map and automap actions through the usual queue. In
+    320x200 coordinates the free strip is y 137..147, x 233..311: Wait at 234..310;
+    Map at 234..271 and Auto at 273..310 (y 138..147). ESC buttons reuse the resource
+    the other dialogs draw; "On who?" becomes {228,106,319,146} with the button at
+    (288,109). The element window has no room in its row of four, so it grows to the
+    right. The Bank's pad is {142,46,226,136}; Town Portal and Teleport need another
+    place, because it would cover the town names and the question. A pad key sends
+    what its keyboard key sends, including a cancel that costs the spell.
+12. **Clicks in pages** need more than `anyClick`, which only acknowledges, and
+    cutscenes ignore the mouse. A click sends the key that the page accepts at that
+    moment: Escape where only Escape skips, an ordinary key in keyboard, hold and
+    scroll segments, Enter in service notices, and nothing in segments that ignore
+    input.
+13. **Hints** show the selected language's key, or only the name when that program has
+    none.
+14. **Text.** New words need English and Russian strings that fit the shorter Russian
     panel. The Russian ones are ours and are recorded as such.
-11. **Info** reads the same party values as today. Its closing line states the normal
+15. **Info** reads the same party values as today. Its closing line states the normal
     [dawn and rest reset](rules/time-and-conditions.md#dawn-and-temporary-effects);
     Light can also run out earlier, so its remaining count stays visible.
 
@@ -126,20 +188,24 @@ buttons give it both.
   gestures; swap; details and comparison.
 - **B - combat damage.** The list, its sources and the drawing over monsters and
   portraits.
-- **C - missing buttons and information.** Wait, Map and Auto; ESC buttons; number
-  pad; clicks in story and score pages; hints; Info.
+- **C - missing buttons and information.** First, sketches of the placements the
+  approved ones do not show: element choice, Town Portal, Teleport, Other Options,
+  difficulty and the failed save. Then every row of the inventory above, hints and
+  Info.
 
 The switch comes first because every other piece depends on it. Each part is
-reviewed and passes the Windows suite before it is pushed. No part is released
-alone: Enhanced comes complete.
+reviewed, passes the Windows suite and records its own approved deviations before it
+is pushed. Part A also passes the complete Linux suite, because it changes the Linux
+setup screen. No part is released alone: Enhanced comes complete.
 
 ## Risks
 
 | Risk | Guard |
 | --- | --- |
-| The input loop changes Original | Gestures sit behind the switch; the existing input, scheduling and frame tests pass unchanged |
-| A drag delivers a stale or duplicated action | Certificate checked at the drop; tests for dialog change, focus loss, second button and queued keys |
-| A swap loses or duplicates an item | One prepared change; tests over every pair of slots, cursed items and full packs |
+| The input loop changes Original | Gestures sit behind the switch; the existing input, scheduling and frame tests pass unchanged, except the one that expects Shift+F11 to change the filter |
+| A drag delivers a stale or duplicated action | Certificate checked at the drop; tests for dialog change, focus loss, second button, queued keys and controller disconnection |
+| A swap loses or duplicates an item | One prepared change; tests over every pair of slots, cursed items, full packs and a refusal after the first removal |
+| A number is wrong, doubled or invented | Identity per injury; tests per source for hit, miss, full resistance, no target and control spells |
 | Numbers slow or alter combat | Same seed and inputs in both modes end in the same state, clock and random position |
 | Too much on a 320x200 screen | Sketches first; overlays never cover text being read |
 
@@ -148,14 +214,24 @@ and amend this plan first.
 
 ## Tests
 
-- **Unit:** settings round trip, missing and unknown keys; gesture recognition;
-  every drop result; swap; comparison values against the smith's; number sources
-  and expiry; hit areas of each new button, in English and Russian.
-- **Guard:** the same recorded input in both modes gives identical saves, clock and
-  random position. Original frames keep their digests.
+- **Unit:** settings round trip, missing and unknown keys, each new key changed alone;
+  launcher reread; paging of the Linux setup screen; Shift+F11 with both Shifts,
+  repeat and context change; gesture recognition, including click followed at once by
+  a member key; every drop result; RT drag and disconnection; swap; the details
+  against the smith's and, separately, the gains and losses against the character and
+  combat rules (material 36, broken, cursed, two displaced items, two rings); number
+  sources, identity and expiry; hit areas of each new button, in English and Russian.
+- **Guard:** the same recorded input, limited to what means the same in both modes, and
+  the same controlled clock give identical saves, time and random position. The new
+  gestures are compared with the equivalent keys in Original. A comparison opened at a
+  Darkside smith ends like the same wait without it. Original frames keep their
+  digests.
 - **Original data, end to end:** drag, give, swap and compare in and out of combat; a
-  fight with melee, shot, spell and monster damage; every ESC button and number pad;
+  fight with melee, several attacks, shot, spell, control spell, full resistance, miss,
+  kill and monster damage; terrain and trap damage that differs per member; every ESC
+  button and number pad; the Russian program's attribute exchange, Wait and Map;
   a save made in Enhanced opened in Original and back.
+- Rendered frames of every new control, inspected in both languages.
 - The complete Windows and Linux suites at the end; the `verify` skill before each
   part is called done.
 
@@ -169,12 +245,13 @@ and whether the new pieces look like part of the game.
 
 ## Acceptance
 
-- With `interface=original`, or no setting, nothing changes.
-- In Enhanced, every row of the inventory above marked Button, ESC button, Number
-  pad or Click works by mouse, and every key still works.
+- With `interface=original`, or no setting, nothing changes except Shift+F11.
+- In Enhanced, every row of the inventory above works by mouse, except the one that
+  stays on the keyboard, and every key still works.
 - Items are equipped, removed, given, swapped and compared without selecting first,
   under the original restrictions.
-- Each hit shows the damage really applied, without changing the fight.
+- Each resolved attack shows the damage really applied to each victim, once, without
+  changing the fight.
 - Saves pass between the modes and stay format 26.
 - Approved deviations are recorded in [original quirks](original-quirks.md) and
   [ScummVM differences](scummvm-differences.md); [controls](controls.md) and the
