@@ -71,19 +71,32 @@ For a DOS comparison transfer a copy of the preset privately to Windows.
 
 ## The guide
 
-Write the guide in the chat report, in the maintainer's language, as a simple
-numbered list.
+Before asking for a play-test, write the guide as `Guia.md` in the session
+folder, next to the launchers, in the maintainer's language and for a player
+rather than a programmer. In the chat, link the file and say only how long the
+session takes and what it is for.
 
+- **Opening.** Say what the session is for, how long it takes, what the tests
+  already proved and what only a person can judge. Then say how to open the game
+  and give a table of the keys the session uses.
 - **Size.** About 10-15 items and at most about 30 minutes, in route order. A
   milestone with little left unsettled gets fewer items.
 - **Each item** gives:
   - its launcher;
   - where the party starts: the map's name and number, the coordinates and
     the facing;
-  - numbered actions in game terms, without button sequences;
+  - numbered actions in game terms, with the key for each when it is not a move;
   - the expected result, in bold on the step where it shows: the concrete
     text, number, sound or frame, with its evidence;
-  - why the item needs a play-test at all.
+  - **What to watch**: exactly where to look or listen, what is right, and what
+    the defect looked like before the fix or would look like now;
+  - **Why we are testing this**: what changed or is in doubt, and why it needs a
+    person instead of a test.
+- **Notes.** Put a `Notas.md` beside the guide with one line per item, to fill in
+  with OK, skipped or what looked wrong. Ask what was done just before a failure.
+- **Rehearse it.** Play every step yourself from the same saves before handing the
+  guide over, and look at the pictures: a wrong key or starting state wastes the
+  session.
 - **Assume the maintainer has not played that content**, Darkside included:
   say where to go and what triggers it.
 - **Movement by coordinates.** Give every move as the cell to reach and the
@@ -100,5 +113,6 @@ numbered list.
   For an immediate re-save item, compare `pristine/WORLD` with
   `overlay/WORLD` using `--diff` and `--resave-check`; name the slots in the
   guide and explain what the check settles.
-- **Answers.** The maintainer answers by item number ("3 fail: ..."). A
-  re-test after a fix covers only the failed items and reuses the folder.
+- **Answers.** The maintainer answers in `Notas.md` or in the chat, by item number
+  ("3 fail: ..."). A re-test after a fix covers only the failed items and reuses the
+  folder.

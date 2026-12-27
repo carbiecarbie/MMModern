@@ -144,8 +144,8 @@ where nothing cheaper settles a change, without lowering the evidence bar.
   With nothing unsettled it is a short check of the main result. Re-tests
   after fixes cover only the failed items.
 - Prepare the session as `docs/playtests.md` describes: a folder of preset
-  saves with one double-click launcher per item, and a short numbered guide
-  that gives moves as coordinates.
+  saves with one double-click launcher per item, and a `Guia.md` written before
+  you ask for the test. Each item says **what to watch** and **why we are testing it**.
 
 **Maintenance tasks.** Small defects, flaky tests and documentation fixes
 need only a scoped request. Run targeted checks for code or test fixes
