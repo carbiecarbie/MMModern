@@ -80,6 +80,6 @@ and its counter [wraps](original-quirks.md).
   build only. The `window.ini` report and the disk-full text rest on automated
   tests.
 
-## Still open for 1.0
+## After this milestone
 
-The [roadmap](roadmap.md#towards-10) lists the remaining checks.
+The [roadmap](roadmap.md#towards-10) records what led to 1.0.

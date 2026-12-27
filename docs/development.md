@@ -53,7 +53,7 @@ each copied file with `cmp`. Keep colliding slots separately for a manual
 decision and retain the originals. Preserve bytes exactly. Choose the game and
 translation folders again in the Linux setup screen, and copy MT-32 ROMs into
 `roms/` in the user folder. Windows configuration, window placement and stored
-paths are separate from saves. Both hosts use the current 0.x format and its
+paths are separate from saves. Both hosts use the current save format and its
 normal version and CRC checks.
 
 ## Entry modes

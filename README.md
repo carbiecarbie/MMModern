@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <b><a href="https://github.com/carbiecarbie/MMModern/releases/download/v0.21.2/MMModern-0.21.2-windows-x64.zip">Download for Windows</a></b>
-  · <b><a href="https://github.com/carbiecarbie/MMModern/releases/download/v0.21.2/MMModern-0.21.2-x86_64.AppImage">Download for Linux and Steam Deck</a></b><br>
-  <a href="https://github.com/carbiecarbie/MMModern/releases/tag/v0.21.2">What's new in 0.21.2</a>
+  <b><a href="https://github.com/carbiecarbie/MMModern/releases/download/v1.0.0/MMModern-1.0.0-windows-x64.zip">Download for Windows</a></b>
+  · <b><a href="https://github.com/carbiecarbie/MMModern/releases/download/v1.0.0/MMModern-1.0.0-x86_64.AppImage">Download for Linux and Steam Deck</a></b><br>
+  <a href="https://github.com/carbiecarbie/MMModern/releases/tag/v1.0.0">What's new in 1.0.0</a>
   · <a href="https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md">Player guide</a>
   · <a href="https://github.com/carbiecarbie/MMModern/blob/main/docs/controls.md">Controls</a>
 </p>
@@ -91,8 +91,8 @@ installed folder from Windows.
 Prefer the terminal? Run this in the download folder:
 
 ```bash
-chmod +x MMModern-0.21.2-x86_64.AppImage
-./MMModern-0.21.2-x86_64.AppImage
+chmod +x MMModern-1.0.0-x86_64.AppImage
+./MMModern-1.0.0-x86_64.AppImage
 ```
 
 If nothing opens, [start it this other way][fuse].
@@ -161,8 +161,8 @@ different letters used in Russian.
 **Don't see your saves?** Stop before you start a new game or save, and
 [follow these steps][restore].
 
-Version 0.21.2 opens saves from every release since 0.16.0, and so will every
-1.x version, as long as the game files are the same. Saves from DOS or ScummVM
+Version 1.0.0 opens saves from every release since 0.16.0, and so will every
+later 1.x version, as long as the game files are the same. Saves from DOS or ScummVM
 don't work.
 
 ## Found a problem?
@@ -182,10 +182,10 @@ and compare the results with DOSBox recordings.
 - **Curious?** Read [how the game's rules work][rules], the
   [quirks we kept][quirks] and [where we differ from ScummVM][differences].
 - **Following along?** See the [project status][status], the
-  [roadmap to 1.0][roadmap] and the [history][history].
+  [roadmap][roadmap] and the [history][history].
 - **Building it?** Follow the steps for [Windows][windows], [Fedora][fedora] or
   [Ubuntu under WSL][wsl]. The [development guide][dev] covers tests and
-  developer tools. For the source of this release, use the `v0.21.2` tag.
+  developer tools. For the source of this release, use the `v1.0.0` tag.
 
 [![CI on main](https://github.com/carbiecarbie/MMModern/actions/workflows/ci.yml/badge.svg?branch=main)][ci]
 [![License: GPL-3.0-or-later](https://img.shields.io/github/license/carbiecarbie/MMModern)][license]
@@ -198,8 +198,8 @@ ZIP lists the bundled libraries in `THIRD-PARTY.txt`.
 [explore]: https://raw.githubusercontent.com/carbiecarbie/MMModern/main/docs/images/explore.png
 [combat]: https://raw.githubusercontent.com/carbiecarbie/MMModern/main/docs/images/combat.png
 [guild]: https://raw.githubusercontent.com/carbiecarbie/MMModern/main/docs/images/guild.png
-[zip]: https://github.com/carbiecarbie/MMModern/releases/download/v0.21.2/MMModern-0.21.2-windows-x64.zip
-[appimage]: https://github.com/carbiecarbie/MMModern/releases/download/v0.21.2/MMModern-0.21.2-x86_64.AppImage
+[zip]: https://github.com/carbiecarbie/MMModern/releases/download/v1.0.0/MMModern-1.0.0-windows-x64.zip
+[appimage]: https://github.com/carbiecarbie/MMModern/releases/download/v1.0.0/MMModern-1.0.0-x86_64.AppImage
 [restore]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#restoring-a-backup
 [proton]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#upgrading-on-proton
 [saves]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#saves

@@ -487,3 +487,9 @@ among them Remove on Misc items, which now does nothing as in the original.
 One party now passes every story step from the Soul Box to the World altar in
 tests, with a reload before each. Both complete suites passed. Save v26
 unchanged. [Plan](milestone-122-plan.md).
+
+**Release 1.0.0.** The first stable major version. It adds fixes for the
+sound-device notices and for typing with a controller, a rewritten README and
+the [save rule for 1.x](../AGENTS.md#save-compatibility), checked by a
+collection of frozen saves. The maintainer accepted the campaign evidence and
+the documentation on 2026-12-26. Save v26 unchanged.

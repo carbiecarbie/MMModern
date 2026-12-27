@@ -78,10 +78,9 @@ Read the applicable instructions before starting the work below.
 
 ## Save compatibility
 
-**From 1.0, every 1.x version opens the saves of 0.16.0 and later 0.x releases
-(format 26) and of every earlier 1.x version**, with the same game data
-(approved by the maintainer, 2026-12-26). Any format change made before 1.0
-keeps this promise too. Formats before 26, DOS and ScummVM saves stay outside
+**Every 1.x version opens the saves of 0.16.0 and later 0.x releases (format 26)
+and of every earlier 1.x version**, with the same game data (approved by the
+maintainer, 2026-12-26). Formats before 26, DOS and ScummVM saves stay outside
 it: refuse them with a clear message and add no reader for them.
 - The envelope version `kJourneyVersion` and the Journey
   `kJourneySchema`/`kJourneyContent` pair (`src/formats/xeen/XeenSaveFormat.h`)

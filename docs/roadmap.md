@@ -14,7 +14,7 @@ Approved quality-of-life options are off unless the player enables them.
 
 <a id="current-planning-state"></a><a id="m28---durable-bounded-encounter-completion-and-revisit"></a><a id="approved-m33-m35-arc"></a>
 
-The latest public release is [0.21.2](https://github.com/carbiecarbie/MMModern/releases/tag/v0.21.2).
+The latest public release is [1.0.0](https://github.com/carbiecarbie/MMModern/releases/tag/v1.0.0).
 The English World of Xeen CD edition runs on Windows, Linux and Steam Deck.
 Players can opt into the old-games.ru Russian translation, a game controller
 or either CRT profile. All three endings work. The [campaign pilot](milestone-118-plan.md)
@@ -24,36 +24,34 @@ with travel and some prerequisites supplied. [M122](milestone-122-plan.md)
 takes one party through every step from the Soul Box to the World altar.
 Earlier wins and rewards survive. A full campaign from New Game with one party remains unverified.
 
-## Towards 1.0
+<a id="towards-10"></a>
 
-Keep the current games, editions and platforms fixed during stabilization.
-Prioritize failures that prevent starting, continuing or finishing a game.
+## Release 1.0
 
-[M122](milestone-122-plan.md) settled the known defects and tested the quest
-chain from the Soul Box to the World altar (accepted 2026-12-26). The
-maintainer chose these high-risk transitions over one party's complete
-campaign, so the 1.0 notes will name that limitation. Release 0.21.2 carries
-its fixes.
+1.0.0 closes the stabilization that began with 0.21.0. Games, editions and
+platforms stayed fixed while failures that prevented starting, continuing or
+finishing a game were removed.
 
-Windows and Fedora both resumed v26 saves from all six Windows releases
-from 0.16.0 through 0.20.1 with matching CD archives. The maintainer approved
-the rule for 1.x (2026-12-26): every 1.x version opens saves from 0.16.0 onward
-and from earlier 1.x versions, with matching game data. A [collection of frozen
-saves](development.md#save-collection) checks it in every complete test run.
+- **Defects and quests.** [M122](milestone-122-plan.md) settled the known defects
+  and tested the quest chain from the Soul Box to the World altar. The maintainer
+  chose these high-risk transitions over one party's complete campaign and
+  accepted that evidence (2026-12-26). The 1.0 notes name the limitation.
+- **Saves.** Windows and Fedora both resumed v26 saves from all six Windows
+  releases from 0.16.0 through 0.20.1 with matching CD archives. Every 1.x version
+  opens saves from 0.16.0 onward and from earlier 1.x versions, with matching game
+  data. A [collection of frozen saves](development.md#save-collection) checks it in
+  every complete test run.
+- **Steam Deck.** The maintainer accepted the checks of the 0.21.1 packages on a
+  physical Deck, natively, through Proton and as an upgrade of a 0.20.1 profile
+  (2026-12-26). The Deck's logs confirm the native save and reload. They do not
+  show a save under Proton or the upgraded profile opened on screen.
+- **Documentation.** The maintainer showed the player documentation to outside
+  readers and accepted it (2026-12-26).
 
-The maintainer accepted the checks of the 0.21.1 packages on a physical Steam
-Deck, natively, through Proton and as an upgrade of a 0.20.1 profile
-(2026-12-26). The Deck's logs confirm the native save and reload. They do not
-show a save under Proton or the upgraded profile opened on screen. Still open
-for 1.0: a documentation review by independent readers.
+## After 1.0
 
-Release 1.0.0 after the maintainer accepts the campaign evidence, both the
-Windows and Linux suites and CI pass, the distributed packages work and no known
-defect blocks launching, retaining progress or finishing. Document remaining
-limitations.
-
-Development continues after 1.0. The maintainer will set the goals of a later
-1.5 then, looking at visuals, quality of life and the interface.
+Development continues. The maintainer will set the goals of a later 1.5, looking
+at visuals, quality of life and the interface. No milestone is active.
 
 ## Completed arcs
 
@@ -175,7 +173,7 @@ GitHub CI ([M109](milestone-109-plan.md)), the Russian translation
 support ([M115](milestone-115-plan.md)) and the two optional CRT profiles
 ([M116](milestone-116-plan.md), [M117](milestone-117-plan.md)) have shipped.
 
-These ideas are outside 1.0 and carry no release commitment.
+These ideas carry no release commitment.
 
 - Other platforms, including [macOS](https://github.com/carbiecarbie/MMModern/pull/3),
   and other language editions.
