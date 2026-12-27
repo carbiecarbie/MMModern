@@ -1,14 +1,14 @@
 # Milestone 124 plan - Enhanced mode
 
-**Tier A. Status: draft, awaiting the maintainer's approval; implementation not
-authorized.** Step 1.2 of the [road to 1.5](roadmap.md#15-enhanced). Everything
+**Tier A. Status: design and sketches approved by the maintainer on 2026-12-27;
+implementation not authorized.** Step 1.2 of the [road to 1.5](roadmap.md#15-enhanced). Everything
 below comes from reading the code at `b5c9ed4`; nothing was built or run.
 
 Tier A because drag, double click and right click change the shared SDL input
 loop, which also decides when the game's own passes run, as in
-[M115](milestone-115-plan.md). The independent plan review comes after the
-maintainer settles the [open decisions](#open-decisions). Save v26, Journey
-schema and content stay: nothing here is game state.
+[M115](milestone-115-plan.md), so the plan gets an independent review before any
+implementation. Save v26, Journey schema and content stay: nothing here is game
+state.
 
 ## Goal
 
@@ -28,24 +28,23 @@ stays the default and does not change by one pixel, key, tick or random draw.
 5. The damage of each hit is visible.
 6. Keys keep working in both modes and both use the same save. Preferences live in
    the settings files. Rules, random draws, game time and original art stay.
-7. Sketches are approved before programming. One play-test at the end.
+7. Sketches are approved before programming (done). One play-test at the end.
 
-## Open decisions
+## Approved design decisions
 
-Every item is a **proposal**, with the recommendation first. The rest of the plan
-assumes the recommendations and changes with the answers. The sketches contain
-original art, so they are kept outside Git.
+Approved with the sketches on 2026-12-27. The sketches contain original art, so they
+are kept outside Git.
 
-| # | Question | Recommendation | Alternative |
-| --- | --- | --- | --- |
-| 1 | How to switch while playing | Shift+F11 in either mode, plus an Interface line in the Control Panel shown only in Enhanced, so the Original panel stays identical. Also in the launcher and the Linux setup screen | The line in both modes: easier to find, but it changes an Original screen |
-| 2 | What the item gestures do | Drop on the owner equips, on another member gives; double click equips or removes; dropping elsewhere cancels. In Miscellaneous a double click does nothing, so no charge is spent by accident | A double click in Miscellaneous uses the item |
-| 3 | An item in the way | Swap by itself when only one choice exists, including a two-handed weapon that displaces weapon and shield. With both rings or medals worn, keep the original message, because the game cannot know which to remove | Replace the first ring or medal |
-| 4 | Right click on an item | Details and comparison in one window; with it open, a portrait compares against that member. Also on the smith's wares before buying | Only on carried items |
-| 5 | Damage numbers | White over the monster, red over the portrait, about one second. Melee, shots, spells, traps and terrain; 0 when resisted completely, nothing on a miss; no healing numbers | Combat hits only |
-| 6 | Where the missing buttons go | The free stone strip above the arrows: Wait while exploring, Map and Auto in combat | Click the 3D view's border or the logo, with no visible button |
-| 7 | Prompts with only a keyboard way out | An ESC button in each, a small number pad for Bank, Town Portal and Teleport, and a click that advances the story skip and score pages. Names, save names and Event words stay typed | ESC buttons only |
-| 8 | Info | Two columns with the five missing effects and the line "Spells last until 5:00a or a rest" | Only the effects, without the line |
+| # | Subject | Decision |
+| --- | --- | --- |
+| 1 | Switching while playing | Shift+F11 in either mode, plus an Interface line in the Control Panel shown only in Enhanced, so the Original panel stays identical. Also in the launcher and the Linux setup screen |
+| 2 | Item gestures | Drop on the owner equips, on another member gives; double click equips or removes; dropping elsewhere cancels. In Miscellaneous a double click does nothing, so no charge is spent by accident |
+| 3 | An item in the way | Swap by itself when only one choice exists, including a two-handed weapon that displaces weapon and shield. With both rings or medals worn, keep the original message, because the game cannot know which to remove |
+| 4 | Right click on an item | Details and comparison in one window; with it open, a portrait compares against that member. Also on the smith's wares before buying |
+| 5 | Damage numbers | White over the monster, red over the portrait, about one second. Melee, shots, spells, traps and terrain; 0 when resisted completely, nothing on a miss; no healing numbers |
+| 6 | Missing buttons | On the free stone strip above the arrows: Wait while exploring, Map and Auto in combat |
+| 7 | Prompts with only a keyboard way out | An ESC button in each, a small number pad for Bank, Town Portal and Teleport, and a click that advances the story skip and score pages. Names, save names and Event words stay typed |
+| 8 | Info | Two columns with the five missing effects and the line "Spells last until 5:00a or a rest" |
 
 Smaller choices taken with the plan: hints appear after half a second; with a
 controller, RT held drags and X in the Items window is the right click. Outside
