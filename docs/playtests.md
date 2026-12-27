@@ -56,7 +56,9 @@ tests. Mark missing devices and unobserved items pending.
 Keep one numbered CRLF `.cmd` per item. Set the UCRT64 runtime directory on
 PATH and launch `build-rel\mmodern.exe` against a private working copy of
 the preset from `build-rel\mmodern_test_save.exe`. Keep absolute paths and
-the per-item user directory in the private launcher. For DOSBox comparisons
+the per-item user directory in the private launcher. Point
+`MMODERN_SETTINGS_FILE` and `MMODERN_PLAYER_DIR` at that directory, so the title
+menu never shows the maintainer's own saves. For DOSBox comparisons
 retain the Windows `mmodern_dos_export --dosbox` launcher and overlay tools.
 
 ## WSL sessions (Linux build)
