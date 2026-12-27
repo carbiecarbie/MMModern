@@ -1,7 +1,7 @@
 # MMModern - Project Status
 
-The latest completed milestone is [M122 — Known defects and the untested quest chain](milestone-122-plan.md),
-accepted on 2026-12-26. The latest release is
+The latest completed milestone is [M123 — Fidelity sweep](milestone-123-plan.md),
+accepted on 2026-12-27. Its corrections are on `main`, after the latest release,
 [1.0.0](https://github.com/carbiecarbie/MMModern/releases/tag/v1.0.0).
 In [M120](milestone-120-plan.md) Windows and Fedora both resumed one named v26
 save from each of the six Windows releases from 0.16.0 through 0.20.1.
@@ -352,8 +352,9 @@ integration](dependencies.md#continuous-integration)).
 - All 21,195 Darkside Event instructions pass the [isolated checks](coverage.md#darkside-totals).
   One party passes every story step from the Soul Box to the World altar in
   [tests](milestone-122-plan.md#part-b---from-the-soul-box-to-the-altar), with
-  the Scepter and travel supplied. No single party has been confirmed from New
-  Game through all three endings.
+  the Scepter and travel supplied. In [M123](milestone-123-plan.md#whole-campaign) an
+  automatic player took one party from New Game through all three endings. That
+  party was very strong, so normal difficulty over a whole campaign is unconfirmed.
 - A [Russian player report](https://github.com/carbiecarbie/MMModern/issues/2#issuecomment-6645187490)
   confirms the main menu, difficulty selection and start of World of Xeen
   in 0.17.0. Later quests and endings still need a reader's confirmation.

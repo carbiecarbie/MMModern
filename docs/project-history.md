@@ -493,3 +493,10 @@ sound-device notices and for typing with a controller, a rewritten README and
 the [save rule for 1.x](../AGENTS.md#save-compatibility), checked by a
 collection of frozen saves. The maintainer accepted the campaign evidence and
 the documentation on 2026-12-26. Save v26 unchanged.
+
+**M123 - Fidelity sweep** (Tier B with a Tier A part, accepted 2026-12-27,
+`aabe07d`). Rules a player feels were checked in the original program, and the same
+steps were played in DOSBox and MMModern. Ten differences from DOS and two defects
+of MMModern were fixed, among them keys lost in Darkside services. An automatic
+player took one party from New Game to all three endings and nothing blocked it.
+Save v26 unchanged. [Plan](milestone-123-plan.md).

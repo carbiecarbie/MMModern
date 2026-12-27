@@ -2666,7 +2666,9 @@ of a monster held by a spell
 ([combat](combat.md#initiative-block-run-and-monster-recovery)); how the four
 control spells are applied, the zero-level spell cases, some spell pictures and
 the character sheet's spell marks ([magic](magic.md)); and the color of item names
-in shop prompts ([items](items.md#buying-selling-identifying-and-repairing)).
+in shop prompts ([items](items.md#buying-selling-identifying-and-repairing)). The
+"who will" window position comes from the DOS table and was not seen on a DOS screen.
+The maintainer accepted leaving these points unsettled (2026-12-27).
 
 ## Event dispatch
 

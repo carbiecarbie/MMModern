@@ -1,8 +1,7 @@
 # MMModern - Roadmap
 
-**[M122 — Known defects and the untested quest chain](milestone-122-plan.md)
-is the latest completed and accepted milestone.** [M123 — Fidelity sweep](milestone-123-plan.md)
-is active.
+**[M123 — Fidelity sweep](milestone-123-plan.md) is the latest completed and
+accepted milestone.** No milestone is active.
 [Project status](project-status.md) describes what is playable now;
 [project history](project-history.md) records each completed milestone.
 Reference provenance belongs to [dependencies](dependencies.md).
@@ -63,7 +62,7 @@ Points marked **(proposed)** are the planner's and stay open to change.
 | Step | Content |
 | --- | --- |
 | First | [Lighter working rules](#15-rules), no release. Done |
-| 1.1 | [Fidelity sweep](#15-fidelity) |
+| 1.1 | [Fidelity sweep](#15-fidelity). Done, not released yet |
 | 1.2 | [Enhanced mode](#15-enhanced) |
 | 1.3 | [Sound](#15-sound) |
 | 1.4 | [Picture and motion](#15-picture) |
@@ -101,6 +100,9 @@ milestone ends, because GitHub CI has no original data.
 <a id="15-fidelity"></a>
 
 ### 1.1 - Fidelity sweep
+
+**Done (2026-12-27)** in [M123](milestone-123-plan.md), which has the corrections, the
+campaign and the accepted open points. The approved direction was:
 
 The maintainer knows of nothing that feels wrong today. The goal is to find
 **signs of something clearly wrong**, by comparing behavior. Proving the game
