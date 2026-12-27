@@ -1,6 +1,7 @@
 # Milestone 123 - Fidelity sweep
 
-**Tier B. Status: in progress; started by the maintainer on 2026-12-26.**
+**Tier B. Status: tasks done, awaiting the maintainer's play-test and acceptance;
+started by the maintainer on 2026-12-26.**
 Step 1.1 of [the road to 1.5](roadmap.md#15-fidelity). Save v26, Journey
 schema 9 and content 14 stay unchanged.
 
@@ -44,7 +45,7 @@ maintainer as an accepted difference.
 
 ## Findings so far
 
-Tasks 1 and 2 are done. The [evidence table](rules/evidence.md#m123-rules-a-player-feels)
+All four tasks are done. The [evidence table](rules/evidence.md#m123-rules-a-player-feels)
 lists what the original confirms, the DOS corrections and what stays unsettled.
 DOSBox is driven automatically from an exported save, by a private script outside
 the repository.
@@ -60,6 +61,18 @@ and Insect Spray's miss. MMModern's own defects, also corrected:
   drawing the shopkeeper's random pose retired the menu frame before the next one
   was shown. `XeenEventFlow::pulseServiceArt` now keeps it. No draw, order or time
   changed.
+
+**Whole campaign (2026-12-27).** One party went from New Game to the Darkside,
+Clouds and World endings in 92 stages, each loading the save the previous one
+left, on Adventurer with seed 1 and a controlled clock. All progress came from
+player inputs. The last save has the three wins. Nothing blocked the campaign and
+no save was refused. The oddities it met were checked against the original scripts
+and the recorded rules, and none is a defect. The automatic player is on the local
+branch `m123-campaign`; its orders and saves are private.
+
+The run does not show everything. The party reached levels 50 to 89 through
+fountains and training, so it says little about how hard fights are. It covers the
+route to the endings, not every quest or map, and was not replayed in one go.
 
 ## Acceptance
 

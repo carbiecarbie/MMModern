@@ -23,7 +23,8 @@ follows a new party from Vertigo to Castleview and back. Jethro's quest
 survives a restart. Separate tests carry a party through the three endings
 with travel and some prerequisites supplied. [M122](milestone-122-plan.md)
 takes one party through every step from the Soul Box to the World altar.
-Earlier wins and rewards survive. A full campaign from New Game with one party remains unverified.
+Earlier wins and rewards survive. In [M123](milestone-123-plan.md) an automatic
+player took one party from New Game to all three endings by player inputs only.
 
 <a id="towards-10"></a>
 
