@@ -48,10 +48,183 @@ finishing a game were removed.
 - **Documentation.** The maintainer showed the player documentation to outside
   readers and accepted it (2026-12-26).
 
-## After 1.0
+<a id="towards-15"></a>
 
-Development continues. The maintainer will set the goals of a later 1.5, looking
-at visuals, quality of life and the interface. No milestone is active.
+## Towards 1.5
+
+One last broad pass over the project, agreed with the maintainer on 2026-12-26.
+It looks for faithful behavior that got lost, adds an optional Enhanced mode, and
+improves sound and picture. This section is direction only: no milestone is
+active, and each step becomes one or more milestones on the maintainer's word.
+Points marked **(proposed)** are the planner's and stay open to change.
+
+| Step | Content |
+| --- | --- |
+| First | [Lighter working rules](#15-rules), no release |
+| 1.1 | [Fidelity sweep](#15-fidelity) |
+| 1.2 | [Enhanced mode](#15-enhanced) |
+| 1.3 | [Sound](#15-sound) |
+| 1.4 | [Picture and motion](#15-picture) |
+| 1.5 | [3D study](#15-closing) and a general review of the whole |
+
+**For every step:**
+
+- Original stays the default. Everything new is opt-in and recorded as an
+  approved deviation.
+- Rules, random draws, game time and original art stay as they are, except for
+  fidelity fixes.
+- New preferences live in the settings files. The original Efx, Music, Speech and
+  Text choices stay in the save, and the
+  [1.x save promise](../AGENTS.md#save-compatibility) holds.
+- **Out of scope (proposed):** mods, other languages and editions, macOS and
+  Swords of Xeen.
+
+<a id="15-rules"></a>
+
+### Lighter working rules
+
+Approved by the maintainer. The first task writes them into the root, `docs/` and
+`tools/` `AGENTS.md`; until then the current rules apply.
+
+| Subject | New rule |
+| --- | --- |
+| Commit and push | Requested work is committed and pushed, to `main` too, once its checks pass. No separate authorization |
+| Complete Windows suite | Before pushing a change to the game, build files that affect it included. A change only to tests, test tools or CI runs the affected tests and `ctest -L fast` |
+| Complete Linux suite | At the end of each milestone, before a release, and for Linux-specific changes to the game. Linux-only tests run by themselves |
+| Review | One Astra review before pushing a change to game code. Tier A also has its plan reviewed |
+| Evidence | One line with the commit and the result. Full records (hashes, folders, counts) only for published releases |
+
+Save compatibility, fidelity as the default, checking in the real game before
+calling work done, and the maintainer's word for milestones, tags and releases
+stay as they are. Known risk: a defect that shows only on Linux with original data
+can wait until the milestone ends, because GitHub CI has no original data.
+
+<a id="15-fidelity"></a>
+
+### 1.1 - Fidelity sweep
+
+The maintainer knows of nothing that feels wrong today. The goal is to find
+**signs of something clearly wrong**, by comparing behavior. Proving the game
+identical to DOS is not a goal: speed and sound varied between PCs.
+
+1. **Original program.** Check the rules a player feels, combat first, among
+   those marked "Reference only" in [the rules](rules/README.md) (almost 30 marks;
+   some may be settled already). Leave the others unless a sign appears.
+2. **Side by side.** Start DOSBox and MMModern from the same save
+   (`mmodern_dos_export`), repeat the same steps and compare. Cover a town, a
+   fight, a shop, a rest and a dungeon. A small trial first shows whether DOSBox
+   can be driven automatically. DOS mixes the clock into its random draws, so
+   fights are compared by their rules and ranges, not blow by blow. The exporter
+   keeps [some fields at their New Game values](rules/dos-saves.md), such as the
+   cells seen; those are not differences.
+3. **Whole campaign.** An agent takes one party from New Game to the three
+   endings, with nothing supplied. As in the [pilot](milestone-118-plan.md), it may
+   use a controlled clock, a fixed seed and the game's internal state to decide,
+   but all progress comes from player inputs **(proposed)**.
+4. **Fixes.** Correct, with evidence, what a player would notice. Small
+   differences are written down. Unprovable ones go to the maintainer in one list.
+
+The sweep runs once and ends there. A costly investigation with a small gain is
+offered to the maintainer as an accepted difference instead.
+
+<a id="15-enhanced"></a>
+
+### 1.2 - Enhanced mode
+
+The interface depends on keyboard shortcuts and on selecting before acting. The
+Enhanced mode keeps the look the maintainer likes, makes the whole game playable
+by mouse and shows more information. A modern look would be a failure.
+
+**Decided by the maintainer:**
+
+- One Original/Enhanced switch. Enhanced comes complete; only the damage numbers
+  and the mouse hints can be turned off separately.
+- Items are dragged by name, without selecting first.
+- Equipment can be compared outside a shop.
+- Full details of any item a member carries are free. The smith's Identify stays
+  and matters only in Original.
+- The damage of each hit is visible.
+
+**Proposed:**
+
+- The switch is in the Windows launcher, the Linux setup screen and the game, and
+  can change in the middle of a campaign. Both modes use the same save.
+- Resting the pointer on a button shows its name and key in the game's font.
+- Dropping an item on its owner's portrait equips it; on another portrait, gives it.
+- A double click equips or removes. An item in the way is swapped automatically.
+  Cursed items stay stuck and class limits still apply.
+- A right click shows an item beside what is equipped, with gains and losses.
+- Damage appears over the monster hit and over the portrait of the member hurt. One
+  number per attack: the damage really taken, after resistances.
+- Info also lists Bless, Heroism, Holy Bonus, Power Shield and Wizard Eye, which the
+  original leaves out, and says when temporary effects end (05:00 or a rest).
+- Wait, and Map and the automap during combat, have no button today and get one. The
+  milestone starts by listing every other action the mouse cannot reach.
+
+Keys keep working in both modes. Each new screen starts as a sketch that the
+maintainer approves before programming.
+
+<a id="15-sound"></a>
+
+### 1.3 - Sound
+
+Only devices that sound really different from each other are worth the work. In
+this order:
+
+1. **Quick switch during play**, by key and by an on-screen button, showing the
+   device's name. It cycles through stereo FM, mono FM and MT-32 (when the ROMs are
+   present), then each device added below. Similar devices stay in sound setup only.
+   Find out whether the current song has to restart.
+2. **Sound Canvas.** The synthesizer to use is still unknown.
+3. **PC speaker.** The original driver plays effects only, no music.
+4. **Wave Blaster and TAP-10, as research and last of all.** The maintainer wants a
+   new attempt. The game's MIDI side is largely known
+   ([device rules](rules/audio.md#other-original-sound-devices)); the sound of the
+   boards, the Wave Blaster's data upload and the exact TAP-10 target are not. If it
+   fails, 1.3 ships without them.
+
+The five missing digital drivers are added only if one of these devices needs them.
+Some original drivers, the PC speaker's among them, slow or freeze the
+[DOS clock](rules/audio.md#clocks-and-the-bounded-mt-32-reference). The device chosen
+does not change game time **(proposed)**; this needs approval as a deviation.
+
+<a id="15-picture"></a>
+
+### 1.4 - Picture and motion
+
+**Filters.** The maintainer finds the two CRT profiles dated. Two new ones replace
+them, still switched with F11:
+
+- **VGA monitor:** soft, a light glow and a fine screen texture. VGA drew each of
+  the 200 lines twice, so a PC monitor barely showed dark gaps between lines.
+- **Stylized CRT:** more glow, curvature and atmosphere.
+
+The starting point is the CRT effect of PSModern, which the maintainer approved,
+recalibrated from a TV to a monitor. The maintainer picks the final look from
+pictures of this game, side by side, before the filters are built in.
+
+**Smoother motion.** An option, off by default, that adds pictures between the
+existing ones. Original frames and game speed do not change.
+
+| Motion | Approach | Difficulty |
+| --- | --- | --- |
+| Walking forward and back | Each wall, tree and monster slides and scales to its next place | Medium; floor and ceiling are the weak point |
+| Turning and strafing | Both views slide together | Medium to high; the seam may show |
+| Monsters and spells | In-between frames computed from two originals | High; arms and weapons may smear |
+
+A throwaway trial comes first: a before-and-after video of a step, a turn and a
+monster's attack. The maintainer approves each kind separately. Walking may ship
+alone, with monsters left as in the original. In-between frames are generated on
+the player's PC from their own files, since derived art cannot be distributed.
+
+<a id="15-closing"></a>
+
+### 1.5 - 3D study and review
+
+The 3D view is a study only: a short demonstration and a recommendation, with no
+promise of a feature. It starts from the [community experiment](https://github.com/carbiecarbie/MMModern/issues/5),
+whose author stopped at floors and ceilings drawn in perspective and at sprites
+that repeat. The step closes with a review of 1.1 to 1.4 working together.
 
 ## Completed arcs
 
@@ -173,19 +346,17 @@ GitHub CI ([M109](milestone-109-plan.md)), the Russian translation
 support ([M115](milestone-115-plan.md)) and the two optional CRT profiles
 ([M116](milestone-116-plan.md), [M117](milestone-117-plan.md)) have shipped.
 
-These ideas carry no release commitment.
+These ideas carry no release commitment and are outside [1.5](#towards-15).
 
 - Other platforms, including [macOS](https://github.com/carbiecarbie/MMModern/pull/3),
   and other language editions.
 - Studying the community [MM3 conversion](https://github.com/hooby3dfx/mm345-conversion),
   [mod support](https://github.com/carbiecarbie/MMModern/issues/6) and tools.
-  [Real 3D rendering](https://github.com/carbiecarbie/MMModern/issues/5)
-  is a separate community experiment.
+  A 3D view is only [a study in 1.5](#15-closing).
 - Swords of Xeen, a standalone game with its own data and rules. Support
   would need a separate game profile, DOS evidence and a Tier A save decision.
-- DOS save import, support for older save formats, additional sound drivers,
-  switching devices during play, optional interface changes and further
-  test speed improvements.
+- DOS save import, support for older save formats and further test speed
+  improvements.
 
 ## Review cadence
 
