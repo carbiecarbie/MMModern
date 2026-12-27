@@ -76,23 +76,32 @@ Read the applicable instructions before starting the work below.
   mouse and keyboard; project-specific menus only as a temporary stopgap.
 - Never modify or include original commercial Might and Magic game data.
 
-## Save compatibility (0.x policy)
+## Save compatibility
 
-Throughout the 0.x releases there is **one current save format** (approved by
-the maintainer, 2026-10-14; revisit compatibility at 1.0). The README and each
-release's notes state this.
-- Saves from older builds or releases may be rejected with a clear message; do
-  not keep legacy readers, frozen per-milestone behavior or per-milestone
-  content/contract numbers.
+**From 1.0, every 1.x version opens the saves of 0.16.0 and later 0.x releases
+(format 26) and of every earlier 1.x version**, with the same game data
+(approved by the maintainer, 2026-12-26). Any format change made before 1.0
+keeps this promise too. Formats before 26, DOS and ScummVM saves stay outside
+it: refuse them with a clear message and add no reader for them.
 - The envelope version `kJourneyVersion` and the Journey
   `kJourneySchema`/`kJourneyContent` pair (`src/formats/xeen/XeenSaveFormat.h`)
-  legitimately name the current format; older values are recognized only to
-  reject them clearly.
+  name the format being written. Today it is also the only one read.
+- Display, sound device, controller and interface preferences belong in the
+  settings files. Change the save only for something the game must remember.
 - When a save's layout or meaning changes, the plan says so and the envelope
   version is incremented; schema and content change only when the plan requires
   it, and never otherwise. A plan that retains the format is amended first.
-- Restoring must still be exact for the current format: no replayed events,
-  rewards, time or RNG. A generic save/load round-trip test covers this.
+- The change that adds a format keeps a reader for each supported older one. It
+  converts to the current snapshot and gives each new value a default that
+  leaves an older game as it was. Loading leaves the file as it is, and the
+  first save over it keeps a copy of the original.
+- A new or stricter rule must not refuse a save that an earlier supported
+  version wrote, even when the format does not change.
+- `xeen_save_collection` and `xeen_save_collection_original` open the
+  [frozen saves](docs/development.md#save-collection). Never rewrite, replace or
+  remove one to make a test pass. A new format adds its own.
+- Restoring must be exact: no replayed events, rewards, time or RNG. A generic
+  save/load round-trip test covers this.
 
 ## Milestone workflow
 

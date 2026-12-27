@@ -211,6 +211,7 @@ host](dependencies.md#native-fedora-development) can replace WSL. Configure
 `MMODERN_PROMUS_CAPTURES_DIR` for the six DOSBox music captures `xeen_promus`
 needs, `MMODERN_M94_CAPTURES_DIR` for the three mono OPL takes and the rolmus
 MIDI capture, `MMODERN_MT32_ROM_DIR` for the MT-32 test ROMs,
+`MMODERN_SAVE_COLLECTION_DIR` for the [save collection](#save-collection),
 `MMODERN_RU_DATA_DIR` for the Russian translation folder (its tests are left out
 when unset), and, when needed, `MMODERN_XEEN_UI_DATA` for its installed UI
 module. See the [MT-32 and capture
@@ -234,6 +235,40 @@ With the Russian translation,
 also writes the last frame of each segment of the two intros, the three
 endings and their score pages in Russian, as PPM, without the Clouds ending's
 parade and up to 300 frames per scene.
+
+### Save collection
+
+Two tests open frozen saves, so a change that would refuse or misread a player's
+save fails before a release ([rule](../AGENTS.md#save-compatibility)).
+
+- `xeen_save_collection` needs no game data and also runs in CI. Its synthetic
+  saves are in `tests/fixtures/saves`: a plain one, one with every optional part
+  filled in, one on the Darkside and one inside the Inn. It checks every value
+  read, again after saving in the current format, and what the title screen
+  offers for each slot.
+- `xeen_save_collection_original` uses genuine saves. They hold original data, so
+  they stay in a private folder and only their names and SHA-256 are in
+  `tests/fixtures/saves/original.txt`. Each save goes through the whole restore,
+  draws its first picture and captures the game again without a difference. The set covers
+  both sides, dungeons, towns, the Inn and won games, in format 26: 22 saves from
+  the code of 0.16.0 and 18 from later play and test sessions.
+
+Both tests also write what was read back in a copy of the format 26 layout kept
+inside the test, and compare it with the file byte by byte. A later reader that
+drops or swaps a value fails there.
+
+Changing a format or adding an interesting save only adds files and lines. For a
+new format, add its layout to the test and functions with names starting with its
+number (`v27-`), leaving the older ones alone. Then, from the repository root, this
+writes the missing synthetic saves of the current format and prints their lines
+for `synthetic.txt`:
+
+```sh
+build-rel/mmodern_save_collection_tests --write tests/fixtures/saves
+```
+
+On Linux the build folder is `build-linux-rel`. Neither test plays on from a save
+or covers a long campaign.
 
 ## DOS save export
 

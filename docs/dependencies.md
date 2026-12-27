@@ -145,7 +145,8 @@ python3 -B -m unittest discover -s tools
 
 ### Full Fedora validation
 
-Use the same `common` array. Set `GAME`, `AUDIO`, `PROMUS`, `M94` and `ROMS` to verified private inputs.
+Use the same `common` array. Set `GAME`, `AUDIO`, `PROMUS`, `M94` and `ROMS` to verified private inputs, and
+`SAVES` to the genuine saves of the [save collection](development.md#save-collection).
 Set `RU` to the identified translation when available and `UI` to the
 uncompressed English XEEN.DAT when discovery needs it. The full suite reads
 these sources. Save tests write under the build and the local temporary
@@ -155,7 +156,8 @@ directory. Keep captures, ROMs, game files, saves and machine paths out of Git.
 cmake -S . -B build-linux-rel "${common[@]}" -DMMODERN_ORIGINAL_DATA_TESTS=ON \
   "-DMMODERN_XEEN_DATA_DIR=$GAME" "-DMMODERN_XEEN_AUDIO_DIR=$AUDIO" \
   "-DMMODERN_PROMUS_CAPTURES_DIR=$PROMUS" "-DMMODERN_M94_CAPTURES_DIR=$M94" \
-  "-DMMODERN_MT32_ROM_DIR=$ROMS" "-DMMODERN_RU_DATA_DIR=${RU:-}" "-DMMODERN_XEEN_UI_DATA=${UI:-}"
+  "-DMMODERN_MT32_ROM_DIR=$ROMS" "-DMMODERN_SAVE_COLLECTION_DIR=$SAVES" \
+  "-DMMODERN_RU_DATA_DIR=${RU:-}" "-DMMODERN_XEEN_UI_DATA=${UI:-}"
 cmake --build build-linux-rel
 if grep -n -- '-DNDEBUG' build-linux-rel/build.ninja; then exit 1; fi
 ldd build-linux-rel/mmodern
@@ -824,7 +826,7 @@ Use UCRT64 Bash in the MMModern checkout after building the
 [pinned ScummVM artifacts](#scummvm-configuration-and-required-artifacts).
 Set `GIT_EXECUTABLE` to the absolute path of Git for Windows'
 `cmd/git.exe`. For the full tests set
-`GAME`, `AUDIO`, `PROMUS`, `M94` and `ROMS` as in
+`GAME`, `AUDIO`, `PROMUS`, `M94`, `ROMS` and `SAVES` as in
 [full Fedora validation](#full-fedora-validation). Define `win` for all
 builds. For a public build you can stop after the first block.
 
@@ -843,7 +845,8 @@ For builds with original data, also define `data` in the same shell.
 ```bash
 data=("-DMMODERN_XEEN_DATA_DIR=$GAME" "-DMMODERN_XEEN_AUDIO_DIR=$AUDIO"
       "-DMMODERN_PROMUS_CAPTURES_DIR=$PROMUS" "-DMMODERN_M94_CAPTURES_DIR=$M94"
-      "-DMMODERN_MT32_ROM_DIR=$ROMS" "-DMMODERN_RU_DATA_DIR=${RU:-}"
+      "-DMMODERN_MT32_ROM_DIR=$ROMS" "-DMMODERN_SAVE_COLLECTION_DIR=$SAVES"
+      "-DMMODERN_RU_DATA_DIR=${RU:-}"
       "-DMMODERN_XEEN_UI_DATA=${UI:-}")
 ```
 
@@ -914,7 +917,8 @@ cmake -S . -B build-linux-rel -G Ninja \
   "-DSCUMMVM_BUILD_DIR=$SCUMMVM_BUILD_DIR" \
   "-DMMODERN_XEEN_DATA_DIR=$GAME" "-DMMODERN_XEEN_AUDIO_DIR=$AUDIO" \
   "-DMMODERN_PROMUS_CAPTURES_DIR=$PROMUS" "-DMMODERN_M94_CAPTURES_DIR=$M94" \
-  "-DMMODERN_MT32_ROM_DIR=$ROMS" "-DMMODERN_RU_DATA_DIR=${RU:-}"
+  "-DMMODERN_MT32_ROM_DIR=$ROMS" "-DMMODERN_SAVE_COLLECTION_DIR=$SAVES" \
+  "-DMMODERN_RU_DATA_DIR=${RU:-}"
 cmake --build build-linux-rel
 ```
 
@@ -1171,8 +1175,8 @@ The job runs the completed AppImage with `--appimage-extract-and-run` for
 `--version` and `--diagnostics` on an empty folder without a loader environment
 hint, and uploads `MMModern-<version>-x86_64.AppImage` and its `.sha256` for
 30 days. It replaces M113's test bundle. It is manual and runs no CTest;
-the normal CI tests the same source. A release's notes retain the 0.x policy:
-one current save format, with older saves possibly refused clearly.
+the normal CI tests the same source. A release's notes say which versions' saves
+it opens ([rule](../AGENTS.md#save-compatibility)).
 
 For a local build, run the workflow's steps in the same pinned container.
 When no Docker or Podman is available under WSL, build the pinned SDL2 to a

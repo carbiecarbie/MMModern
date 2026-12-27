@@ -257,9 +257,11 @@ the Inn returns to that menu, so leaving it can overwrite the loaded slot.
 
 ### Which saves work?
 
-MMModern 0.x reads one current format and may reject older formats. Version
-0.21.2 uses the same format as every release since 0.16.0. With the same game
-files, we loaded a save from each of the six Windows releases from 0.16.0
+Version 0.21.2 uses the same format as every release since 0.16.0. From 1.0 on,
+every 1.x version will open saves made by 0.16.0 or later, as long as the game
+files are the same. A save made by a newer version may not open in an older one.
+
+With the same game files, we loaded a save from each of the six Windows releases from 0.16.0
 through 0.20.1 on both Windows and Linux, saved to a different slot and loaded
 that one too. DOS and ScummVM saves cannot be loaded.
 

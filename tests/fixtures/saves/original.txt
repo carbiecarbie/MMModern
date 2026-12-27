@@ -1,0 +1,44 @@
+# Genuine saves kept outside Git (docs/development.md, Save collection): each must
+# still open, show its first picture and save again unchanged. Lines are only added.
+# v0.16.0-*: developer test saves written by the code of tag v0.16.0, format 26.
+# played-<file date>-*: saves left by play and test sessions, format 26.
+a2bffbd389e35cdc4b527e3531fc8a05c5691d1f2d6f9dcb718dfd78bf3c1f6b  played-20261114-strong-party.mmsave
+644459794dd3b66ff06bbc970d7ee9008bb745349e36abb3ca08fc48dc1dba01  played-20261203-castleview.mmsave
+150f05bd721e145ad068597ef7a4e2ecbd0a5ef9bf53c1d3181a30bc10659b55  played-20261203-darkside-fall.mmsave
+5f74b9ebdb1c10b7efb6ce84e9e4b94090950794fc993424990215ed1f200e9a  played-20261203-darkside-map-30.mmsave
+d8ef817f22c37c0caba76ab926632e626e316fe2b64ab7165e03d4904af27469  played-20261203-darkside-password.mmsave
+b307c19b734d7d2b1bd7c67030cfade1dd5ce838fdbf7ef86a7372925b4a37f3  played-20261203-darkside-publication.mmsave
+78a83a580eebb1b97d96f30313b2d9f78ba913c7c46c7c33042120dbd84147a3  played-20261203-darkside-wall-54.mmsave
+ab77ba4a75115b5c6d9c5c92753f6ad865ea35e145fe63e358efbf80eea0c380  played-20261203-darkside-wall-55.mmsave
+05fa513cbb0a31b5531f1e376b72fcc3ac14620f9e284851369edf9f4ac4f919  played-20261203-mainland.mmsave
+110cf2d0a41087a48a7c5b1a8c39a883b3294a5b8cf8ca2b553b991462a7e433  played-20261203-roundtrip-mainland.mmsave
+c4ecfb0b2526a25269a7e1e811921b4f4e25a0d2035ce3dbee105ce10cde4703  played-20261203-roundtrip-vertigo.mmsave
+b7eb41d6caa55046f32d98b730bfe77bce9fea3260ded6b6bc6f7ada260a7dad  played-20261203-services-day-14.mmsave
+6ec95058b3953573a64bc2cb102ea4bc6aad49278ce166a80e08d0c88055e0f7  played-20261203-temple-day-13.mmsave
+ec78a47bfbe5ced9ae8627bafabb307dcc2f4a678055a1d1adf076829d783703  played-20261226-alamar-clouds-won.mmsave
+310d9345122e1847e1d0ed9685f13dac2283cf72c9e5f7cf258f2ef763b39ed5  played-20261226-altar-three-wins.mmsave
+3b78758fe2c0ca533878196162d8b1c1cfa750005262678e762b690199cf36e1  played-20261226-altar-two-wins.mmsave
+ddc34b9e4c1b302a058d9121c0a3b5c3f9c31d37d0c2e6c1ab802076096d6ee8  played-20261226-castleview-two-wins.mmsave
+828646ef58d0724ce57ed029cb003ff4f82ac1c4546a00a7be22bb559a8ac107  played-20261226-vertigo.mmsave
+4f0c49197f24b020e78e451f101a6480246b27c75ff05520950016cb92c345fb  v0.16.0-broken-armor.mmsave
+f53bbf23928ba9a6767bbe95e4484fa17c9e5f91417aa4ca488d517cf716562e  v0.16.0-ellinger-speech.mmsave
+ffe26162375f1e250c987017efa6534e3c2c8fb4325c071719b59e376876cdea  v0.16.0-injured-dead.mmsave
+781ca4c758ff9d8bb02f7f2c1972bd8a76738e26d5e3b72c1e0bce3988615d09  v0.16.0-m102-town-keyed.mmsave
+9840ab995cf74324694f97768b06464babf445dc386db0dbae4fd68eb5dc2f6c  v0.16.0-m103-choice.mmsave
+a64eeae8595c50e34403bf2e477fd89f382de523fc8f86ec897f2fe004617388  v0.16.0-m103-dragon-cave.mmsave
+4b1f8659a5d1fa5ebb6404b67fae88888f2cbdcf177d0f49f288560ea27cbc8c  v0.16.0-m103-dwarf-mine.mmsave
+85cef88ccf397416134df86a69ed7e820816807ba34982cbbbb60c6df448caef  v0.16.0-m103-fall.mmsave
+3706410b39357449c06f54ab25e5814b6ae7e4bf64136b081e4d6ed8da0e9f1a  v0.16.0-m104-entrance.mmsave
+86d034ad8f0cc3718fa110f5641bcbe8d615ef563e0a3a226fef5f03af4ea63c  v0.16.0-m104-map-120.mmsave
+e509b948314eca67a988d3ba8fc675918246063b11e6a926de66ef5bbc9df76d  v0.16.0-m105-book.mmsave
+b848f1c54efeb577aab6df09c4d3764c641154f0e8032fb0bf99fc0f04d3968f  v0.16.0-m106-mirror.mmsave
+ef665f0eff664671df119a9bc329b93bd2b28f34e4bbdca1872cd2f636a95f84  v0.16.0-m79-playtest.mmsave
+8a9448a4b408475ba9b92f44fbd602a862879f7c947352c8bdb7d5ce9f722ae8  v0.16.0-m80-arena.mmsave
+4ddcb86dc8ed9920eed784b425e0fb76a9eacb3e51811a19141f8b2d1f25bf45  v0.16.0-m88-roster.mmsave
+d81bb014b23c2905939a5e09e2e514b7bf5fad2f8233721798ef016f5b02d119  v0.16.0-m89-draco.mmsave
+08dbe05e67de95bae7f74a5d487ac9a3208fb623a82ab74ec792864d40731d4b  v0.16.0-m90-generator.mmsave
+c01cac13833622df53bce6c6d68ec98729b064c7991cf2eb99f2c451abb6230f  v0.16.0-m90-winterkill-final.mmsave
+bfeda56591e51ff5c687be2535cfbcb43a4dcb3397ff81af2569fb2bf9984184  v0.16.0-m96-chest.mmsave
+1bb449cfed7c3d725b3f30142ab0ab75adaf8db5e8303d0c4fc5c9692aed92d7  v0.16.0-m98-inn.mmsave
+7e0425e3d22e01d98961e84ea855e873c34dce458d7cb031e0d2cdaf687a763a  v0.16.0-m98-load.mmsave
+518f4ee44fc03edb44e7f8df45b2b0e9a89421e6075533b891042366e21428d1  v0.16.0-poisoned.mmsave

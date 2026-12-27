@@ -18,6 +18,7 @@ set(MMODERN_XEEN_UI_DATA "" CACHE FILEPATH "Optional installed uncompressed Engl
 set(MMODERN_PROMUS_CAPTURES_DIR "" CACHE PATH "External DOSBox DRO v2 promus captures")
 set(MMODERN_M94_CAPTURES_DIR "" CACHE PATH "External DOSBox M94 OPL and MIDI captures")
 set(MMODERN_MT32_ROM_DIR "" CACHE PATH "External MT-32 control 1.07 and PCM ROMs for tests")
+set(MMODERN_SAVE_COLLECTION_DIR "" CACHE PATH "External folder of genuine saves later versions must still open")
 set(MMODERN_XEEN_AUDIO_DIR "${MMODERN_XEEN_DATA_DIR}" CACHE PATH "Required GOG cue sheets and MUSIC directory for CD audio validation")
 set(MMODERN_RU_DATA_DIR "" CACHE PATH "Optional Russian World of Xeen translation folder for the M110 language layer tests")
 
@@ -251,7 +252,8 @@ option(MMODERN_ORIGINAL_DATA_TESTS
 # - captures: DOSBox audio captures (MMODERN_PROMUS_CAPTURES_DIR,
 #   MMODERN_M94_CAPTURES_DIR);
 # - ROMs: the MT-32 control and PCM ROMs (MMODERN_MT32_ROM_DIR);
-# - CD audio: the GOG cue sheets and MUSIC tracks (MMODERN_XEEN_AUDIO_DIR).
+# - CD audio: the GOG cue sheets and MUSIC tracks (MMODERN_XEEN_AUDIO_DIR);
+# - saves: the genuine saves of the collection (MMODERN_SAVE_COLLECTION_DIR).
 # - translation: the Russian World of Xeen translation (MMODERN_RU_DATA_DIR),
 #   registered only when that variable is set.
 # A command that runs data-free and data cases together is a data test.
@@ -1125,6 +1127,13 @@ endif()
 	mmodern_part_a_test(NAME xeen_save_dump COMMAND mmodern_save_dump --self-test)
 	target_link_libraries(mmodern_save_format_tests PRIVATE mmodern_xeen ZLIB::ZLIB)
 	mmodern_part_a_test(NAME xeen_save_format COMMAND mmodern_save_format_tests)
+	# Frozen saves every later version must still open (AGENTS.md, Save compatibility).
+	add_executable(mmodern_save_collection_tests tests/XeenSaveCollectionTests.cpp)
+	target_link_libraries(mmodern_save_collection_tests PRIVATE mmodern_app mmodern_xeen ZLIB::ZLIB)
+	mmodern_part_a_test(NAME xeen_save_collection COMMAND mmodern_save_collection_tests
+		--synthetic "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/saves")
+	mmodern_data_test(NAME xeen_save_collection_original COMMAND mmodern_save_collection_tests
+		--original "${MMODERN_XEEN_DATA_DIR}" "${MMODERN_SAVE_COLLECTION_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/saves/original.txt")
 
 	add_executable(mmodern_campaign_pilot tests/XeenCampaignPilot.cpp)
 	add_executable(mmodern_save_compatibility tests/XeenSaveCompatibility.cpp)

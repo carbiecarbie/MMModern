@@ -161,9 +161,9 @@ different letters used in Russian.
 **Don't see your saves?** Stop before you start a new game or save, and
 [follow these steps][restore].
 
-Version 0.21.2 uses the same save format as every release since 0.16.0. Until
-1.0, MMModern supports one save format at a time, so a future version may refuse
-older saves. Saves from DOS or ScummVM don't work.
+Version 0.21.2 opens saves from every release since 0.16.0, and so will every
+1.x version, as long as the game files are the same. Saves from DOS or ScummVM
+don't work.
 
 ## Found a problem?
 

@@ -5,8 +5,9 @@
 ## Goal
 
 Remove the legacy machinery that made every change expensive, without changing
-what the game does. Applies the pre-release policy in
-[AGENTS.md](../../AGENTS.md#save-compatibility-0x-policy).
+what the game does. Applies the pre-release policy of a
+single save format, replaced on 2026-12-26 by the
+[rule for 1.x](../../AGENTS.md#save-compatibility).
 
 ## Final scope and decisions
 

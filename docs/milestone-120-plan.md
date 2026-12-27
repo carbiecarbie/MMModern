@@ -2,8 +2,9 @@
 
 **Tier A. Status: completed and accepted by the maintainer (2026-12-12).**
 The [current reader](../src/formats/xeen/XeenSaveFormat.h) keeps save
-v26, Journey schema 9 and content 14. The [0.x policy](../AGENTS.md#save-compatibility-0x-policy)
-still applies. See the [player guide](player-guide.md#saves) for backups,
+v26, Journey schema 9 and content 14. The 0.x policy of
+a single format applied then; the [rule for 1.x](../AGENTS.md#save-compatibility)
+replaced it on 2026-12-26. See the [player guide](player-guide.md#saves) for backups,
 slot replacement and recovery.
 
 ## Saves from published releases

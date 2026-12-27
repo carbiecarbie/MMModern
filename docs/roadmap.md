@@ -36,21 +36,24 @@ campaign, so the 1.0 notes will name that limitation. Release 0.21.2 carries
 its fixes.
 
 Windows and Fedora both resumed v26 saves from all six Windows releases
-from 0.16.0 through 0.20.1 with matching CD archives. The 0.x policy still
-applies. The goal for 1.x is to keep reading these saves and those from
-earlier 1.x releases with matching game data.
+from 0.16.0 through 0.20.1 with matching CD archives. The maintainer approved
+the rule for 1.x (2026-12-26): every 1.x version opens saves from 0.16.0 onward
+and from earlier 1.x versions, with matching game data. A [collection of frozen
+saves](development.md#save-collection) checks it in every complete test run.
 
 The maintainer accepted the checks of the 0.21.1 packages on a physical Steam
 Deck, natively, through Proton and as an upgrade of a 0.20.1 profile
 (2026-12-26). The Deck's logs confirm the native save and reload. They do not
 show a save under Proton or the upgraded profile opened on screen. Still open
-for 1.0: a documentation review by independent readers and the maintainer's
-acceptance of save compatibility.
+for 1.0: a documentation review by independent readers.
 
-Release 1.0.0 after the maintainer accepts the campaign evidence and save
-compatibility, both the Windows and Linux suites and CI pass, the distributed
-packages work and no known defect blocks launching, retaining progress or
-finishing. Document remaining limitations. After 1.0, prioritize maintenance.
+Release 1.0.0 after the maintainer accepts the campaign evidence, both the
+Windows and Linux suites and CI pass, the distributed packages work and no known
+defect blocks launching, retaining progress or finishing. Document remaining
+limitations.
+
+Development continues after 1.0. The maintainer will set the goals of a later
+1.5 then, looking at visuals, quality of life and the interface.
 
 ## Completed arcs
 

@@ -1,0 +1,7 @@
+# Synthetic saves without original data, frozen on 2026-12-26 in format 26, the
+# format of 0.16.0. XeenSaveCollectionTests.cpp holds the values each one must
+# still give. Never rewrite a file; a new format adds its own.
+25ea95a4abc0b72a0ba87b052a23844eb38a9044d837a341990ce0187f62e8a3  v26-darkside.mmsave
+7d86594e2347451ae0f8d4d94de914cd3f6b0ab82ae843cb82ae03ab576d1bdd  v26-full.mmsave
+40f6c9a83058808758c37932e419016c004bcc1fc2e946035f8d56ffdfceeef2  v26-inn.mmsave
+3bdc7bf05b878391429f6443a63e088b8b5604d2e95bb7ba8076abe3d4a1854e  v26-minimal.mmsave
