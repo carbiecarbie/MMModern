@@ -364,6 +364,9 @@ std::string label(const PlayerAction &action) {
     if (std::holds_alternative<NoAction>(action)) return "no";
     if (const auto *k = std::get_if<DialogKeyAction>(&action)) return "key:" + std::to_string(k->key);
     if (const auto *t = std::get_if<TextInputAction>(&action)) return "text:" + t->text;
+    if (const auto *g = std::get_if<ItemGestureAction>(&action))
+        return (g->kind == ItemGestureAction::Kind::Drop ? "drop:" : "double:") + std::to_string(g->item) +
+            (g->portrait ? ">" + std::to_string(*g->portrait) : "");
     if (const auto *k = std::get_if<ExplorationKeyAction>(&action)) return "ex:" + std::to_string(k->key);
     return "?" + std::to_string(action.index());
 }
@@ -393,6 +396,7 @@ struct Loop {
     std::vector<std::uint64_t> deliveredAt;
     std::function<void()> duringPresentation;
     std::function<void()> inIdle;
+    std::function<void(SdlWindow::FrameUpdateHandler &)> extend;
     void fail(const std::string &message) const {
         throw std::runtime_error(message + " stage=" + std::to_string(stage) + " delivered=" + joined(delivered));
     }
@@ -429,6 +433,7 @@ struct Loop {
             }
             ++epoch;return frame;
         };
+        if (extend) extend(handler);
         const sdl_test::ScriptedWait wait(!realWait);
         const bool ok = SdlWindow().showInteractive(frame, name, handler, [] { return true; }, [&]() -> std::optional<IndexedFrame> {
             expect(stage < 80, "controller loop test timeout");
@@ -851,9 +856,9 @@ void textEntryUnits() {
         "RT sends no key");
     t.axis(1, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 12000, entry); // Above a third: still held.
     t.axis(1, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 0, entry);
-    check(t.takeClicks() == std::vector<bool>{true}, "two controllers press once");
+    check(t.takeClicks() == std::vector<ControllerClick>{ControllerClick::Press}, "two controllers press once");
     t.removed(2);
-    check(t.takeClicks() == std::vector<bool>{false}, "removal releases RT");
+    check(t.takeClicks() == std::vector<ControllerClick>{ControllerClick::Lost}, "removal releases RT");
     t.axis(3, SDL_CONTROLLER_AXIS_RIGHTX, -20000, entry);t.axis(4, SDL_CONTROLLER_AXIS_RIGHTY, 30000, entry);
     check(t.pointerAxes() == std::pair<int, int>{0, 30000}, "the most deflected right stick moves the pointer");
     std::cout << "Controller text entry and pointer units passed" << std::endl;
@@ -1211,6 +1216,82 @@ void rtStrictDialog() {
     });
 }
 
+// M124: over the item rows of the Enhanced interface, RT and the right stick
+// drag as the mouse does, and X looks at the item under the pointer.
+void itemGestures() {
+    enum class Case { Drag, Unplugged, UnpluggedAtOnce, Double, Look, LookElsewhere, Original };
+    using V = std::vector<std::string>;
+    const auto play = [](const char *name, Case what, const V &actions, const V &views) {
+        auto &pointer = SdlController::instance().pointer();
+        pointer.stick = true;pointer.known = true;pointer.x = 50;pointer.y = what == Case::LookElsewhere ? 100 : 24;
+        SdlWindow::useInterfaceMode(what == Case::Original ? InterfaceMode::Original : InterfaceMode::Enhanced);
+        Loop loop;loop.screen = MainScreen::None;loop.queueable = false;loop.cursor = true;
+        DialogInput input;input.keys = {'1', InputKey::Escape, InputKey::F1, InputKey::F1 + 1};
+        input.hits = {{8, 20, 200, 28, '1'}, {10, 150, 42, 182, InputKey::F1}, {45, 150, 77, 182, InputKey::F1 + 1}};
+        input.items = {{8, 20, 200, 28, '1', 71, true, 34}};
+        loop.dialog = std::make_shared<const DialogInput>(std::move(input));
+        V seen;bool moving = false;
+        loop.extend = [&](SdlWindow::FrameUpdateHandler &handler) {
+            // The loop only draws while RT is held; the clock moves the stick.
+            handler.presentationClock = [&] { if (moving) loop.clock += 5000000;return loop.clock; };
+            handler.itemDrag = [&](std::uint64_t item, std::optional<unsigned> portrait) -> std::optional<ItemDragView> {
+                seen.push_back(std::to_string(item) + (portrait ? ">" + std::to_string(*portrait) : ""));
+                if (portrait) {
+                    moving = false;axis(7, SDL_CONTROLLER_AXIS_RIGHTY, 0);
+                    // SDL itself centers the axes before it reports the removal.
+                    if (what == Case::Unplugged) { axis(7, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 0);removed(7); }
+                    else axis(7, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 0);
+                }
+                return ItemDragView{};
+            };
+            handler.itemDetails = [&](std::uint64_t item, std::optional<unsigned>) -> std::optional<ItemDetailsView> {
+                seen.push_back("look:" + std::to_string(item));return ItemDetailsView{};
+            };
+        };
+        loop.run(name, [&](Loop &l) {
+            if (l.stage == 0) {
+                if (what == Case::Drag || what == Case::Unplugged) {
+                    axis(7, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 32767);axis(7, SDL_CONTROLLER_AXIS_RIGHTY, 32767);moving = true;
+                } else if (what == Case::UnpluggedAtOnce) {
+                    axis(7, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 32767);removed(7); // Before the loop reads either.
+                } else if (what == Case::Double) rtTap();
+                else tapButton(SDL_CONTROLLER_BUTTON_X);
+            } else if (l.stage == 3 && what == Case::Double) rtTap();
+            else if (l.stage == 3 && what == Case::Look) tapButton(SDL_CONTROLLER_BUTTON_X); // Closes the window.
+            else if (l.stage == 6 && what == Case::Look) rtTap();
+            else if (l.stage == 10) quit();
+        });
+        SdlWindow::useInterfaceMode(InterfaceMode::Original);
+        check(loop.delivered == actions, std::string(name) + ": " + joined(loop.delivered));
+        check(seen == views, std::string(name) + " views: " + joined(seen));
+    };
+    play("rt-item-drag", Case::Drag, {"drop:71>1"}, {"71", "71>1"});
+    play("rt-item-drag-unplugged", Case::Unplugged, {}, {"71", "71>1"});
+    play("rt-item-press-unplugged-at-once", Case::UnpluggedAtOnce, {}, {});
+    play("rt-item-double-click", Case::Double, {"key:49", "double:71"}, {});
+    play("x-item-details", Case::Look, {"key:49"}, {"look:71"});
+    play("x-beside-the-items", Case::LookElsewhere, {}, {});
+    play("x-in-Original", Case::Original, {}, {});
+    // The X that looks at an item is no key, and makes no release later.
+    ControllerTracker t;
+    auto rows = xeenControllerContext(contextOf(MainScreen::None, dialogWith({'1', InputKey::Escape})), nullptr);
+    rows.itemRows = true;
+    check(t.button(1, SDL_CONTROLLER_BUTTON_X, true, rows).empty() && t.button(1, SDL_CONTROLLER_BUTTON_X, false, rows).empty() &&
+        t.takeItemClicks() == 1 && !t.takeItemClicks(), "X over item rows");
+    t.axis(1, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 30000, rows);t.axis(1, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 0, rows);
+    check(t.takeClicks() == std::vector<ControllerClick>{ControllerClick::Press, ControllerClick::Release}, "a released RT is not lost");
+    t.axis(1, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 30000, rows);t.axis(2, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 30000, rows);t.removed(1);
+    check(t.takeClicks() == std::vector<ControllerClick>{ControllerClick::Press}, "another controller still holds RT");
+    t.removed(2);
+    check(t.takeClicks() == std::vector<ControllerClick>{ControllerClick::Lost} && t.takeClicks().empty(), "an unplugged RT is lost once");
+    const auto trigger = [&](int id, int value) { t.axis(id, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, value, rows); };
+    trigger(3, 30000);trigger(3, 0);t.removed(3);
+    check(t.takeClicks() == std::vector<ControllerClick>{ControllerClick::Press, ControllerClick::Lost}, "centered, then unplugged");
+    trigger(4, 30000);trigger(4, 0);trigger(5, 30000);t.removed(4);
+    check(t.takeClicks() == std::vector<ControllerClick>{ControllerClick::Press, ControllerClick::Release, ControllerClick::Press},
+        "unplugging one controller does not end another's press");
+}
+
 // N11: the cursor is drawn at the kept position while the stick owns it.
 std::optional<std::pair<int, int>> cursorAt;
 bool recordCursor = false;
@@ -1293,6 +1374,7 @@ int main(int argc, char **) {
         pointerAcrossLoops();
         rtWithoutPointer();
         rtStrictDialog();
+        itemGestures();
         cursorAtKeptPosition();
         droppedCharacter();
         SdlWindow::useControllerSetting(false);

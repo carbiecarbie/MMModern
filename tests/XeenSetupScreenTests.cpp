@@ -269,6 +269,18 @@ void nativeControllerRow(XeenSetupScreen &screen, const fs::path &scratch) {
             std::this_thread::sleep_for(std::chrono::milliseconds(150));
             if (SdlWindow::pictureFilterSetting() == PictureFilter::Off) click(180, 49 + 17 * 5);
         }
+        // M124: Shift+F11 switches the interface here too.
+        if (window && step.waiting()) {
+            SDL_Event key{};
+            key.type = SDL_KEYDOWN;
+            key.key.windowID = SDL_GetWindowID(window);
+            key.key.keysym.sym = SDLK_F11;
+            key.key.keysym.scancode = SDL_SCANCODE_F11;
+            key.key.keysym.mod = KMOD_LSHIFT;
+            SDL_PushEvent(&key);
+            key.type = SDL_KEYUP;
+            SDL_PushEvent(&key);
+        }
         std::this_thread::sleep_for(std::chrono::milliseconds(300));
         while (window && step.waiting()) {
             click(180, 47); // Play.
@@ -287,6 +299,7 @@ void nativeControllerRow(XeenSetupScreen &screen, const fs::path &scratch) {
     auto expected = before;
     expected.controller = true;
     expected.filter = PictureFilter::CrtVga;
+    expected.interfaceMode = InterfaceMode::Enhanced;
     const auto after = readWindowPlacement(file);
     check(after == expected, ("the controller row changed more than the controller key: " + formatWindowPlacement(after)).c_str());
     SdlWindow::useControllerSetting(false);
@@ -520,9 +533,10 @@ int main(int argc, char **argv) {
 #ifdef _WIN32
         const std::uint64_t mainDigest = 7728170877540825945ULL;
 #else
-        // M121: eight buttons above the notice area, including More.
-        const std::uint64_t mainDigest = 5660768709751269590ULL;
-        check(pageDigest(fallback, XeenSetupScreen::Page::Main) == 2702299318346056718ULL,
+        // M121: eight buttons above the notice area, including More; M124 added
+        // the interface, which leaves Copy diagnostics to the second page.
+        const std::uint64_t mainDigest = 8134449015223373666ULL;
+        check(pageDigest(fallback, XeenSetupScreen::Page::Main) == 2068377366492742106ULL,
               "setup filter, language fallback or notice changed");
 #endif
         const std::uint64_t expected[] = {mainDigest, 16505137804929558265ULL,
@@ -565,9 +579,9 @@ int main(int argc, char **argv) {
         SDL_SetMainReady();
         check(SDL_InitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS) == 0, "clipboard SDL setup");
         // Down to Copy diagnostics (on Linux the controller row comes before it).
-        for (int i = 0; i < 10 && s.rows().at(s.focus()).action != "copy"; ++i)
-            s.dispatch(DialogKeyAction{InputKey::Down});
-        check(s.rows().at(s.focus()).action == "copy", "Copy diagnostics not reachable with Down");
+        for (int i = 0; i < 12 && (s.focus() >= s.rows().size() || s.rows().at(s.focus()).action != "copy"); ++i)
+            s.dispatch(DialogKeyAction{s.focus() >= s.rows().size() ? InputKey::Enter : InputKey::Down}); // Enter: More.
+        check(s.focus() < s.rows().size() && s.rows().at(s.focus()).action == "copy", "Copy diagnostics not reachable with Down");
         s.dispatch(DialogKeyAction{InputKey::Enter});
         char *copied = SDL_GetClipboardText();
         check(copied && std::string(copied).find("game.status:") != std::string::npos &&
@@ -604,6 +618,49 @@ int main(int argc, char **argv) {
             check(SdlWindow::pictureFilterSetting() == PictureFilter::Off &&
                       s.rows().at(filterHit - 1000).label == "Filter: off",
                   "filter row wraps to off");
+            // M124: the interface row, and its two options only in Enhanced.
+            const auto rowOf = [&](const char *action) {
+                const auto found = std::find_if(s.rows().begin(), s.rows().end(), [&](const auto &r) { return r.action == action; });
+                return found == s.rows().end() ? std::optional<unsigned>{} : unsigned(found - s.rows().begin());
+            };
+            const auto shown = [&](const char *action) { // Clicks the button when this page has it.
+                const auto rows = s.displayRows();
+                const auto found = std::find_if(rows.begin(), rows.end(), [&](const auto &r) { return r.action == action; });
+                if (found != rows.end()) s.dispatch(DialogKeyAction{1000 + unsigned(found - rows.begin())});
+                return found != rows.end();
+            };
+            const auto press = [&](const char *action) {
+                while (shown("previous")) {}
+                while (!shown(action)) check(shown("more"), "the row is on a page");
+                const auto at = rowOf(action);
+                return at ? s.rows().at(*at).label : std::string();
+            };
+            const auto count = s.rows().size();
+            check(rowOf("interface") == rowOf("filter").value() + 1 && s.rows().at(*rowOf("interface")).label == "Interface: Original" &&
+                      !rowOf("damage-numbers") && !rowOf("mouse-hints"),
+                  "interface row, Original by default");
+            check(press("interface") == "Interface: Enhanced" && SdlWindow::interfaceMode() == InterfaceMode::Enhanced &&
+                      s.rows().size() == count + 2 && s.rows().at(*rowOf("damage-numbers")).label == "Damage numbers: on" &&
+                      s.rows().at(*rowOf("mouse-hints")).label == "Mouse hints: on",
+                  "Enhanced shows its two options");
+            check(press("damage-numbers") == "Damage numbers: off" && !SdlWindow::damageNumbersSetting() && SdlWindow::mouseHintsSetting(),
+                  "damage numbers row");
+            check(press("mouse-hints") == "Mouse hints: off" && !SdlWindow::mouseHintsSetting(), "mouse hints row");
+            check(press("damage-numbers") == "Damage numbers: on" && press("mouse-hints") == "Mouse hints: on", "the options return to on");
+            // Every row stays reachable through the pages.
+            XeenSetupScreenTestAccess::fixture(s, XeenSetupScreen::Page::Main);
+            std::vector<std::string> seen;
+            for (int page = 0; page < 5; ++page) {
+                for (const auto &row : s.displayRows())
+                    if (row.action != "more" && row.action != "previous") seen.push_back(row.action);
+                if (s.displayRows().back().action != "more") break;
+                while (s.focus() < s.rows().size()) // Until the More row.
+                    s.dispatch(DialogKeyAction{InputKey::Down});
+                s.dispatch(DialogKeyAction{InputKey::Enter});
+            }
+            for (const auto &row : s.rows())
+                check(std::find(seen.begin(), seen.end(), row.action) != seen.end(), ("row " + row.action + " is on no page").c_str());
+            check(press("interface") == "Interface: Original" && s.rows().size() == count, "the interface row returns to Original");
         }
 #endif
         SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS);

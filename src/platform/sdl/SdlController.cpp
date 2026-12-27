@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
+#include <utility>
 
 namespace mmodern {
 namespace {
@@ -52,6 +53,12 @@ std::optional<ControllerControl> stickDirection(int x, int y, std::optional<Cont
 
 } // namespace
 
+// A lost release takes the place of the one SDL sent for it, when still there.
+static void loseClick(std::vector<ControllerClick> &clicks) {
+    if (!clicks.empty() && clicks.back() == ControllerClick::Release) clicks.back() = ControllerClick::Lost;
+    else clicks.push_back(ControllerClick::Lost);
+}
+
 void ControllerTracker::change(ControllerControl control, bool down, const std::optional<ControllerContext> &context,
         std::vector<ControllerKeyChange> &changes) {
     const auto index = unsigned(control);
@@ -63,6 +70,12 @@ void ControllerTracker::change(ControllerControl control, bool down, const std::
             control == C::Right || control == C::A || control == C::B || control == C::X)) {
             made_[index].reset();
             textPresses_.push_back({control, *context});
+            return;
+        }
+        // M124: the right click of the Enhanced item rows, at the pointer.
+        if (context && context->itemRows && control == C::X) {
+            made_[index].reset();
+            ++itemClicks_;
             return;
         }
         // Resolved against the frame on screen when pressed; nothing without a snapshot.
@@ -114,7 +127,12 @@ std::vector<ControllerKeyChange> ControllerTracker::axis(std::int32_t instance, 
     }
     if (sdlAxis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT) {
         const bool pressed = state.click ? value >= kRelease : value >= kPress;
-        if (pressed != state.click) { state.click = pressed; click(pressed); }
+        if (pressed != state.click) {
+            state.click = pressed;
+            click(pressed);
+            if (pressed || clickHolders_) releaser_.reset();
+            else releaser_ = instance;
+        }
         return changes;
     }
     if (sdlAxis == SDL_CONTROLLER_AXIS_TRIGGERLEFT) {
@@ -140,12 +158,13 @@ void ControllerTracker::release(Instance &state, std::vector<ControllerKeyChange
         }
     if (state.stick) change(*state.stick, false, std::nullopt, changes);
     if (state.trigger) change(ControllerControl::LeftTrigger, false, std::nullopt, changes);
-    if (state.click) click(false);
+    if (state.click) click(false, true);
     state = {};
 }
 
-void ControllerTracker::click(bool down) {
-    if (down ? clickHolders_++ == 0 : (clickHolders_ && --clickHolders_ == 0)) clicks_.push_back(down);
+void ControllerTracker::click(bool down, bool lost) {
+    if (down ? clickHolders_++ == 0 : (clickHolders_ && --clickHolders_ == 0))
+        clicks_.push_back(down ? ControllerClick::Press : lost ? ControllerClick::Lost : ControllerClick::Release);
 }
 
 std::vector<ControllerTextPress> ControllerTracker::takeTextPresses() {
@@ -154,10 +173,14 @@ std::vector<ControllerTextPress> ControllerTracker::takeTextPresses() {
     return presses;
 }
 
-std::vector<bool> ControllerTracker::takeClicks() {
-    std::vector<bool> clicks;
+std::vector<ControllerClick> ControllerTracker::takeClicks() {
+    std::vector<ControllerClick> clicks;
     clicks.swap(clicks_);
     return clicks;
+}
+
+unsigned ControllerTracker::takeItemClicks() {
+    return std::exchange(itemClicks_, 0u);
 }
 
 std::pair<int, int> ControllerTracker::pointerAxes() const {
@@ -174,6 +197,10 @@ std::vector<ControllerKeyChange> ControllerTracker::removed(std::int32_t instanc
     if (const auto found = instances_.find(instance); found != instances_.end()) {
         release(found->second, changes);
         instances_.erase(found);
+        if (releaser_ == instance) {
+            loseClick(clicks_);
+            releaser_.reset();
+        }
     }
     return changes;
 }
@@ -209,6 +236,7 @@ void SdlController::configure(bool enabled) {
             context_.reset();
             text_.reset();
             clicks_.clear();
+            itemClicks_ = 0;
         }
         if (SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) != 0) {
             std::cerr << "Cannot start game controller support: " << SDL_GetError() << '\n';
@@ -228,11 +256,12 @@ void SdlController::configure(bool enabled) {
     {
         std::lock_guard lock(mutex_);
         changes = tracker_.releaseAll();
-        tracker_.takeClicks();
+        collectClicks();
         tracker_.takeTextPresses();
         context_.reset();
         text_.reset();
         clicks_.clear();
+        itemClicks_ = 0;
     }
     push(changes);
     SDL_QuitSubSystem(SDL_INIT_GAMECONTROLLER);
@@ -272,7 +301,7 @@ void SdlController::releaseAll() {
     {
         std::lock_guard lock(mutex_);
         changes = tracker_.releaseAll();
-        for (const bool click : tracker_.takeClicks()) clicks_.push_back(click);
+        collectClicks();
         tracker_.takeTextPresses();
         text_.reset();
     }
@@ -281,12 +310,25 @@ void SdlController::releaseAll() {
     push(changes);
 }
 
-std::vector<bool> SdlController::takeClicks() {
+std::vector<ControllerClick> SdlController::takeClicks() {
     if (!enabled_.load()) return {};
     std::lock_guard lock(mutex_);
-    std::vector<bool> clicks;
+    std::vector<ControllerClick> clicks;
     clicks.swap(clicks_);
     return clicks;
+}
+
+void SdlController::collectClicks() {
+    for (const auto click : tracker_.takeClicks())
+        if (click == ControllerClick::Lost) loseClick(clicks_);
+        else clicks_.push_back(click);
+    itemClicks_ += tracker_.takeItemClicks();
+}
+
+unsigned SdlController::takeItemClicks() {
+    if (!enabled_.load()) return 0;
+    std::lock_guard lock(mutex_);
+    return std::exchange(itemClicks_, 0u);
 }
 
 std::pair<int, int> SdlController::pointerAxes() const {
@@ -461,7 +503,7 @@ int SdlController::watch(void *self, SDL_Event *event) {
     // Part B: text-entry presses wait for the loop's next acquisition, and RT
     // for the loop to push at its pointer.
     for (const auto &press : controller.tracker_.takeTextPresses()) controller.type(press);
-    for (const bool click : controller.tracker_.takeClicks()) controller.clicks_.push_back(click);
+    controller.collectClicks();
     // Under the lock, so that makes and breaks keep their order; the loop
     // thread never holds this lock while it calls into SDL.
     controller.push(changes);

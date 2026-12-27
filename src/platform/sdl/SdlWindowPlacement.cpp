@@ -63,6 +63,9 @@ WindowPlacement parseWindowPlacement(std::string_view text) {
         else if (key == "aspect") placement.aspect = value == "square" ? PictureAspect::Square : PictureAspect::FourThree;
         else if (key == "controller") placement.controller = value == "on";
         else if (key == "filter") placement.filter = parsePictureFilter(value);
+		else if (key == "interface") placement.interfaceMode = value == "enhanced" ? InterfaceMode::Enhanced : InterfaceMode::Original;
+		else if (key == "damage_numbers") placement.damageNumbers = value != "off";
+		else if (key == "mouse_hints") placement.mouseHints = value != "off";
 	}
 	// A size is meaningful only as a pair.
 	if (width && height) { placement.width = *width; placement.height = *height; }
@@ -78,6 +81,11 @@ std::string formatWindowPlacement(const WindowPlacement &placement) {
 		<< "controller=" << (placement.controller ? "on" : "off") << '\n'
 		<< "# Picture filter, F11 switches it: filter=off (default), crt-vga or crt-phosphor.\n"
 		<< "filter=" << pictureFilterName(placement.filter) << '\n'
+		<< "# Interface, Shift+F11 switches it: interface=original (default) or interface=enhanced.\n"
+		<< "interface=" << (placement.interfaceMode == InterfaceMode::Enhanced ? "enhanced" : "original") << '\n'
+		<< "# Enhanced only: damage_numbers=on (default) or off, mouse_hints=on (default) or off.\n"
+		<< "damage_numbers=" << (placement.damageNumbers ? "on" : "off") << '\n'
+		<< "mouse_hints=" << (placement.mouseHints ? "on" : "off") << '\n'
 		<< "fullscreen=" << (placement.fullscreen ? 1 : 0) << '\n';
 	if (placement.width > 0 && placement.height > 0)
 		text << "width=" << placement.width << "\nheight=" << placement.height << '\n';
@@ -216,6 +224,14 @@ PictureFilter nextPictureFilter(PictureFilter filter) {
 
 bool pictureFilterKey(std::int32_t keycode) {
 	return keycode == SDLK_F11;
+}
+
+bool interfaceKey(std::int32_t keycode, std::uint16_t modifiers) {
+	return keycode == SDLK_F11 && (modifiers & KMOD_SHIFT);
+}
+
+std::string_view interfaceLabel(InterfaceMode mode) {
+	return mode == InterfaceMode::Enhanced ? "Enhanced" : "Original";
 }
 
 } // namespace mmodern

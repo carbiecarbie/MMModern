@@ -5,6 +5,7 @@
 #include "games/xeen/XeenParty.h"
 #include <optional>
 #include <type_traits>
+#include <vector>
 
 namespace mmodern {
 
@@ -46,6 +47,26 @@ static_assert(std::is_nothrow_move_assignable_v<XeenEquipmentResult>);
 // Allocation failures can propagate during preparation, before the sole live store.
 XeenEquipmentResult xeenSetEquipment(XeenPartyState &, std::size_t activeIndex,
 	XeenInventoryCategory, std::size_t physicalSlot, XeenEquipmentOperation);
+
+// M124 Enhanced (dev-enhanced): Equip that first removes what is in the way,
+// when the game can tell which item that is. It repeats xeenSetEquipment's own
+// steps on a private copy and stops at the first refusal, so a cursed shield
+// leaves a two-handed weapon's old weapon worn. Rings and medals keep their
+// limits: with two worn there is no single choice.
+struct XeenEquipmentSwap {
+	XeenEquipmentResult result;  // The last step: the equip, or what refused.
+	std::vector<XeenEquipmentPosition> removed;
+	XeenCharacter character;     // Prepared; meaningful only on Success.
+};
+XeenEquipmentSwap xeenPrepareEquipmentSwap(const XeenCharacter &, std::uint32_t year,
+	XeenInventoryCategory, std::size_t physicalSlot);
+// The same, published once and only when complete.
+XeenEquipmentResult xeenEquipWithSwap(XeenPartyState &, std::size_t activeIndex,
+	XeenInventoryCategory, std::size_t physicalSlot);
+// The worn items that share the place of this one, itself included when worn:
+// both rings or medals, or the weapon and shield a two-handed weapon displaces.
+std::vector<XeenEquipmentPosition> xeenEquipmentInPlace(const XeenCharacter &,
+	XeenInventoryCategory, unsigned id);
 
 // Read-only completed-domain admission; performs no equipment operation.
 void xeenValidateCompletedEquipment(const XeenCharacter &);

@@ -31,6 +31,10 @@ public:
   std::function<std::string()> cloudsIntroCheck;
   std::function<std::string()> darksideIntroCheck;
   std::function<std::pair<std::uint32_t,std::uint32_t>()> clocks;
+  // M124 (dev-enhanced): whether the Enhanced interface is on, and the panel's
+  // way back to Original. Without them, and in Original, the panel is the DOS one.
+  std::function<bool()> enhanced;
+  std::function<void()> leaveEnhanced;
  };
  enum class Screen { Menu, Background, Other, Credits, NewSlots, LoadSlots, Overwrite, Name, Difficulty, Notice, PublicationFailure, Panel, SaveSlots, Quit, Wizard, SavedNotice };
  explicit XeenTitleFlow(Services services);
@@ -97,10 +101,12 @@ private:
  unsigned _fadeLevel=0,_fadeStep=4;
  bool _fadeAcquired=false,_animationAcquired=false;
  bool _closed=false;
+ bool _panelEnhanced=false; // The panel on screen has the Interface line.
  IndexedFrame _frame;
  IndexedFrame::Presentation _inputFrame;
  std::vector<XeenSessionEntry::Kind> endingRows() const;
  DialogInput dialog() const;
+ IndexedFrame drawEnhancedPanel(const IndexedFrame &base,const IndexedFrame &panel) const;
  void render(bool semantic=true);
  void notice(std::string message,Screen back);
  void choose();

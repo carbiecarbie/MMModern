@@ -598,6 +598,8 @@ int Application::gameplay(const std::filesystem::path &gameDirectory, XeenCamera
                     }
                     return slots;
                 },slotPath};
+            presentation.enhanced=[]{return SdlWindow::interfaceMode()==InterfaceMode::Enhanced;};
+            presentation.leaveEnhanced=[]{SdlWindow::useInterfaceMode(InterfaceMode::Original);};
             presentation.panel=true;presentation.combat=combat;presentation.saveRestricted=restricted;
             presentation.saveable=saveable;presentation.currentSlot=current;presentation.currentName=name;
             if(services.saveUnavailable)presentation.saveUnavailable=services.saveUnavailable;

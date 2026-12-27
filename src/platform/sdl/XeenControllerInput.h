@@ -43,6 +43,8 @@ struct ControllerContext {
     bool textEntry = false, stringEntry = false;
     // The dialog takes Enter (or any key) / Escape; a Yes/No prompt takes Y and N.
     bool acceptsEnter = false, acceptsEscape = false, yesNo = false;
+    // M124: item rows of the Enhanced interface, where X is the right click.
+    bool itemRows = false;
     // The Russian program key set the loop translates this context with
     // (xeenContextKeySet, as SdlWindow's contextKey); empty translates nothing.
     std::string keySet;

@@ -107,13 +107,14 @@ struct QueueHarness {
  std::function<void()> duringPresentation;
  std::function<void(const PlayerAction &)> observeAction;
  bool retainEventKeys=false;std::uint64_t keyboardClear=0;
+ std::function<void(SdlWindow::FrameUpdateHandler &)> extend;
  static void key(SDL_Keycode code,Uint32 type=SDL_KEYDOWN,Uint8 repeat=0,Uint32 stamp=99,Uint16 modifiers=0){
   SDL_Event event{};event.type=type;event.key.keysym.sym=code;event.key.keysym.mod=modifiers;event.key.repeat=repeat;event.key.timestamp=stamp;
   if(SDL_PeepEvents(&event,1,SDL_ADDEVENT,0,0)!=1)throw std::runtime_error("queue fixture key");
  }
  static void tap(SDL_Keycode code,Uint32 stamp=99){key(code,SDL_KEYDOWN,0,stamp);key(code,SDL_KEYUP,0,stamp);}
  static PictureAspect mouseAspect;
- static void click(int x,int y,Uint8 button=SDL_BUTTON_LEFT,Uint32 stamp=99){
+ static void click(int x,int y,Uint8 button=SDL_BUTTON_LEFT,Uint32 stamp=100){
   SDL_Event event{};event.type=SDL_MOUSEBUTTONDOWN;event.button.button=button;
   sdl_mouse_test::position(event.button,x,y,mouseAspect);event.button.timestamp=stamp;
   if(SDL_PushEvent(&event)!=1)throw std::runtime_error("queue fixture native click");
@@ -165,6 +166,7 @@ struct QueueHarness {
    else if(std::holds_alternative<AcknowledgeAction>(action))kind='K';
    else if(std::holds_alternative<TextInputAction>(action))kind='t';
    else if(std::holds_alternative<SelectMemberAction>(action))kind='P';
+   else if(const auto *item=std::get_if<ItemGestureAction>(&action))kind=item->kind==ItemGestureAction::Kind::Drop?'>':'2';
    else if(const auto *key=std::get_if<DialogKeyAction>(&action))kind=key->key==InputKey::Escape?'E':char(key->key);
    check(!drawPaced || clock>=drawDeadline,"action bypassed draw cadence");
    if(observeAction)observeAction(action);
@@ -172,6 +174,7 @@ struct QueueHarness {
    if(drawPaced)drawDeadline=PresentationClock::after(clock,2);
    ++epoch;return frame;
   };
+  if(extend)extend(handler);
   fixedTicks=true;
   const sdl_test::ScriptedWait wait;
   const bool ok=SdlWindow().showInteractive(frame,name,handler,[]{return true;},[&]()->std::optional<IndexedFrame>{
@@ -519,6 +522,155 @@ void mouseQueuePolicies(){
   else if(h.stage==3){h.check(h.delivered==std::vector<char>{' '},"Part 0: right view click equals left; outside clicks ignored");h.quit();}});
 }
 
+// M124: gestures over the item rows of a dialog, which only Enhanced reads.
+void itemGestures(){
+ using H=QueueHarness;
+ const auto mouse=[](Uint32 type,int x,int y,Uint8 button=SDL_BUTTON_LEFT,Uint32 stamp=100){
+  SDL_Event event{};event.type=type;event.button.button=button;event.button.timestamp=stamp;
+  sdl_mouse_test::position(event.button,x,y,H::mouseAspect);
+  // Added as it is: SDL_PushEvent would replace the time.
+  if(SDL_PeepEvents(&event,1,SDL_ADDEVENT,0,0)!=1)throw std::runtime_error("item gesture button");
+ };
+ const auto move=[](int x,int y){
+  SDL_Event place{},event{};sdl_mouse_test::position(place.button,x,y,H::mouseAspect);
+  event.type=SDL_MOUSEMOTION;event.motion.windowID=place.button.windowID;event.motion.x=place.button.x;event.motion.y=place.button.y;
+  if(SDL_PushEvent(&event)!=1)throw std::runtime_error("item gesture motion");
+ };
+ const auto press=[=](int x,int y,Uint32 stamp=100){mouse(SDL_MOUSEBUTTONDOWN,x,y,SDL_BUTTON_LEFT,stamp);};
+ const auto release=[=](int x,int y,Uint32 stamp=100){mouse(SDL_MOUSEBUTTONUP,x,y,SDL_BUTTON_LEFT,stamp);};
+ const auto drag=[=](int x,int y,int toX,int toY){press(x,y);move(toX,toY);release(toX,toY);};
+ const auto list=[](std::uint64_t first,bool draggable=true){
+  DialogInput d;d.keys={'1','2',InputKey::Escape,InputKey::F1,InputKey::F1+1};
+  d.hits={{8,20,200,28,'1'},{8,29,200,37,'2'},{10,150,42,182,InputKey::F1},{45,150,77,182,InputKey::F1+1},{235,75,259,95,InputKey::Escape}};
+  d.items={{8,20,200,28,'1',first,draggable,34},{8,29,200,37,'2',first+1,draggable,34}};
+  return std::make_shared<const DialogInput>(d);
+ };
+ struct Seen {std::vector<std::string> actions;std::vector<std::pair<std::uint64_t,int>> drags,details;};
+ const auto play=[&](const char *name,bool enhanced,bool queueable,const std::function<void(H &)> &script,std::shared_ptr<const DialogInput> dialog={},
+   const std::function<void(H &,int)> &dragging={}) {
+  Seen seen;H h;h.ready=true;h.queueable=queueable;h.dialog=dialog?dialog:list(71);
+  SdlWindow::useInterfaceMode(enhanced?InterfaceMode::Enhanced:InterfaceMode::Original);
+  h.observeAction=[&](const PlayerAction &action){
+   if(const auto *item=std::get_if<ItemGestureAction>(&action))seen.actions.push_back(
+    (item->kind==ItemGestureAction::Kind::Drop?"drop:":"double:")+std::to_string(item->item)+(item->portrait?">"+std::to_string(*item->portrait):""));
+   else if(const auto *key=std::get_if<DialogKeyAction>(&action))seen.actions.push_back("key:"+std::to_string(key->key));
+   else seen.actions.push_back("other");
+  };
+  h.extend=[&](auto &handler){
+   handler.itemDrag=[&](std::uint64_t item,std::optional<unsigned> portrait)->std::optional<ItemDragView>{
+    seen.drags.push_back({item,portrait?int(*portrait):-1});ItemDragView view;view.name={2,1,{~0u,~0u}};view.mark=~0u;
+    if(portrait)view.label={1,1,{~0u}};if(dragging)dragging(h,portrait?int(*portrait):-1);return view;};
+   handler.itemDetails=[&](std::uint64_t item,std::optional<unsigned> portrait)->std::optional<ItemDetailsView>{
+    seen.details.push_back({item,portrait?int(*portrait):-1});ItemDetailsView view;view.window={2,2,{1,2,3,4}};view.portrait=portrait.value_or(0);return view;};
+  };
+  h.run(name,script);SdlWindow::useInterfaceMode(InterfaceMode::Original);return seen;
+ };
+ const auto expect=[](const Seen &seen,std::vector<std::string> actions,const char *what){
+  if(seen.actions==actions)return;
+  std::string text=std::string("item gesture: ")+what+":";for(const auto &action:seen.actions)text+=" "+action;
+  throw std::runtime_error(text);
+ };
+ // One batch of events, then enough passes for everything it can cause.
+ const auto once=[&](const char *name,bool enhanced,bool queueable,const std::function<void()> &events,std::shared_ptr<const DialogInput> dialog={}){
+  return play(name,enhanced,queueable,[&](H &h){if(h.stage==0)events();else if(h.stage==8)h.quit();},dialog);
+ };
+ using K=std::vector<std::string>;
+ for(const bool queued:{false,true}) {
+  // Original: the press acts at once wherever the pointer goes, as before.
+  const auto plain=once("item-rows-in-Original",false,queued,[&]{drag(50,24,50,160);});
+  expect(plain,K{"key:49"},"Original press");
+  if(!plain.drags.empty() || !plain.details.empty())throw std::runtime_error("Original asked for item views");
+  expect(once("item-right-click-in-Original",false,queued,[&]{H::click(50,24,SDL_BUTTON_RIGHT);}),K{"key:49"},"Original right click");
+  // Enhanced.
+  expect(once("item-click",true,queued,[&]{H::click(50,24);}),K{"key:49"},"click");
+  expect(once("item-click-with-a-shaking-hand",true,queued,[&]{drag(50,24,54,27);}),K{"key:49"},"four pixels are still a click");
+  const auto given=once("item-drop",true,queued,[&]{drag(50,33,50,160);});
+  expect(given,K{"drop:72>1"},"drop on a portrait");
+  expect(once("item-drop-on-its-owner",true,queued,[&]{drag(50,24,12,160);}),K{"drop:71>0"},"drop on the owner");
+  expect(once("item-drop-elsewhere",true,queued,[&]{drag(50,24,120,100);}),K{},"drop elsewhere");
+  expect(once("item-drop-on-a-row",true,queued,[&]{drag(50,24,50,33);}),K{},"drop on another row");
+  expect(once("item-drop-back-on-its-row",true,queued,[&]{press(50,24);move(50,160);move(50,24);release(50,24);}),K{},"a drag brought back");
+  expect(once("item-drop-outside-the-picture",true,queued,[&]{SDL_SetWindowSize(sdl_mouse_test::window(),1000,690);press(50,24);move(-1,160);release(-1,160);}),K{},"drop outside the picture");
+  expect(once("item-second-button",true,queued,[&]{press(50,24);move(50,160);H::click(50,160,SDL_BUTTON_RIGHT);release(50,160);}),K{},"a second button gives up");
+  expect(once("item-row-without-an-item",true,queued,[&]{H::click(240,80);}),K{"key:27"},"a button beside the rows");
+ }
+ // A key pressed right after the click still finds it done first.
+ expect(once("item-click-then-member-key",true,true,[&]{H::click(50,33);H::tap(SDLK_F2);}),K{"key:50","key:257"},"click and key order");
+ // The held press shows the item under way, and the label of each portrait
+ // once. The loop only draws while a button is down, so the views drive it.
+ const auto shown=play("item-drag-views",true,false,[&](H &h){if(h.stage==0){press(50,24);move(100,100);}else if(h.stage==6)h.quit();},{},
+  [&](H &h,int portrait){h.check(h.delivered.empty(),"a held item acted");if(portrait<0)move(12,160);else if(!portrait)move(50,160);else release(50,160);});
+ expect(shown,K{"drop:71>1"},"a slow drag");
+ if(shown.drags!=std::vector<std::pair<std::uint64_t,int>>{{71,-1},{71,0},{71,1}})throw std::runtime_error("item drag views");
+ // Everything that ends a drag without a drop.
+ const auto ended=[&](const char *name,const std::function<void(H &)> &end){
+  expect(play(name,true,false,[&](H &h){if(h.stage==0){press(50,24);move(50,160);}else if(h.stage==6)h.quit();},{},
+   [&](H &h,int){end(h);release(50,160);}),K{},name);
+ };
+ ended("item-drag-Escape",[](H &){H::tap(SDLK_ESCAPE);});
+ ended("item-drag-focus-loss",[](H &){SDL_Event e{};e.type=SDL_WINDOWEVENT;e.window.event=SDL_WINDOWEVENT_FOCUS_LOST;SDL_PushEvent(&e);});
+ ended("item-drag-new-dialog",[&](H &h){++h.context;});
+ ended("item-drag-item-gone",[&](H &h){h.dialog=list(81);});
+ ended("item-drag-switch-to-Original",[](H &){H::key(SDLK_F11,SDL_KEYDOWN,0,99,KMOD_LSHIFT);H::key(SDLK_F11,SDL_KEYUP);});
+ // Double click: the same item, twice, within half a second.
+ const auto twice=[&](const char *name,int secondY,Uint32 gap,bool keyBetween,K actions){
+  expect(play(name,true,false,[&](H &h){
+   if(h.stage==0){press(50,24,100);release(50,24,100);}
+   else if(h.stage==3 && keyBetween)H::tap(SDLK_ESCAPE,100);
+   else if(h.stage==6){press(50,secondY,100+gap);release(50,secondY,100+gap);}
+   else if(h.stage==12)h.quit();
+  }),actions,name);
+ };
+ twice("item-double-click",24,500,false,K{"key:49","double:71"});
+ twice("item-two-slow-clicks",24,501,false,K{"key:49","key:49"});
+ twice("item-clicks-on-two-items",33,200,false,K{"key:49","key:50"});
+ twice("item-key-between-clicks",24,200,true,K{"key:49","key:27","key:49"});
+ // Both clicks in one batch: a list that queues its presses gets both; one that
+ // keeps a single press gets the double click alone.
+ expect(once("item-double-click-in-one-batch",true,false,[&]{H::click(50,24);H::click(50,24);}),K{"double:71"},"double click in one batch");
+ expect(once("item-double-click-queued",true,true,[&]{H::click(50,24);H::click(50,24);}),K{"key:49","double:71"},"queued double click");
+ expect(once("item-clicks-in-one-batch",true,false,[&]{H::click(50,24);H::click(50,33);}),K{"key:49"},"two items in one batch");
+ expect(once("item-click-then-button",true,false,[&]{H::click(50,24);H::click(240,80);}),K{"key:49"},"an item and a button in one batch");
+ expect(once("item-second-press-given-up",true,false,[&]{H::click(50,24);press(50,24);move(50,160);H::click(50,160,SDL_BUTTON_RIGHT);release(50,160);}),
+  K{"key:49"},"a second button gives up the second press");
+ for(const bool queued:{false,true})
+  expect(once("item-double-click-then-Original",true,queued,[&]{H::click(50,24);H::click(50,24);H::key(SDLK_F11,SDL_KEYDOWN,0,99,KMOD_LSHIFT);H::key(SDLK_F11,SDL_KEYUP);}),
+   queued?K{"key:49"}:K{},"a gesture does not cross into Original");
+ // The details opened behind queued input are read again once it has run.
+ const auto behind=play("item-details-behind-the-queue",true,true,[&](H &h){
+  if(h.stage==0){H::click(50,24);H::tap(SDLK_2);H::click(50,33,SDL_BUTTON_RIGHT);}else if(h.stage==8)h.quit();});
+ expect(behind,K{"key:49","key:50"},"details behind the queue");
+ // Read when opened and again after each of the two inputs.
+ if(behind.details.size()<3 || behind.details.front()!=std::pair<std::uint64_t,int>{72,-1})throw std::runtime_error("details behind the queue were not read again");
+ expect(play("item-triple-click",true,false,[&](H &h){
+  if(h.stage==0 || h.stage==5 || h.stage==10){press(50,24,100+h.stage);release(50,24,100+h.stage);}else if(h.stage==15)h.quit();
+ }),K{"key:49","double:71","key:49"},"triple click");
+ // Right button: the details take every key and click, and change nothing.
+ const auto details=play("item-details",true,false,[&](H &h){
+  if(h.stage==0)H::click(50,33,SDL_BUTTON_RIGHT);
+  else if(h.stage==3)H::click(50,160);        // Another member.
+  else if(h.stage==5)H::tap(SDLK_F1);
+  else if(h.stage==7)H::tap(SDLK_2);          // Taken by the window.
+  else if(h.stage==9)H::tap(SDLK_ESCAPE);     // Closes it and nothing else.
+  else if(h.stage==12)H::click(50,33,SDL_BUTTON_RIGHT);
+  else if(h.stage==14)H::click(240,80);       // So does a click elsewhere.
+  else if(h.stage==17){h.check(h.delivered.empty(),"the details window let input through");H::tap(SDLK_2,100);}
+  else if(h.stage==20)h.quit();
+ });
+ expect(details,K{"key:50"},"details window");
+ if(details.details!=std::vector<std::pair<std::uint64_t,int>>{{72,-1},{72,1},{72,0},{72,-1}})throw std::runtime_error("item details views");
+ // A shop's rows are looked at, not dragged; without rows nothing changes.
+ const auto shop=once("shop-item-drag",true,false,[&]{drag(50,24,50,160);},list(71,false));
+ expect(shop,K{"key:49"},"a shop's press acts at once");
+ DialogInput bare=*list(71);bare.items.clear();
+ expect(once("no-item-rows",true,false,[&]{H::click(50,24,SDL_BUTTON_RIGHT);},std::make_shared<const DialogInput>(bare)),K{"key:49"},"dialog without item rows");
+ // Input that is not ready yet is refused exactly like the click it could be.
+ expect(play("item-press-before-ready",true,false,[&](H &h){
+  if(h.stage==0){h.ready=false;drag(50,24,50,160);H::click(50,24,SDL_BUTTON_RIGHT);}
+  else if(h.stage==4)h.ready=true;else if(h.stage==8)h.quit();
+ }),K{},"press before the list is ready");
+}
+
 void mouseHitAreas(){
  struct Area {int l,t,r,b;PlayerAction exploration,combat;};
  const auto u=[](const char *s)->PlayerAction{return UnsupportedMainScreenAction{s};};
@@ -862,7 +1014,7 @@ void pushKey(std::atomic<bool> &finished, SDL_Keycode key, std::uint8_t repeat,
 
 int main(int argc,char **) {
 	probe_fired::expect("SDL_GetTicks");
- if(argc>1){journalKeys();mouseHitAreas();mouseQueuePolicies();strictDialogPolicies();pressedButtonFeedback();strafeAndSummaryKeys();quickFightKeys();combatButtonClicks();callerEscapeAndAcknowledgment();
+ if(argc>1){journalKeys();itemGestures();mouseHitAreas();mouseQueuePolicies();strictDialogPolicies();pressedButtonFeedback();strafeAndSummaryKeys();quickFightKeys();combatButtonClicks();callerEscapeAndAcknowledgment();
   const auto directory=std::filesystem::temp_directory_path() / ("mmodern-square-mouse-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
   const auto settings=directory/"window.ini";
   if(!writeWindowPlacement(settings,{false,960,600,PictureAspect::Square}))throw std::runtime_error("square fixture settings");

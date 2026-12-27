@@ -648,6 +648,12 @@ int Application::playGameplay(const XeenGameplayServices &supplied, XeenCamera c
    catch(...){if(panel)checkPanel();throw;}
    if(panel)checkPanel();
   };
+  handler.itemDrag = [&,alive](std::uint64_t item,std::optional<unsigned> portrait) {
+   return *alive && !panel?flow.itemDragView(item,portrait):std::optional<ItemDragView>{};
+  };
+  handler.itemDetails = [&,alive](std::uint64_t item,std::optional<unsigned> portrait) {
+   return *alive && !panel?flow.itemDetailsView(item,portrait):std::optional<ItemDetailsView>{};
+  };
   handler.acceptsFrame = [&,alive](const auto &frame) { return *alive && (panel?panel->acceptsFrame(frame):flow.acceptsFrame(frame)); };
   handler.acceptsInputFrame = [&,alive](const auto &frame) { return *alive && (panel?panel->acceptsInput(frame):flow.acceptsInputFrame(frame)); };
   handler.completeInputHandoff = [&,alive](const auto &frame) {

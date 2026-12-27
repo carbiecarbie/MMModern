@@ -1,5 +1,6 @@
 #ifndef MMODERN_CORE_DIALOG_INPUT_H
 #define MMODERN_CORE_DIALOG_INPUT_H
+#include "core/ItemGesture.h"
 #include "core/PlayerAction.h"
 #include <optional>
 #include <vector>
@@ -48,6 +49,22 @@ struct DialogInput {
     // A click outside every hit delivers this key, for DOS dialogs whose key
     // switch also receives the button lookup's zero (control panel).
     std::optional<unsigned> missKey;
+    // The item rows on screen (M124). Only the Enhanced interface reads them.
+    std::vector<ItemRow> items;
+    const ItemRow *itemAt(int x,int y) const {
+        for(const auto &row:items) if(x>=row.left && x<row.right && y>=row.top && y<row.bottom) return &row;
+        return nullptr;
+    }
+    const ItemRow *item(std::uint64_t identity) const {
+        for(const auto &row:items) if(row.item==identity) return &row;
+        return nullptr;
+    }
+    // The party portrait at a point, by position, where the dialog has them.
+    const DialogHit *portraitAt(int x,int y) const {
+        for(const auto &hit:hits) if(hit.key>=InputKey::F1 && hit.key<InputKey::F1+6 &&
+            x>=hit.left && x<hit.right && y>=hit.top && y<hit.bottom) return &hit;
+        return nullptr;
+    }
     std::optional<InputButton> button(unsigned key) const {
         for(const auto &hit:hits) if(hit.key==key) return hit.button;
         return {};

@@ -1,6 +1,7 @@
 #include "XeenRegionalGameplayTestSupport.h"
 #include "XeenTrainingTestSupport.h"
 #include "XeenTestInstallation.h"
+#include "games/xeen/XeenEnhancedItems.h"
 #include "games/xeen/XeenItemServiceRules.h"
 #include <iostream>
 using namespace regional_gameplay_test;
@@ -43,7 +44,7 @@ void admission() {
     check(!xeenDiscardItems(items,0,Category::Weapons),"Slayer Discard admitted");
     items[0]={1,34,1,0};check(bool(xeenDiscardItems(items,0,Category::Miscellaneous)),"Slayer refusal leaked to Misc");
 }
-void synthetic(bool ran=false,bool healing=false,bool cancel=false,unsigned power=0) {
+void synthetic(bool ran=false,bool healing=false,bool cancel=false,unsigned power=0,bool gestures=false) {
     Harness h;auto services=h.services();auto saved=regional_combat_test::combatSnapshot(XeenCombatRandom(1));inventory(saved);
     if(ran)saved.journey->supplements[saved.activeRosterIds[0]].inputs.speed={120,0};
     if(power)saved.characters[saved.activeRosterIds[0]].miscellaneous[0]={1,std::uint8_t(power),2,0};
@@ -65,7 +66,39 @@ void synthetic(bool ran=false,bool healing=false,bool cancel=false,unsigned powe
         const auto actor=h.fight().participant();const auto minute=h.party->encounterContext->minutes;const auto rng=h.fight().random();
         const auto effects=h.party->encounterContext->effects;
         const auto free=[&]{check(h.fight().participant()==actor && h.phase()==Phase::PlayerReady && h.party->encounterContext->minutes==minute && h.fight().random()==rng,"Free Items action spent turn/time/RNG");};
-        if(!healing && !cancel && !power) {
+        // M124: the Enhanced gestures are as free, and as limited, as their keys.
+        const auto dialog=[&]{return h.flow->inputContext(h.flow->frame().presentation()).dialog;};
+        const auto item=[&](unsigned row) {
+            const auto shown=dialog();check(bool(shown),"No item dialog in combat");
+            for(const auto &entry:shown->items)if(entry.key=='0'+row)return entry.item;
+            throw std::runtime_error("Combat item row is not declared");
+        };
+        const auto drop=[&](unsigned row,unsigned portrait){send(ItemGestureAction{ItemGestureAction::Kind::Drop,item(row),portrait});free();};
+        const auto twice=[&](unsigned row){send(ItemGestureAction{ItemGestureAction::Kind::DoubleClick,item(row),{}});free();};
+        if(gestures) {
+            send(SelectMemberAction{0});key('i');
+            const unsigned first=ran?1:0;auto &own=h.party->roster.at(saved.activeRosterIds[first]);
+            auto &other=h.party->roster.at(saved.activeRosterIds[first+1]);
+            check(h.flow->inventorySelection().sourceOwner==own.rosterId,"Gestures opened an escaped member");
+            drop(1,0);check(own.weapons[0].frame==1,"Combat drop did not equip");
+            drop(2,0);check(own.weapons[1].frame==1 && !own.weapons[0].frame,"Combat drop did not swap");
+            twice(2);check(!own.weapons[1].frame,"Combat double click did not remove");
+            drop(3,1);check(own.weapons[2].id==3 && !other.weapons[4].id,"Cursed item was given");send(AcknowledgeAction{});
+            const auto before=other.weapons;
+            check(h.flow->itemDragView(item(2),1u)->label.width>0 && h.flow->itemDetailsView(item(2),1u)->portrait==1u,"Combat portrait has no member");
+            drop(2,1);check(other.weapons[4].id==2 && own.weapons[1].id==3 && xeenSameItem(before[0],other.weapons[0]),"Combat drop gave to the wrong member");
+            if(ran) {const auto kept=own.weapons;drop(1,5);check(sameItems(kept,own.weapons),"Drop past the remaining portraits");}
+            else {drop(1,5);check(own.weapons[0].id==1,"Full pack took an item");send(AcknowledgeAction{});}
+            key(InputKey::Escape);key(InputKey::Escape);free();
+            send(UseItemAction{});key('w');
+            const auto kept=own.weapons;const auto user=h.flow->inventorySelection().sourceOwner;
+            drop(1,*user==saved.activeRosterIds[first]?1:0);
+            check(h.flow->inventorySelection().sourceOwner==user && sameItems(kept,own.weapons),"Use window gave an item by dragging");
+            const bool worn=h.party->roster.at(*user).weapons[0].frame;twice(1);
+            check(bool(h.party->roster.at(*user).weapons[0].frame)!=worn,"Use window double click");
+            key(InputKey::Escape);free();
+        }
+        if(!healing && !cancel && !power && !gestures) {
             send(SelectMemberAction{0});key('i');
             const auto owner=saved.activeRosterIds[ran?1:0];
             check(h.flow->inventorySelection().sourceOwner==owner,"Combat sheet selected escaped member");
@@ -195,7 +228,7 @@ int main(int argc,char **argv) {try {
     std::ostringstream output;auto *before=std::cout.rdbuf(output.rdbuf());
     try {
         if(argc==2)original(std::filesystem::u8path(argv[1]));
-        else {admission();synthetic();synthetic(true);synthetic(false,true);synthetic(false,false,true);for(unsigned power:{16u,21u,33u,64u,67u})synthetic(false,false,false,power);}
+        else {admission();synthetic();synthetic(true);for(bool ran:{false,true})synthetic(ran,false,false,0,true);synthetic(false,true);synthetic(false,false,true);for(unsigned power:{16u,21u,33u,64u,67u})synthetic(false,false,false,power);}
     }catch(...){std::cout.rdbuf(before);throw;}
     std::cout.rdbuf(before);
     std::cout<<"Combat Items actions, refusals, turn/charge cost and travel passed\n";return 0;

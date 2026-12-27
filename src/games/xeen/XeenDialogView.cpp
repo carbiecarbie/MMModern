@@ -689,18 +689,25 @@ DialogInput xeenConfirmInput(bool large) {
     button(input,large?176:185,large?133:112,large?200:209,large?153:132,'n',"confirm.icn",2);
     input.keys.push_back(InputKey::Escape);return input;
 }
-std::string xeenIdentifiedDetails(const XeenDosText &text,const XeenCharacter &owner,
+std::optional<XeenItemElement> xeenItemElement(XeenInventoryCategory category,unsigned m) {
+    using namespace item_tables;
+    const bool weapon=category==XeenInventoryCategory::Weapons;
+    if(m>=(weapon?37u:36u) || (weapon?elemental[m]:resistances[m])<=0)return {};
+    unsigned index=0;while(index+1<std::size(elementCategories) && unsigned(elementCategories[index])<m)++index;
+    return XeenItemElement{weapon?elemental[m]:resistances[m],index};
+}
+std::array<std::string,8> xeenIdentifiedFields(const XeenDosText &text,const XeenCharacter &owner,
         XeenInventoryCategory category,const XeenItem &item,const XeenLearnedSpellNames &names) {
     using namespace item_tables;
     const auto none=str(text.scalar("FIELD_NONE"));
-    std::vector<std::string> fields(8,none);
+    std::array<std::string,8> fields;fields.fill(none);
     std::string classes;
     for(unsigned i=0;i<10;++i) {
         auto c=owner;c.characterClass=static_cast<XeenCharacterClass>(i);
         if(xeenItemProficient(c,category,item.id))classes+=text.table("CLASS_NAMES")[i].substr(0,2)+" ";
     }
     fields[0]=classes.size()==30?str(text.scalar("ALL")):classes;
-    if(!xeenItemPrice(category,item,XeenItemService::Identify))return xeenDialogFormat(text.scalar("ITEM_DETAILS"),fields);
+    if(!xeenItemPrice(category,item,XeenItemService::Identify))return fields;
     const unsigned m=item.material;
     if(category==XeenInventoryCategory::Miscellaneous) {
         if(item.id<std::size(miscSpells))fields[7]=names.names.at(miscSpells[item.id]);
@@ -710,11 +717,9 @@ std::string xeenIdentifiedDetails(const XeenDosText &text,const XeenCharacter &o
             fields[6]=xeenDialogFormat(text.scalar("ATTR_XY_BONUS"),{n(attributes[m-59]),text.table("ATTRIBUTE_NAMES")[index]});
         }
         const bool weapon=category==XeenInventoryCategory::Weapons;
-        if(m<(weapon?37u:36u) && (weapon?elemental[m]:resistances[m])>0) {
-            unsigned index=0;while(index+1<std::size(elementCategories) && unsigned(elementCategories[index])<m)++index;
+        if(const auto power=xeenItemElement(category,m))
             fields[weapon?3:4]=xeenDialogFormat(text.scalar(weapon?"ELEMENTAL_XY_DAMAGE":"ATTR_XY_BONUS"),
-                {n(weapon?elemental[m]:resistances[m]),text.table("ELEMENTAL_NAMES")[index]});
-        }
+                {n(power->value),text.table("ELEMENTAL_NAMES")[power->element]});
         if(weapon) {
             const int bonus=m>=37 && m<=58?metalDamage[m-37]:0;
             fields[2]=xeenDialogFormat(text.scalar("DAMAGE_X_TO_Y"),{n(weaponBase[item.id]+bonus),n(weaponBase[item.id]*weaponMultiplier[item.id]+bonus)});
@@ -723,7 +728,12 @@ std::string xeenIdentifiedDetails(const XeenDosText &text,const XeenCharacter &o
         } else if(category==XeenInventoryCategory::Armor)
             fields[5]=xeenDialogFormat(text.scalar("SIGNED_BONUS"),{n(armorAc[item.id]+(m>=37 && m<=58?metalAc[m-37]:0))});
     }
-    return xeenDialogFormat(text.scalar("ITEM_DETAILS"),fields);
+    return fields;
+}
+std::string xeenIdentifiedDetails(const XeenDosText &text,const XeenCharacter &owner,
+        XeenInventoryCategory category,const XeenItem &item,const XeenLearnedSpellNames &names) {
+    const auto fields=xeenIdentifiedFields(text,owner,category,item,names);
+    return xeenDialogFormat(text.scalar("ITEM_DETAILS"),{fields.begin(),fields.end()});
 }
 IndexedFrame drawXeenIdentifiedDetails(const IndexedFrame &base,const XeenFontFormat &font,const std::string &message) {
     return render(base,font,message,{0,7,320,138},{8,15,312,130});

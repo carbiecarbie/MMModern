@@ -39,6 +39,15 @@ constexpr std::uint64_t navigationRepeatPeriod = (11000000000ULL + 119) / 120;
 constexpr int controllerPointerDeadZone = 8000;
 constexpr double controllerPointerSpeed = 200.0;
 constexpr int controllerPointerWait = 8;
+// M124 Enhanced: a press that moves farther than this many frame pixels is a
+// drag; a second press on the same item within this many milliseconds is a
+// double click. The dragged name hangs beside the pointer.
+constexpr int itemDragDistance = 4;
+constexpr std::uint32_t itemDoubleClickTime = 500;
+constexpr int itemNameX = 9, itemNameY = 3;
+// Marks the button release that a lost controller makes for the player: it
+// ends a press as ever, but never a drag.
+constexpr Uint32 lostClickSource = SDL_TOUCH_MOUSEID - 1;
 
 // Host window presentation shared by the title and gameplay windows.
 struct PlacementMemory {
@@ -56,6 +65,15 @@ void savePlacement() {
 	if (writeWindowPlacement(*memory.file, memory.placement)) memory.saved = memory.placement;
 	else std::cerr << "Cannot save window settings: " << memory.file->u8string() << '\n';
 }
+// The settings in use, read from the file the first time they are needed.
+WindowPlacement &loadedPlacement() {
+	auto &memory = placementMemory();
+	if (memory.file && !memory.loaded) {
+		memory.placement = memory.saved = readWindowPlacement(*memory.file);
+		memory.loaded = true;
+	}
+	return memory.placement;
+}
 // Fullscreen, maximized and minimized sizes are not the windowed size.
 void recordWindowedSize(SDL_Window *window) {
 	if (SDL_GetWindowFlags(window) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED | SDL_WINDOW_MINIMIZED)) return;
@@ -66,6 +84,41 @@ void recordWindowedSize(SDL_Window *window) {
 		placementMemory().placement.height = height;
 	}
 }
+
+// A picture drawn over the finished frame, kept to rebuild its texture after a
+// renderer reset. Destroyed before the window's renderer.
+class OverlayTexture {
+public:
+	OverlayTexture() = default;
+	OverlayTexture(const OverlayTexture &) = delete;
+	OverlayTexture &operator=(const OverlayTexture &) = delete;
+	~OverlayTexture() { clear(); }
+	void clear() { if (texture_) SDL_DestroyTexture(texture_); texture_ = nullptr; image_ = {}; }
+	void set(SDL_Renderer *renderer, OverlayImage image) {
+		clear();
+		image_ = std::move(image);
+		build(renderer);
+	}
+	void rebuild(SDL_Renderer *renderer) {
+		if (texture_) SDL_DestroyTexture(texture_);
+		build(renderer);
+	}
+	SDL_Texture *texture() const { return texture_; }
+	int width() const { return image_.width; }
+	int height() const { return image_.height; }
+private:
+	void build(SDL_Renderer *renderer) {
+		texture_ = nullptr;
+		if (image_.pixels.empty()) return;
+		texture_ = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, image_.width, image_.height);
+		if (!texture_ || SDL_UpdateTexture(texture_, nullptr, image_.pixels.data(), image_.width * 4) != 0)
+			throw std::runtime_error("Cannot create item overlay texture");
+		SDL_SetTextureScaleMode(texture_, SDL_ScaleModeNearest);
+		SDL_SetTextureBlendMode(texture_, SDL_BLENDMODE_BLEND);
+	}
+	SDL_Texture *texture_ = nullptr;
+	OverlayImage image_;
+};
 
 bool uploadFrame(SDL_Texture *texture, const IndexedFrame &frame,
 		int expectedWidth, int expectedHeight, std::vector<std::uint32_t> &pixels) {
@@ -443,6 +496,32 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         SDL_SetTextureScaleMode(resources.label, SDL_ScaleModeNearest);
         SDL_SetTextureBlendMode(resources.label, SDL_BLENDMODE_BLEND);
     };
+    // M124 Enhanced item gestures (dev-enhanced). A left press on a draggable
+    // row is held back until its release tells a click from a drop. The drag
+    // and the details window are host overlays: the game's frame, passes and
+    // input stay as they are.
+    struct ItemPress {
+        ItemRow row;
+        std::uint64_t context;
+        bool queued;                 // The row's list queues its presses.
+        PlayerAction click;          // What the press sends when it is a click.
+        std::optional<std::uint64_t> input;
+        IndexedFrame::Presentation frame;
+        std::uint32_t time;
+        std::pair<int,int> from;
+        std::optional<std::pair<int,int>> at;
+        bool second=false,moved=false;
+        std::optional<DialogHit> target;
+        std::optional<ItemDragView> view;
+    };
+    std::optional<ItemPress> itemPress;
+    struct ItemClick {std::uint64_t item;std::uint32_t time;};
+    std::optional<ItemClick> lastItemClick;
+    struct ItemDetails {ItemRow row;ItemDetailsView view;std::optional<DialogHit> portrait;std::optional<unsigned> asked;bool early;};
+    std::optional<ItemDetails> itemDetails;
+    OverlayTexture itemName,itemLabel,itemWindow;
+    const auto cancelItemPress=[&] {itemPress.reset();lastItemClick.reset();itemName.clear();itemLabel.clear();};
+    const auto closeItemDetails=[&] {itemDetails.reset();itemWindow.clear();};
     const auto drawOverlays = [&](PictureRect rect, std::optional<std::pair<int,int>> mouse) {
         const auto draw = [&](SDL_Texture *overlay, int x, int y, int w, int h) {
             const int left = x * rect.width / initialFrame.width;
@@ -452,6 +531,45 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             if (SDL_RenderCopy(renderer, overlay, nullptr, &dest) != 0)
                 throw std::runtime_error("Cannot draw picture overlay");
         };
+        const auto fill = [&](std::uint32_t color, int x, int y, int w, int h) {
+            const int left = x * rect.width / initialFrame.width, top = y * rect.height / initialFrame.height;
+            const SDL_Rect dest{rect.x + left, rect.y + top, (x+w)*rect.width/initialFrame.width - left,
+                                (y+h)*rect.height/initialFrame.height - top};
+            SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+            SDL_SetRenderDrawColor(renderer, Uint8(color>>16), Uint8(color>>8), Uint8(color), Uint8(color>>24));
+            const int result = SDL_RenderFillRect(renderer, &dest);
+            SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+            if (result != 0) throw std::runtime_error("Cannot draw picture overlay");
+        };
+        const auto outline = [&](std::uint32_t color, const DialogHit &hit) {
+            const int x=hit.left-1,y=hit.top-1,w=hit.right-hit.left+2,h=hit.bottom-hit.top+2;
+            fill(color,x,y,w,1);fill(color,x,y+h-1,w,1);fill(color,x,y+1,1,h-2);fill(color,x+w-1,y+1,1,h-2);
+        };
+        // A gesture's picture that cannot be drawn ends the gesture, not the game.
+        try {
+        if (itemDetails) {
+            if (itemWindow.texture()) draw(itemWindow.texture(), itemDetails->view.x, itemDetails->view.y, itemWindow.width(), itemWindow.height());
+            if (itemDetails->portrait) outline(itemDetails->view.mark, *itemDetails->portrait);
+        }
+        if (itemPress && itemPress->view) {
+            const auto &row = itemPress->row;const auto &view = *itemPress->view;
+            fill(view.dim, row.nameLeft, row.top, row.right-row.nameLeft, row.bottom-row.top);
+            if (itemPress->target) {
+                const auto &hit = *itemPress->target;
+                outline(view.mark, hit);
+                if (itemLabel.texture()) draw(itemLabel.texture(),
+                    std::clamp((hit.left+hit.right-itemLabel.width())/2, 2, std::max(2, initialFrame.width-2-itemLabel.width())),
+                    hit.top-3-itemLabel.height(), itemLabel.width(), itemLabel.height());
+            }
+            if (itemPress->at && itemName.texture()) draw(itemName.texture(),
+                std::clamp(itemPress->at->first+itemNameX, 0, std::max(0, initialFrame.width-itemName.width())),
+                std::clamp(itemPress->at->second+itemNameY, 0, std::max(0, initialFrame.height-itemName.height())),
+                itemName.width(), itemName.height());
+        }
+        } catch (const std::exception &error) {
+            cancelItemPress();closeItemDetails();
+            std::cerr << "Item gesture ended: " << error.what() << '\n';
+        }
         if (labelUntil && hostNow() >= *labelUntil) labelUntil.reset();
         if (labelUntil && resources.label)
             draw(resources.label, labelInset, labelInset, labelImage.width, labelImage.height);
@@ -592,8 +710,14 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         return handler.presentationClock ? handler.presentationClock() : SdlWindow::presentationNanoseconds();
     };
     // M115: publish a context the loop has sampled; never samples one itself.
+    const auto enhancedItems = [&](const InputContext &context) {
+        return placement.placement.interfaceMode==InterfaceMode::Enhanced && context.dialog && !context.dialog->items.empty();
+    };
     const auto publishContext = [&](const InputContext &context) {
-        if(SdlController::instance().enabled())SdlController::instance().publish(xeenControllerContext(context,handler.keyboard));
+        if(!SdlController::instance().enabled())return;
+        auto published=xeenControllerContext(context,handler.keyboard);
+        published.itemRows=enhancedItems(context) && !published.textEntry;
+        SdlController::instance().publish(std::move(published));
     };
     auto acquiredContext = contextFor(presentedFrame);
     publishContext(acquiredContext);
@@ -612,7 +736,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
     };
     const auto synchronizeQueue = [&](const InputContext &context) {
         if(mouseClear!=context.mouseClear) {
-            mouseClear=context.mouseClear;strictMouse.reset();
+            mouseClear=context.mouseClear;strictMouse.reset();cancelItemPress();
             pendingActions.erase(std::remove_if(pendingActions.begin(),pendingActions.end(),[](const auto &p){return p.mouse!=0;}),pendingActions.end());
             SDL_FilterEvents([](void *,SDL_Event *queued) -> int {return queued->type!=SDL_MOUSEBUTTONDOWN;},nullptr);
         }
@@ -704,6 +828,101 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             success = false; running = false;
         }
     };
+    // Asks the dialog's owner for the details window of the item as the member
+    // at that portrait would use it (none: the list's own member). Read-only.
+    const auto openItemDetails = [&](const ItemRow &row,const DialogInput &dialog,std::optional<unsigned> portrait) {
+        try {
+            auto view=handler.itemDetails(row.item,portrait);
+            if(!view)return;
+            std::optional<DialogHit> marked;
+            if(view->portrait)for(const auto &hit:dialog.hits)if(hit.key==InputKey::F1+*view->portrait)marked=hit;
+            itemWindow.set(renderer,std::move(view->window));view->window={};
+            itemDetails=ItemDetails{row,std::move(*view),marked,portrait,!pendingActions.empty()};
+        } catch(const std::exception &error) {
+            closeItemDetails();
+            std::cerr<<"Item details unavailable: "<<error.what()<<'\n';
+        }
+    };
+    // The details window takes every key and click; true when it did.
+    const auto itemDetailsInput = [&](const SDL_Event &event,const InputContext &context) {
+        if(event.type==SDL_TEXTINPUT)return true;
+        if(event.type==SDL_MOUSEBUTTONDOWN) {
+            mouseButtons|=SDL_BUTTON(event.button.button);
+            const auto point=mappedMouse(event.button.x,event.button.y);
+            const auto *portrait=event.button.button==SDL_BUTTON_LEFT && point && context.dialog ?
+                context.dialog->portraitAt(point->first,point->second) : nullptr;
+            if(portrait)openItemDetails(itemDetails->row,*context.dialog,portrait->key-InputKey::F1);
+            else closeItemDetails();
+            return true;
+        }
+        if(event.type!=SDL_KEYDOWN)return false;
+        switch(event.key.keysym.sym) {
+        case SDLK_LCTRL: case SDLK_RCTRL: case SDLK_LALT: case SDLK_RALT:
+        case SDLK_LSHIFT: case SDLK_RSHIFT: case SDLK_LGUI: case SDLK_RGUI: return false;
+        default: break;
+        }
+        if(event.key.repeat)return true;
+        const auto key=event.key.keysym.sym;
+        if(key==SDLK_ESCAPE)closeItemDetails();
+        else if(key>=SDLK_F1 && key<=SDLK_F6 && context.dialog) {
+            const unsigned member=unsigned(key-SDLK_F1);
+            for(const auto &hit:context.dialog->hits)if(hit.key==InputKey::F1+member) {
+                openItemDetails(itemDetails->row,*context.dialog,member);break;
+            }
+        }
+        return true;
+    };
+    const auto moveItemPress = [&](std::optional<std::pair<int,int>> point) {
+        if(point && (point->first<0 || point->second<0 || point->first>=initialFrame.width || point->second>=initialFrame.height))point.reset();
+        itemPress->at=point;
+        if(!point || std::abs(point->first-itemPress->from.first)>itemDragDistance ||
+            std::abs(point->second-itemPress->from.second)>itemDragDistance)itemPress->moved=true;
+    };
+    // The held press ends: a click as today, a double click, a drop on a
+    // portrait, or nothing. The list must still show that item.
+    const auto releaseItemPress = [&](std::optional<std::pair<int,int>> point) {
+        moveItemPress(point);
+        const auto press=std::move(*itemPress);const auto previous=lastItemClick;
+        cancelItemPress();
+        const auto context=contextFor(presentedFrame);
+        if(!context.dialog || context.contextId!=press.context || !context.dialog->item(press.row.item))return;
+        PlayerAction action=press.click;
+        if(press.moved) {
+            const auto *portrait=press.at?context.dialog->portraitAt(press.at->first,press.at->second):nullptr;
+            if(!portrait)return;
+            action=ItemGestureAction{ItemGestureAction::Kind::Drop,press.row.item,portrait->key-InputKey::F1};
+        } else if(press.second && previous)action=ItemGestureAction{ItemGestureAction::Kind::DoubleClick,press.row.item,{}};
+        else lastItemClick=ItemClick{press.row.item,press.time};
+        if(press.queued)pendingActions.push_back({action,context.contextId,false,{},0,0,SDL_BUTTON_LMASK});
+        else strictMouse=StrictMouse{action,press.input,press.frame,press.context};
+    };
+    // Before each presentation: what the drag shows for the portrait under the
+    // pointer, and whether the list below the details still has the item.
+    const auto refreshItemViews = [&] {
+        if(!itemPress && !itemDetails)return;
+        const auto context=contextFor(presentedFrame);
+        if(itemDetails && (!context.dialog || !context.dialog->item(itemDetails->row.item)))closeItemDetails();
+        // Input queued before the window opened may still change the equipment.
+        if(itemDetails && itemDetails->early) {
+            const auto shown=*itemDetails;openItemDetails(shown.row,*context.dialog,shown.asked);
+        }
+        if(!itemPress)return;
+        if(!context.dialog || context.contextId!=itemPress->context || !context.dialog->item(itemPress->row.item)) {cancelItemPress();return;}
+        if(!itemPress->moved || !handler.itemDrag)return;
+        const auto *portrait=itemPress->at?context.dialog->portraitAt(itemPress->at->first,itemPress->at->second):nullptr;
+        const auto shown=itemPress->target?itemPress->target->key:0u,wanted=portrait?portrait->key:0u;
+        if(itemPress->view && shown==wanted)return;
+        itemPress->target=portrait?std::optional<DialogHit>{*portrait}:std::nullopt;
+        try {
+            auto view=handler.itemDrag(itemPress->row.item,portrait?std::optional<unsigned>{portrait->key-InputKey::F1}:std::nullopt);
+            if(!view){cancelItemPress();return;}
+            itemName.set(renderer,std::move(view->name));itemLabel.set(renderer,std::move(view->label));
+            itemPress->view=std::move(view);
+        } catch(const std::exception &error) {
+            cancelItemPress();
+            std::cerr<<"Item drag unavailable: "<<error.what()<<'\n';
+        }
+    };
     const auto dispatchEvent = [&](const SDL_Event &event, const std::optional<std::uint64_t> &batchInput,
             const IndexedFrame::Presentation &batchFrame, const InputContext &batchContext) {
         if(event.type==SDL_RENDER_TARGETS_RESET || event.type==SDL_RENDER_DEVICE_RESET) {
@@ -727,6 +946,11 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
                     SDL_SetTextureBlendMode(resources.cursor,SDL_BLENDMODE_BLEND);
                 }
                 createLabelTexture();
+                try {itemName.rebuild(renderer);itemLabel.rebuild(renderer);itemWindow.rebuild(renderer);}
+                catch(const std::exception &error) {
+                    cancelItemPress();closeItemDetails();
+                    std::cerr<<"Item gesture ended: "<<error.what()<<'\n';
+                }
             }
             return;
         }
@@ -742,6 +966,26 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         // including its repeats; a plain Enter is unaffected.
         if(event.type==SDL_KEYDOWN && fullscreenToggleKey(event.key.keysym.sym,event.key.keysym.mod)) {
             if(!event.key.repeat)toggleFullscreen();
+            return;
+        }
+        // M124 opt-in Enhanced interface (approved deviation dev-enhanced):
+        // Shift+F11 switches it and makes no gameplay pass; the player entry
+        // saves it. An unfinished item gesture ends with the switch.
+        if(event.type==SDL_KEYDOWN && interfaceKey(event.key.keysym.sym,event.key.keysym.mod)) {
+            if(!event.key.repeat) {
+                auto &mode=placementMemory().placement.interfaceMode;
+                mode=mode==InterfaceMode::Enhanced?InterfaceMode::Original:InterfaceMode::Enhanced;savePlacement();
+                cancelItemPress();closeItemDetails();
+                // Nor does one still waiting to be sent cross the switch.
+                const auto gesture=[](const PlayerAction &action){return std::holds_alternative<ItemGestureAction>(action);};
+                if(strictMouse && gesture(strictMouse->action))strictMouse.reset();
+                pendingActions.erase(std::remove_if(pendingActions.begin(),pendingActions.end(),
+                    [&](const auto &pending){return gesture(pending.action);}),pendingActions.end());
+                labelImage=pictureFilterLabelImage("Interface: "+std::string(interfaceLabel(mode)));
+                createLabelTexture();
+                labelUntil=PresentationClock::checkedAdd(hostNow(),labelDuration);
+                publishContext(contextFor(presentedFrame));
+            }
             return;
         }
         // M116 opt-in picture filter (approved deviation dev-picture-filter):
@@ -766,18 +1010,29 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         if(event.type==SDL_WINDOWEVENT && event.window.event==SDL_WINDOWEVENT_SIZE_CHANGED)recordWindowedSize(window);
         if(event.type==SDL_MOUSEMOTION && controllerPointer)pointer.stick=false; // The mouse takes the pointer back.
         if(handler.finished && handler.finished())return;
+        if(itemPress && event.type==SDL_MOUSEMOTION)moveItemPress(mappedMouse(event.motion.x,event.motion.y));
+        if(itemPress && event.type==SDL_KEYDOWN && event.key.keysym.sym==SDLK_ESCAPE) {
+            if(!event.key.repeat)cancelItemPress();
+            return;
+        }
+        if(event.type==SDL_KEYDOWN)lastItemClick.reset();
+        if(itemDetails && itemDetailsInput(event,contextFor(batchFrame)))return;
         if (event.type == SDL_QUIT) {
             pendingActions.clear(); running = false;
         } else if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
             journeyKeys.fill(false);heldKeys.fill({});
             heldModifiers=0;
             spaceDown = blockDown = revisitDown = inspectDown = false;
-            mouseButtons=0;strictMouse.reset();restoreMouseFeedback();
+            mouseButtons=0;strictMouse.reset();cancelItemPress();restoreMouseFeedback();
             pendingActions.clear();
             SdlController::instance().releaseAll();
         } else if(event.type==SDL_MOUSEBUTTONUP) {
             mouseButtons&=~SDL_BUTTON(event.button.button);
             if(!mouseButtons)restoreMouseFeedback();
+            if(itemPress && event.button.button==SDL_BUTTON_LEFT) {
+                if(event.button.which==lostClickSource)cancelItemPress();
+                else releaseItemPress(mappedMouse(event.button.x,event.button.y));
+            }
         } else if (event.type == SDL_KEYUP) {
             if(event.key.keysym.sym==SDLK_NUMLOCKCLEAR) {
                 clearKeyboard(false);
@@ -819,7 +1074,10 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             synchronizeQueue(context);
             if(mouse)mouseButtons|=SDL_BUTTON(event.button.button);
             // The CD mouse callback stores coordinates only for either button.
-            if(mouse && strictMouse)return;
+            if(mouse && itemPress) {cancelItemPress();return;} // A second button gives the drag up.
+            // The second click of a double click on an item replaces the first,
+            // still waiting here to be sent (M124).
+            if(mouse && strictMouse && !(lastItemClick && event.button.button==SDL_BUTTON_LEFT))return;
             if(!mouse) switch(event.key.keysym.sym) {
             case SDLK_LCTRL: case SDLK_RCTRL: case SDLK_LALT: case SDLK_RALT:
             case SDLK_LSHIFT: case SDLK_RSHIFT: case SDLK_LGUI: case SDLK_RGUI:
@@ -878,6 +1136,29 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
                     std::holds_alternative<AcknowledgeAction>(*action) || std::holds_alternative<CancelInteractionAction>(*action))) ||
                 (slot && slot->slot < 3));
             const bool queueable = (context.acceptsQueuedInput && queueKey) || (!mouse && context.retainEventKeys && inputKey(event.key));
+            // M124: item rows of the Enhanced interface. The right button opens
+            // the details; the left one, admitted exactly as the click it may
+            // still become, waits for its release.
+            if(mouse && enhancedItems(context))if(const auto *row=context.dialog->itemAt(mouseX,mouseY)) {
+                const bool admitted=action && context.readyForAction && inputCurrent(batchFrame) &&
+                    context.contextId==batchContext.contextId && static_cast<std::int32_t>(event.button.timestamp-readyAt)>=0;
+                if(event.button.button==SDL_BUTTON_RIGHT && handler.itemDetails) {
+                    lastItemClick.reset();
+                    if(admitted && !mouseFeedback)openItemDetails(*row,*context.dialog,{});
+                    return;
+                }
+                if(event.button.button==SDL_BUTTON_LEFT && row->draggable && handler.itemDrag) {
+                    if(!admitted || (queueable && pendingActions.size()>=5))return;
+                    const bool second=lastItemClick && lastItemClick->item==row->item &&
+                        event.button.timestamp-lastItemClick->time<=itemDoubleClickTime;
+                    if(strictMouse && !second)return;
+                    itemPress=ItemPress{*row,context.contextId,queueable,*action,batchInput,batchFrame,event.button.timestamp,
+                        {mouseX,mouseY},std::pair<int,int>{mouseX,mouseY},second,false,{},{}};
+                    return;
+                }
+            }
+            if(mouse && strictMouse)return;
+            if(mouse)lastItemClick.reset();
             const auto scan = mouse ? SDL_SCANCODE_UNKNOWN : physicalScan(event.key);
             if(!mouse && event.key.repeat==clearedKeyMake) {
                 if(scan>SDL_SCANCODE_UNKNOWN && scan<SDL_NUM_SCANCODES && !journeyKeys[scan]) {
@@ -1019,10 +1300,12 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
     // RT: a mouse press and release at the pointer, as a mouse sends them.
     // The pushed-press state is the process's, so a release taken by a later
     // window still pushes its release.
-    const auto pushPointerClick=[&](bool down) {
+    const auto pushPointerClick=[&](ControllerClick change) {
+        const bool down=change==ControllerClick::Press;
         if(down==pointer.down)return;
         std::pair<int,int> at=pointer.press;
-        if(down) {
+        // The release repeats its press, except while it drags an item (M124).
+        if(down || (itemPress && pointer.stick && change==ControllerClick::Release)) {
             if(!pointer.stick && SDL_GetMouseFocus()!=window) {
                 // No pointer is drawn (the mouse is not over the window): this
                 // press shows the stick's pointer where it was kept, and
@@ -1043,8 +1326,28 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         click.type=down?SDL_MOUSEBUTTONDOWN:SDL_MOUSEBUTTONUP;
         click.button.windowID=SDL_GetWindowID(window);
         click.button.button=SDL_BUTTON_LEFT;click.button.state=down?SDL_PRESSED:SDL_RELEASED;click.button.clicks=1;
+        if(change==ControllerClick::Lost)click.button.which=lostClickSource;
         click.button.x=at.first;click.button.y=at.second;
         if(SDL_PushEvent(&click)==1){pointer.down=down;pointer.press=at;}
+    };
+    // X over an item row: a right press and release at the pointer (M124).
+    const auto pushItemClick=[&] {
+        const auto context=contextFor(presentedFrame);
+        const auto point=cursorPoint();
+        if(mouseButtons || !point || !(itemDetails || (enhancedItems(context) && context.dialog->itemAt(point->first,point->second))))return;
+        int ww,wh,ow,oh;SDL_GetWindowSize(window,&ww,&wh);
+        if(SDL_GetRendererOutputSize(renderer,&ow,&oh)!=0)return;
+        const auto at=frameToWindow(point->first,point->second,ww,wh,ow,oh,initialFrame.width,initialFrame.height,
+            corrected?PictureAspect::FourThree:PictureAspect::Square);
+        if(!at)return;
+        for(const bool down:{true,false}) {
+            SDL_Event click{};
+            click.type=down?SDL_MOUSEBUTTONDOWN:SDL_MOUSEBUTTONUP;
+            click.button.windowID=SDL_GetWindowID(window);
+            click.button.button=SDL_BUTTON_RIGHT;click.button.state=down?SDL_PRESSED:SDL_RELEASED;click.button.clicks=1;
+            click.button.x=at->first;click.button.y=at->second;
+            SDL_PushEvent(&click);
+        }
     };
     const auto releaseMouseAction=[&] {
         if(!strictMouse || mouseButtons)return;
@@ -1104,7 +1407,10 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         if(cutsceneQuitPending && (!handler.cutsceneControlQuitReady || handler.cutsceneControlQuitReady()))break;
         if(handler.finished && handler.finished())break;
         // An exiting loop leaves RT's clicks to the next one.
-        if(controllerPointer)for(const bool down:SdlController::instance().takeClicks())pushPointerClick(down);
+        if(controllerPointer) {
+            for(const auto click:SdlController::instance().takeClicks())pushPointerClick(click);
+            for(auto clicks=SdlController::instance().takeItemClicks();clicks;--clicks)pushItemClick();
+        }
         const auto drainContext = contextFor(presentedFrame);
         publishContext(drainContext);
         synchronizeQueue(drainContext);
@@ -1186,6 +1492,8 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
 		} catch (...) { success = false; break; }
 		if (!uploaded || !accepts(uploadedFrame)) continue;
         movePointer();
+        if(itemPress && stickPointer())moveItemPress(keptPointer());
+        refreshItemViews();
 		present();
         if(mouseButtons)continue; // Release wait transports cursor pixels only.
 		if (handler.frameCurrent && !handler.frameCurrent()) throw std::runtime_error("Stale presented frame");
@@ -1287,12 +1595,7 @@ void SdlWindow::useControllerSetting(bool enabled) {
 }
 
 bool SdlWindow::controllerSetting() {
-    auto &memory = placementMemory();
-    if (memory.file && !memory.loaded) {
-        memory.placement = memory.saved = readWindowPlacement(*memory.file);
-        memory.loaded = true;
-    }
-    return memory.placement.controller;
+    return loadedPlacement().controller;
 }
 
 void SdlWindow::usePictureFilter(PictureFilter filter) {
@@ -1300,12 +1603,34 @@ void SdlWindow::usePictureFilter(PictureFilter filter) {
 }
 
 PictureFilter SdlWindow::pictureFilterSetting() {
-    auto &memory = placementMemory();
-    if (memory.file && !memory.loaded) {
-        memory.placement = memory.saved = readWindowPlacement(*memory.file);
-        memory.loaded = true;
-    }
-    return memory.placement.filter;
+    return loadedPlacement().filter;
+}
+
+void SdlWindow::useInterfaceMode(InterfaceMode mode) {
+    loadedPlacement().interfaceMode = mode;
+    savePlacement();
+}
+
+InterfaceMode SdlWindow::interfaceMode() {
+    return loadedPlacement().interfaceMode;
+}
+
+void SdlWindow::useDamageNumbers(bool shown) {
+    loadedPlacement().damageNumbers = shown;
+    savePlacement();
+}
+
+bool SdlWindow::damageNumbersSetting() {
+    return loadedPlacement().damageNumbers;
+}
+
+void SdlWindow::useMouseHints(bool shown) {
+    loadedPlacement().mouseHints = shown;
+    savePlacement();
+}
+
+bool SdlWindow::mouseHintsSetting() {
+    return loadedPlacement().mouseHints;
 }
 
 bool SdlWindow::show(const IndexedFrame &frame, const std::string &title) const {

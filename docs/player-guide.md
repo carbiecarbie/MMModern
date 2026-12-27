@@ -146,6 +146,22 @@ In Russian, press X to make the letter you just added a capital, as some
 answers need, such as the mirrors' words. The [controller
 layout](controls.md#game-controller) lists every button.
 
+## Enhanced interface
+
+MMModern plays with the original interface. The **Enhanced** interface adds
+mouse shortcuts and changes no rule: the same saves work in both, and you can
+switch whenever you like.
+
+- While playing: press **Shift+F11**.
+- Windows: choose it under **Interface** in the launcher.
+- Linux: use the **Interface** row of the setup screen.
+- By hand anywhere: set `interface=enhanced` in `window.ini` while the game is
+  closed.
+
+You can then drag items to a portrait to equip or give them, double-click to
+equip or remove, and right-click to compare an item with what is equipped.
+[Controls](controls.md#enhanced-interface) lists every action.
+
 ## Russian
 
 MMModern can show the old-games.ru Russian fan translation (Clouds of Xeen
@@ -303,7 +319,7 @@ for your platform.
 | Inside it | Holds |
 | --- | --- |
 | `Saves/` | One subfolder for each different version of the game data, with its ten slots, `slot-0.mmsave` to `slot-9.mmsave`. Identical copies of the game share the same slots |
-| `window.ini` | Window mode and size, `aspect`, `controller` and `filter` |
+| `window.ini` | Window mode and size, `aspect`, `controller`, `filter`, and the interface: `interface`, `damage_numbers` and `mouse_hints` |
 | `settings.ini` | The language choice, whether the Darkside intro was watched, and the wins |
 | `XEEN.CFG` | Your **Sound setup** choice |
 | `roms/` | Your MT-32 ROMs |

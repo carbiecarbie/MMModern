@@ -10,9 +10,9 @@ leaving the Inn and triggering an ending (including at a mirror) all
 write to the current slot.
 See [saves and recovery](player-guide.md#saves).
 
-On this page: [keyboard](#keyboard), [title and cutscenes](#title-and-cutscenes),
-[Russian keyboard](#russian-keyboard), [exact input rules](#exact-input-rules)
-and [game controller](#game-controller).
+On this page: [keyboard](#keyboard), [Enhanced interface](#enhanced-interface),
+[title and cutscenes](#title-and-cutscenes), [Russian keyboard](#russian-keyboard),
+[exact input rules](#exact-input-rules) and [game controller](#game-controller).
 
 ## Keyboard
 
@@ -51,6 +51,7 @@ and [game controller](#game-controller).
 | = | Toggle the automap, also in combat |
 | Y / N | Yes / No in prompts |
 | Alt+Enter | Switch between window and fullscreen; no gameplay pass |
+| Shift+F11 | Switch between the Original and [Enhanced](#enhanced-interface) interfaces; no gameplay pass, never reaches the game |
 | F11 | Next picture filter, or off after the last ([player guide](player-guide.md#picture-filters)); no gameplay pass, never reaches the game |
 
 ### Control panel
@@ -110,6 +111,30 @@ and [game controller](#game-controller).
 | Left, Right / Enter in Create | Move the class arrow / choose that class |
 | M, I, P, E, S, A, L in Create | Exchange that attribute with another |
 | C / Escape in Create | Name and create the character / return to the Inn |
+
+## Enhanced interface
+
+The [Enhanced interface](player-guide.md#enhanced-interface) is off by default.
+Shift+F11 turns it on or off at any moment. All the keys above keep working, and
+these are added on a character's Items page and, in combat, in the Use window:
+
+| Mouse | Action |
+| --- | --- |
+| Drag an item to a portrait | Equip it, on its own member; give it, on another. A label over the portrait says what will happen or why it cannot. Misc items are given, never equipped |
+| Double-click an item | Equip it, or remove it when it is equipped; nothing in Misc |
+| Right-click an item | Its details beside what the member has equipped, and what would change. Click a portrait, or press F1-F6, to compare with another member; a click elsewhere, a right click or Escape closes it |
+
+Equipping takes off whatever is in the way: a two-handed weapon takes off the
+weapon and the shield. With two rings or two medals already worn, remove one
+first. Letting go outside a portrait, Escape or the other button cancels a drag.
+In combat, items can be given from the character sheet but not from the Use
+window, as with the keys.
+
+A right click also works on the smith's lists, before you pay. With a game
+controller, hold RT and move the right stick to drag, press RT twice to
+double-click, and press X for the right click.
+
+In the control panel, a click on the **Interface** line returns to Original.
 
 ## Title and cutscenes
 
@@ -180,7 +205,8 @@ same party.
 
 As on the keyboard, B in exploration completes a pass, and any key the control
 panel does not use closes it. X and Y do nothing in dialogs, except X
-while typing in Russian (below).
+while typing in Russian (below) and over an item in the
+[Enhanced interface](#enhanced-interface).
 A and B confirm or cancel as shown above. Everything else (Info, Quick Reference,
 Quests, Dismiss, Use, Quick Fight Options, portraits, item rows, service
 choices) is a click: move the pointer with the right stick and press RT.
@@ -236,8 +262,8 @@ keypad 0/1/3/7/9 are Insert/End/Page Down/Home/Page Up, and keypad 5 is 5.
 
 F10 makes no pass; Ctrl+F10 is unmatched and does. F12 and Delete (including
 keypad decimal) produce no code anywhere, and neither does F11 in the original:
-MMModern keeps F11 for itself as the host key that switches the picture filter,
-with any modifiers, and the game never receives it. Shift, Ctrl, Alt and Windows
+MMModern keeps F11 for itself as the host key that switches the picture filter
+or, with Shift, the interface, and the game never receives it. Shift, Ctrl, Alt and Windows
 keys alone make no pass. Caps/Num/Scroll Lock produce unmatched passes;
 releasing NumLock clears pending keys. Ordinary releases add no pass. Held keys
 repeat after 500 ms at the existing nominal 10.9 Hz model; movement retains the

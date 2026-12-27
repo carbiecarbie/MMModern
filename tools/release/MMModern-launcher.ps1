@@ -158,6 +158,48 @@ function Set-MMFilter([string]$Path,[string]$Name) {
     if ($directory) { New-Item -ItemType Directory -Force $directory | Out-Null }
     [IO.File]::WriteAllText($Path, (($lines -join "`n") + "`n"))
 }
+# M124: the interface and what turns off separately in Enhanced, in the same
+# window.ini. The first value of each setting is its default, which a missing
+# or unknown value means, as in the game. Only the setting's line is written.
+$script:MMInterfaceSettings=@{ 'interface'=@('original','enhanced'); 'damage_numbers'=@('on','off'); 'mouse_hints'=@('on','off') }
+$script:MMInterfaces=@(@('original','Original'),@('enhanced','Enhanced'))
+function Get-MMInterfaceSetting([string]$Path,[string]$Key) {
+    $values=$script:MMInterfaceSettings[$Key]
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $values[0] }
+    $value=''
+    foreach ($line in ([IO.File]::ReadAllText($Path) -split "`n")) {
+        if ($line -cmatch "^[ \t]*$Key[ \t]*=(.*)$") { $value=$Matches[1].Trim(" `t`r") }
+    }
+    if ($values -ccontains $value) { return $value }
+    return $values[0]
+}
+function Set-MMInterfaceSetting([string]$Path,[string]$Key,[string]$Value) {
+    if (-not ($script:MMInterfaceSettings[$Key] -ccontains $Value)) { throw "Unknown value '$Value' for '$Key'." }
+    $setting="$Key=$Value"
+    $text=if (Test-Path -LiteralPath $Path -PathType Leaf) { [IO.File]::ReadAllText($Path) } else { '' }
+    $lines=New-Object Collections.Generic.List[string]
+    $found=$false
+    if ($text -ne '') {
+        foreach ($line in ($text -split "`n")) {
+            if ($line -cmatch "^[ \t]*$Key[ \t]*=") { if (-not $found) { $lines.Add($setting); $found=$true } }
+            else { $lines.Add($line) }
+        }
+        if ($lines.Count -and $lines[$lines.Count-1] -eq '') { $lines.RemoveAt($lines.Count-1) }
+    }
+    if (-not $found) { $lines.Add($setting) }
+    $directory=Split-Path -Parent $Path
+    if ($directory) { New-Item -ItemType Directory -Force $directory | Out-Null }
+    [IO.File]::WriteAllText($Path, (($lines -join "`n") + "`n"))
+}
+# Shows the saved choices; the two boxes matter only in Enhanced.
+function Update-MMInterface($Window,[string]$Path) {
+    $current=Get-MMInterfaceSetting $Path 'interface'
+    $box=$Window.FindName('Interface')
+    $box.SelectedIndex = [Array]::FindIndex($script:MMInterfaces,[Predicate[object]]{ param($c) $c[0] -ceq $current })
+    $Window.FindName('DamageNumbers').IsChecked = (Get-MMInterfaceSetting $Path 'damage_numbers') -ceq 'on'
+    $Window.FindName('MouseHints').IsChecked = (Get-MMInterfaceSetting $Path 'mouse_hints') -ceq 'on'
+    $Window.FindName('InterfaceOptions').IsEnabled = $current -ceq 'enhanced'
+}
 function Get-MMLanguageArguments([string]$Language, [string]$Folder) {
     $arguments = @('--language-setup', '--language', $Language.ToLowerInvariant())
     if ($Folder) { $arguments += @('--translation', $Folder) }
@@ -330,6 +372,19 @@ $script:MMMainXaml = @'
       <Button x:Name="Language" Grid.Column="2" Content="Language"/>
       <Button x:Name="ChangeFolder" Grid.Column="4" Content="Change game folder"/>
     </Grid>
+    <Border Style="{StaticResource Card}" Margin="0,14,0,0" Padding="18,10">
+      <StackPanel>
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="Interface:" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0"/>
+          <ComboBox x:Name="Interface" MinWidth="150" Padding="8,4"/>
+          <TextBlock Text="(Shift+F11 switches it while playing)" Foreground="#5F5F5F" VerticalAlignment="Center" Margin="12,0,0,0"/>
+        </StackPanel>
+        <StackPanel x:Name="InterfaceOptions">
+          <CheckBox x:Name="DamageNumbers" Content="Show damage numbers" Margin="0,10,0,0"/>
+          <CheckBox x:Name="MouseHints" Content="Show hints when the pointer rests on a button" Margin="0,8,0,0"/>
+        </StackPanel>
+      </StackPanel>
+    </Border>
     <CheckBox x:Name="Controller" Content="Play with a game controller (off by default)" HorizontalAlignment="Center" Margin="0,14,0,0"/>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,0,0">
       <TextBlock Text="Picture filter (off by default; F11 switches it while playing):" VerticalAlignment="Center" Margin="0,0,8,0"/>
@@ -590,13 +645,15 @@ function Show-MMLanguageSetup {
 }
 function Set-MMRunning([bool]$Running) {
     $w=$script:MMState.Window
-    foreach ($name in 'Play','SoundSetup','Language','ChangeFolder','Controller','PictureFilter','CopyDiagnostics','OpenSaves','OpenLog') { $w.FindName($name).IsEnabled = -not $Running }
+    foreach ($name in 'Play','SoundSetup','Language','ChangeFolder','Controller','PictureFilter','Interface','DamageNumbers','MouseHints','CopyDiagnostics','OpenSaves','OpenLog') { $w.FindName($name).IsEnabled = -not $Running }
     $w.FindName('Play').Content = if ($Running) { 'Playing...' } else { 'Play' }
     # M116: F11 may have changed the filter while the game ran.
     $filterBox=$w.FindName('PictureFilter')
     if (-not $Running -and $filterBox.Items.Count) {
         $filterBox.SelectedIndex = [Array]::FindIndex($script:MMPictureFilters,[Predicate[object]]{ param($c) $c[0] -ceq (Get-MMFilter $script:MMState.WindowSettings) })
     }
+    # M124: so may Shift+F11 and the Control Panel have changed the interface.
+    if (-not $Running -and $w.FindName('Interface').Items.Count) { Update-MMInterface $w $script:MMState.WindowSettings }
 }
 function Start-MMLauncher {
     $script:MMState=@{}
@@ -643,6 +700,29 @@ function Start-MMLauncher {
         try { Set-MMFilter $app.WindowSettings ([string]$box.SelectedItem.Tag) }
         catch { $app.Window.FindName('Notice').Text="Could not save the picture filter: $($_.Exception.Message)" }
     })
+    $interfaceBox=$w.FindName('Interface')
+    foreach ($choice in $script:MMInterfaces) { [void]$interfaceBox.Items.Add((New-Object Windows.Controls.ComboBoxItem -Property @{ Content=$choice[1]; Tag=$choice[0] })) }
+    Update-MMInterface $w $app.WindowSettings
+    $interfaceBox.Add_SelectionChanged({
+        $app=$script:MMState
+        $box=$app.Window.FindName('Interface')
+        if (-not $box.SelectedItem) { return }
+        try { Set-MMInterfaceSetting $app.WindowSettings 'interface' ([string]$box.SelectedItem.Tag) }
+        catch { $app.Window.FindName('Notice').Text="Could not save the interface: $($_.Exception.Message)" }
+        $app.Window.FindName('InterfaceOptions').IsEnabled = [string]$box.SelectedItem.Tag -ceq 'enhanced'
+    })
+    $saveInterfaceOption={
+        param($source)
+        $app=$script:MMState
+        $key=if ($source.Name -eq 'DamageNumbers') { 'damage_numbers' } else { 'mouse_hints' }
+        try { Set-MMInterfaceSetting $app.WindowSettings $key $(if ($source.IsChecked) { 'on' } else { 'off' }) }
+        catch {
+            $app.Window.FindName('Notice').Text="Could not save the interface option: $($_.Exception.Message)"
+            Update-MMInterface $app.Window $app.WindowSettings
+        }
+    }
+    $w.FindName('DamageNumbers').Add_Click($saveInterfaceOption)
+    $w.FindName('MouseHints').Add_Click($saveInterfaceOption)
     $w.FindName('SoundSetup').Add_Click({ Show-MMSoundSetup })
     $w.FindName('Language').Add_Click({ Show-MMLanguageSetup })
     $w.FindName('ChangeFolder').Add_Click({

@@ -146,6 +146,13 @@ std::string xeenNotEnoughGold(const XeenDosText &text);
 std::string xeenNotEnough(const XeenDosText &text,unsigned consumable);
 std::string xeenServiceConfirm(const XeenDosText &text,bool repair,const std::string &,std::uint32_t);
 std::string xeenServiceConfirm(const XeenDosText &,XeenItemService,const std::string &,std::uint32_t);
+// The element a material adds and by how much: a weapon's damage below 37, any
+// other item's resistance below 36, as the smith shows them.
+struct XeenItemElement { int value; unsigned element; };
+std::optional<XeenItemElement> xeenItemElement(XeenInventoryCategory,unsigned material);
+// The smith's eight fields: classes, to hit, damage, elemental damage,
+// resistance, armor class, attribute and special power.
+std::array<std::string,8> xeenIdentifiedFields(const XeenDosText &,const XeenCharacter &,XeenInventoryCategory,const XeenItem &,const XeenLearnedSpellNames &);
 std::string xeenIdentifiedDetails(const XeenDosText &,const XeenCharacter &,XeenInventoryCategory,const XeenItem &,const XeenLearnedSpellNames &);
 IndexedFrame drawXeenIdentifiedDetails(const IndexedFrame &,const XeenFontFormat &,const std::string &);
 std::uint32_t xeenBuyDisplayCost(XeenInventoryCategory,const XeenItem &);

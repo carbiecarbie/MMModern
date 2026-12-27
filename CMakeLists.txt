@@ -136,6 +136,8 @@ add_library(mmodern_xeen STATIC
 	src/games/xeen/XeenAntidoteUse.cpp
 	src/games/xeen/XeenEquipment.cpp
 	src/games/xeen/XeenDialogView.cpp
+	src/games/xeen/XeenEnhancedItems.cpp
+	src/games/xeen/XeenEnhancedText.cpp
 	src/games/xeen/XeenCharacterCreation.cpp
 	src/games/xeen/XeenJournalView.cpp
     src/games/xeen/XeenMapView.cpp
@@ -209,6 +211,7 @@ add_library(mmodern_app STATIC
 	src/app/Application.cpp
 	src/app/XeenEventFlow.cpp
 	src/app/XeenInventoryFlow.cpp
+	src/app/XeenItemGestureFlow.cpp
 	src/app/XeenCharacterDialogFlow.cpp
 	src/app/XeenNavigationFlow.cpp
 )
@@ -1000,6 +1003,16 @@ endif()
 	mmodern_test_properties(xeen_m61_part_b PROPERTIES LABELS "fast")
 	target_link_libraries(mmodern_m61_part_a_tests PRIVATE mmodern_app mmodern_xeen)
 	mmodern_data_test(NAME xeen_m61_part_a COMMAND mmodern_m61_part_a_tests "${MMODERN_XEEN_DATA_DIR}" "${SCUMMVM_SOURCE_DIR}")
+	# M124: the Enhanced interface. The Russian windows need MMODERN_RU_DATA_DIR.
+	add_executable(mmodern_enhanced_interface_tests tests/XeenEnhancedInterfaceTests.cpp)
+	target_link_libraries(mmodern_enhanced_interface_tests PRIVATE mmodern_app mmodern_xeen)
+	mmodern_part_a_test(NAME xeen_enhanced_interface COMMAND mmodern_enhanced_interface_tests)
+	mmodern_data_test(NAME xeen_enhanced_interface_original COMMAND mmodern_enhanced_interface_tests "${MMODERN_XEEN_DATA_DIR}")
+	mmodern_test_properties(xeen_enhanced_interface xeen_enhanced_interface_original PROPERTIES LABELS "fast")
+	if(MMODERN_RU_DATA_DIR)
+		mmodern_data_test(NAME xeen_enhanced_interface_russian COMMAND mmodern_enhanced_interface_tests "${MMODERN_XEEN_DATA_DIR}" "${MMODERN_RU_DATA_DIR}")
+		mmodern_test_properties(xeen_enhanced_interface_russian PROPERTIES LABELS "fast")
+	endif()
 	add_executable(mmodern_food_bank_flow_tests tests/XeenFoodBankFlowTests.cpp tests/XeenFoodBankSaveTests.cpp)
 	target_link_libraries(mmodern_food_bank_flow_tests PRIVATE mmodern_app mmodern_xeen)
 	mmodern_data_test(NAME xeen_food_bank_flow COMMAND mmodern_food_bank_flow_tests "${MMODERN_XEEN_DATA_DIR}")

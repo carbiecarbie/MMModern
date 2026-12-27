@@ -17,6 +17,9 @@ Steps, one per line or separated by ';' ('#' starts a comment):
   hold NAME SECONDS   keep a key down
   type TEXT           type literal text
   click X Y           left click, in the game's 320x200 coordinates
+  dclick X Y          double click
+  rclick X Y          right click
+  drag X Y X2 Y2      press, move, take a picture, release
   wait SECONDS        let animations, speech or monsters run
   save                F9, then list the save fields changed since the last one
   expect FIELD VALUE  fail unless the last save holds this value, for example
@@ -267,6 +270,21 @@ class Game:
         elif verb == "click" and len(words) == 2:
             x, y = self.point(int(words[0]), int(words[1]))
             self.x("xdotool", "mousemove", "--window", self.window, x, y, "click", "1")
+        elif verb == "dclick" and len(words) == 2:
+            x, y = self.point(int(words[0]), int(words[1]))
+            self.x("xdotool", "mousemove", "--window", self.window, x, y, "click", "--repeat", "2", "--delay", "200", "1")
+        elif verb == "rclick" and len(words) == 2:
+            x, y = self.point(int(words[0]), int(words[1]))
+            self.x("xdotool", "mousemove", "--window", self.window, x, y, "click", "3")
+        elif verb == "drag" and len(words) == 4:
+            x, y = self.point(int(words[0]), int(words[1]))
+            self.x("xdotool", "mousemove", "--window", self.window, x, y, "mousedown", "1")
+            time.sleep(0.2)
+            x, y = self.point(int(words[2]), int(words[3]))
+            self.x("xdotool", "mousemove", "--window", self.window, x, y)
+            time.sleep(self.options.settle)
+            self.shot(f"{line} (held)")
+            self.x("xdotool", "mouseup", "1")
         elif verb == "wait" and len(words) == 1:
             time.sleep(float(words[0]))
         elif verb == "save" and not rest:

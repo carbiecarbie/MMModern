@@ -26,6 +26,8 @@ struct ControllerKeyChange {
     bool operator==(const ControllerKeyChange &other) const { return key == other.key && down == other.down; }
 };
 
+enum class ControllerClick { Press, Release, Lost };
+
 // M115 Part B: a D-pad/left-stick direction, A or B pressed in a text entry,
 // with the context it was pressed in; SdlController types it.
 struct ControllerTextPress {
@@ -63,9 +65,13 @@ public:
     bool idle() const;
     // Part B. Text-entry presses since the last call, in order.
     std::vector<ControllerTextPress> takeTextPresses();
-    // RT, merged over controllers like a control: true for its press, false
-    // for its release (also on removal and focus loss), in order.
-    std::vector<bool> takeClicks();
+    // RT, merged over controllers like a control, in order. Lost is the
+    // release that a removed controller or lost focus makes for the player.
+    // SDL centers a controller's axes just before it reports the removal, so
+    // Lost can also correct a Release already made; alone it means nothing.
+    std::vector<ControllerClick> takeClicks();
+    // M124: how often X was pressed over a dialog with item rows.
+    unsigned takeItemClicks();
     // The right stick of the controller deflected most (raw SDL values).
     std::pair<int, int> pointerAxes() const;
 
@@ -80,7 +86,7 @@ private:
         bool click = false;
         int pointerX = 0, pointerY = 0;
     };
-    void click(bool down);
+    void click(bool down, bool lost = false);
     void change(ControllerControl control, bool down, const std::optional<ControllerContext> &context,
         std::vector<ControllerKeyChange> &changes);
     void release(Instance &instance, std::vector<ControllerKeyChange> &changes);
@@ -91,7 +97,9 @@ private:
     unsigned heldCtrl_ = 0; // Made keys carrying Ctrl (English strafe).
     unsigned clickHolders_ = 0;
     std::vector<ControllerTextPress> textPresses_;
-    std::vector<bool> clicks_;
+    std::vector<ControllerClick> clicks_;
+    std::optional<std::int32_t> releaser_; // Whose RT made the last release.
+    unsigned itemClicks_ = 0;
 };
 
 // M115: the process-lifetime owner of SDL's game controller subsystem, held
@@ -120,7 +128,8 @@ public:
 
     // Part B, the pointer: RT presses and releases for the loop to push as
     // mouse button events at its pointer, and the right stick's deflection.
-    std::vector<bool> takeClicks();
+    std::vector<ControllerClick> takeClicks();
+    unsigned takeItemClicks(); // M124, as the tracker's.
     std::pair<int, int> pointerAxes() const;
     // The pointer the right stick moves, kept for the whole process so that it
     // keeps its place, its owner and a pushed RT press across windows (loop
@@ -171,7 +180,10 @@ private:
     std::optional<TextEntry> text_;
     Pointer pointer_;
     std::uint64_t acquisitions_ = 0;
-    std::vector<bool> clicks_;
+    std::vector<ControllerClick> clicks_;
+    unsigned itemClicks_ = 0;
+    // Under the mutex: moves the tracker's RT and X presses here.
+    void collectClicks();
     std::atomic<bool> enabled_{false};
     bool startFailed_ = false;
     mutable std::mutex mutex_;

@@ -380,6 +380,12 @@ void XeenSetupScreen::refresh() {
         add(SdlWindow::controllerSetting() ? "Game controller: on" : "Game controller: off", "controller");
         // M116: the window.ini picture filter, cycled in F11's order.
         add("Filter: " + std::string(pictureFilterLabel(SdlWindow::pictureFilterSetting())), "filter");
+        // M124: the interface, and what turns off separately in Enhanced.
+        add("Interface: " + std::string(interfaceLabel(SdlWindow::interfaceMode())), "interface");
+        if (SdlWindow::interfaceMode() == InterfaceMode::Enhanced) {
+            add(SdlWindow::damageNumbersSetting() ? "Damage numbers: on" : "Damage numbers: off", "damage-numbers");
+            add(SdlWindow::mouseHintsSetting() ? "Mouse hints: on" : "Mouse hints: off", "mouse-hints");
+        }
 #endif
         add("Copy diagnostics", "copy");
 #ifndef _WIN32
@@ -746,6 +752,13 @@ void XeenSetupScreen::activate(std::string action) {
             SdlWindow::useControllerSetting(!SdlWindow::controllerSetting());
         } else if (action == "filter") {
             SdlWindow::usePictureFilter(nextPictureFilter(SdlWindow::pictureFilterSetting()));
+        } else if (action == "interface") {
+            SdlWindow::useInterfaceMode(SdlWindow::interfaceMode() == InterfaceMode::Enhanced ?
+                                            InterfaceMode::Original : InterfaceMode::Enhanced);
+        } else if (action == "damage-numbers") {
+            SdlWindow::useDamageNumbers(!SdlWindow::damageNumbersSetting());
+        } else if (action == "mouse-hints") {
+            SdlWindow::useMouseHints(!SdlWindow::mouseHintsSetting());
         } else if (action == "toggle-language")
             _russian = !_russian;
         else if (action == "translation") {
@@ -1148,7 +1161,19 @@ std::optional<XeenSetupScreen::Path> XeenSetupScreen::run(const std::optional<Pa
         return c;
     };
     handler.finished = [&] { return _play || _quit; };
-    if (!SdlWindow().showInteractive(frame(), "MMModern setup", handler, [] { return true; }))
+    // F11 and Shift+F11 change a row's setting without an action.
+    auto shown = std::make_pair(SdlWindow::pictureFilterSetting(), SdlWindow::interfaceMode());
+    const auto idle = [&]() -> std::optional<IndexedFrame> {
+        const auto now = std::make_pair(SdlWindow::pictureFilterSetting(), SdlWindow::interfaceMode());
+        if (now == shown)
+            return {};
+        shown = now;
+        if (_page != Page::Main)
+            return {};
+        refresh();
+        return frame();
+    };
+    if (!SdlWindow().showInteractive(frame(), "MMModern setup", handler, [] { return true; }, idle))
         return {};
     return _play ? std::optional<Path>{_folder} : std::nullopt;
 }

@@ -707,6 +707,7 @@ std::shared_ptr<const DialogInput> XeenEventFlow::serviceDialogInput() const {
         else if(ui.phase==SmithUi::Phase::Browse) input=ui.mode==SmithUi::Mode::Guild?xeenSpellListInput(false):xeenBuyInput(ui.itemAction());
         else input=xeenLocationInput(ui.mode==SmithUi::Mode::Guild?XeenLocationDialog::Guild:ui.mode==SmithUi::Mode::Food?XeenLocationDialog::Tavern:ui.mode==SmithUi::Mode::Bank?XeenLocationDialog::Bank:ui.mode==SmithUi::Mode::Heal?XeenLocationDialog::Temple:XeenLocationDialog::Smith);
         if((!ui.feedback.empty() || !ui.tavernStatus.empty() || !ui.tavernPopup.empty()) && ui.phase!=SmithUi::Phase::Departure) {input={};input.anyKey=input.anyClick=input.keyMouseWait=true;}
+        declareItemRows(input);
     } else return {};
     return std::make_shared<const DialogInput>(std::move(input));
 }

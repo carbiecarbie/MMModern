@@ -496,11 +496,10 @@ void filterKey() {
 				"F11 selects and saves the next filter; its repeat does nothing");
 			check(stored.controller && stored.width == 800 && !stored.fullscreen, "F11 keeps the other settings");
 			check(r.actions == 0, "F11 reached the game");
-			WindowRun::key(SDLK_F11, KMOD_LSHIFT);
-			WindowRun::key(SDLK_F11, KMOD_LSHIFT, SDL_KEYUP);
+			WindowRun::key(SDLK_F11); WindowRun::key(SDLK_F11, 0, SDL_KEYUP);
 			break;
 		case 2:
-			check(stored.filter == PictureFilter::CrtPhosphor && r.actions == 0, "Shift+F11 selects the next filter");
+			check(stored.filter == PictureFilter::CrtPhosphor && r.actions == 0, "F11 selects the next filter again");
 			WindowRun::key(SDLK_F11); WindowRun::key(SDLK_F11, 0, SDL_KEYUP);
 			break;
 		case 3:
@@ -536,6 +535,70 @@ void filterKey() {
 	check(SdlWindow::pictureFilterSetting() == PictureFilter::Off, "no settings file means no filter");
 	removeScratch(directory);
 	std::cout << "Picture filter key passed\n";
+}
+
+// M124: the Enhanced interface's settings.
+void interfaceText() {
+	check(parseWindowPlacement("").interfaceMode == InterfaceMode::Original && parseWindowPlacement("").damageNumbers && parseWindowPlacement("").mouseHints,
+		"missing keys are Original with both options on");
+	for (const char *line : {"\ninterface=original\n", "\ndamage_numbers=on\n", "\nmouse_hints=on\n"})
+		check(formatWindowPlacement({}).find(line) != std::string::npos, "the defaults are named");
+	check(parseWindowPlacement("interface = enhanced \r\ndamage_numbers=off\r\nmouse_hints=off\r\n") ==
+		[] { WindowPlacement p; p.interfaceMode = InterfaceMode::Enhanced; p.damageNumbers = p.mouseHints = false; return p; }(), "spaces and CRLF");
+	check(parseWindowPlacement("interface=enhanced\ndamage_numbers=off\nmouse_hints=off\ninterface=Enhanced\ndamage_numbers=no\nmouse_hints=\n") == WindowPlacement{},
+		"unknown values are the defaults");
+	for (unsigned bits = 0; bits < 8; ++bits) {
+		WindowPlacement stored{true, 800, 600, PictureAspect::Square, true};
+		stored.filter = PictureFilter::CrtVga;
+		stored.interfaceMode = bits & 1 ? InterfaceMode::Enhanced : InterfaceMode::Original;
+		stored.damageNumbers = bits & 2; stored.mouseHints = bits & 4;
+		check(parseWindowPlacement(formatWindowPlacement(stored)) == stored, "interface round trip");
+	}
+	for (const int mod : std::initializer_list<int>{KMOD_LSHIFT, KMOD_RSHIFT, KMOD_SHIFT, KMOD_LSHIFT | KMOD_NUM | KMOD_CAPS})
+		check(interfaceKey(SDLK_F11, Uint16(mod)), "Shift+F11");
+	for (const int mod : std::initializer_list<int>{KMOD_NONE, KMOD_NUM, KMOD_LCTRL, KMOD_RALT})
+		check(!interfaceKey(SDLK_F11, Uint16(mod)), "F11 without Shift");
+	check(!interfaceKey(SDLK_F12, KMOD_LSHIFT), "another key");
+}
+
+void interfaceSwitch() {
+	const auto directory = scratchDirectory("interface-key");
+	const auto file = directory / "window.ini";
+	WindowPlacement expected{false, 800, 600, PictureAspect::FourThree, true};
+	expected.filter = PictureFilter::CrtVga; expected.damageNumbers = false;
+	check(writeWindowPlacement(file, expected), "interface key settings");
+	SdlWindow::rememberPlacement(file);
+	check(SdlWindow::interfaceMode() == InterfaceMode::Original && !SdlWindow::damageNumbersSetting() && SdlWindow::mouseHintsSetting(), "settings read");
+	WindowRun run;
+	run.run("interface key", [&](WindowRun &r) {
+		switch (r.stage) {
+		case 0:
+			WindowRun::key(SDLK_F11, KMOD_LSHIFT); WindowRun::key(SDLK_F11, KMOD_LSHIFT, SDL_KEYDOWN, 1);
+			WindowRun::key(SDLK_F11, KMOD_LSHIFT, SDL_KEYUP);
+			break;
+		case 1:
+			expected.interfaceMode = InterfaceMode::Enhanced;
+			check(SdlWindow::interfaceMode() == InterfaceMode::Enhanced && readWindowPlacement(file) == expected,
+				"Shift+F11 saves only the interface, once for a held key");
+			WindowRun::key(SDLK_F11, KMOD_RSHIFT); WindowRun::key(SDLK_F11, KMOD_RSHIFT, SDL_KEYUP);
+			break;
+		case 2:
+			expected.interfaceMode = InterfaceMode::Original;
+			check(SdlWindow::interfaceMode() == InterfaceMode::Original && readWindowPlacement(file) == expected, "the right Shift returns");
+			check(r.actions == 0, "Shift+F11 reached the game");
+			WindowRun::quit();
+			break;
+		}
+	});
+	SdlWindow::useInterfaceMode(InterfaceMode::Enhanced); expected.interfaceMode = InterfaceMode::Enhanced;
+	check(readWindowPlacement(file) == expected, "the interface alone");
+	SdlWindow::useDamageNumbers(true); expected.damageNumbers = true;
+	check(readWindowPlacement(file) == expected, "damage numbers alone");
+	SdlWindow::useMouseHints(false); expected.mouseHints = false;
+	check(readWindowPlacement(file) == expected, "mouse hints alone");
+	SdlWindow::rememberPlacement(std::nullopt);
+	removeScratch(directory);
+	std::cout << "Interface key passed\n";
 }
 
 // F11 shows the new filter's name over the picture for about two seconds,
@@ -621,6 +684,7 @@ void filterLabel() {
 int main() {
 	try {
 		placementText();
+		interfaceText();
 		placementFile();
 		windowSizes();
         geometry();
@@ -633,6 +697,7 @@ int main() {
         squareOffReadback();
         fallbackReadback();
         filterKey();
+        interfaceSwitch();
         filterLabel();
 	} catch (const std::exception &error) {
 		std::cerr << "Window placement test failed: " << error.what() << '\n';

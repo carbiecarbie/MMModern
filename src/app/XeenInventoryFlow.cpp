@@ -165,7 +165,7 @@ IndexedFrame XeenEventFlow::refuseInventorySave() {
 	drawInventory();
 	return _frame;
 }
-void XeenEventFlow::handleEquipment(XeenEquipmentOperation operation) {
+void XeenEventFlow::handleEquipment(XeenEquipmentOperation operation, bool swap) {
 	const auto certificate = _equipmentSelection;
 	const bool currentCertificate = certificate && validEquipmentSelection(*certificate);
 	advanceInventoryEpoch(); // Every E is consumed before preparation or callbacks.
@@ -186,7 +186,9 @@ void XeenEventFlow::handleEquipment(XeenEquipmentOperation operation) {
 	}
 
 	const auto result = journey() ? _encounter->journeyEquipment(_encounter->ticket(),
-		certificate->sourceActiveIndex,certificate->category,certificate->physicalSlot,operation) :
+		certificate->sourceActiveIndex,certificate->category,certificate->physicalSlot,operation,swap) :
+		swap && operation == XeenEquipmentOperation::Equip ?
+		xeenEquipWithSwap(_party, certificate->sourceActiveIndex, certificate->category, certificate->physicalSlot) :
 		xeenSetEquipment(_party, certificate->sourceActiveIndex, certificate->category, certificate->physicalSlot, operation);
 	_equipmentResult = result;
 	_inventory.slot.reset(); _inventory.record = {};
@@ -278,7 +280,8 @@ IndexedFrame XeenEventFlow::handleInventory(const PlayerAction &action) {
    }
    return _frame;
   }
-  if(key==InputKey::Escape) {
+  if(const auto *gesture=std::get_if<ItemGestureAction>(&action)) handleItemGesture(*gesture);
+  else if(key==InputKey::Escape) {
    if(_itemOption) _itemOption.reset();
    else if(_sheet) {_itemsVisible=false;invalidateInventorySelection();_inventory.slot.reset();_inventory.record={};}
    else {closeInventory();_frame=_inventoryUnderlay;return _frame;}

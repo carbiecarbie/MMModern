@@ -1017,12 +1017,16 @@ bool XeenEncounterFlow::journeyDiscard(const Ticket &entry,std::size_t active,Xe
     return true;
 }
 XeenEquipmentResult XeenEncounterFlow::journeyEquipment(const Ticket &entry, std::size_t active,
-		XeenInventoryCategory category, std::size_t slot, XeenEquipmentOperation operation) {
+		XeenInventoryCategory category, std::size_t slot, XeenEquipmentOperation operation, bool swap) {
+	const auto apply=[&](XeenPartyState &party) {
+		return swap && operation==XeenEquipmentOperation::Equip?xeenEquipWithSwap(party,active,category,slot):
+			xeenSetEquipment(party,active,category,slot,operation);
+	};
 	if(_combat) {
         XeenEquipmentResult result;
         if(current(entry) && active<_party.party.size() && (_combat->participants()&(1u<<active)))
             _combat->changeInventory(*entry.combat,[&](XeenPartyState &candidate) {
-                result=xeenSetEquipment(candidate,active,category,slot,operation);
+                result=apply(candidate);
                 return result.status==XeenEquipmentStatus::Success;
             });
         return result;
@@ -1031,7 +1035,7 @@ XeenEquipmentResult XeenEncounterFlow::journeyEquipment(const Ticket &entry, std
 	BusyJourney busy(_busy);
 	try {
 		xeenValidateJourneyParty(_party);
-		const auto result = xeenSetEquipment(_party,active,category,slot,operation);
+		const auto result = apply(_party);
 		if (result.status == XeenEquipmentStatus::Success) _world._sessionState._journeyActivity = XeenJourneyActivity::Presentation;
 		++_generation; retainJourney(); return result;
 	} catch (...) { closeJourney(); throw; }

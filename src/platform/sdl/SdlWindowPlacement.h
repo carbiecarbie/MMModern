@@ -16,6 +16,9 @@ namespace mmodern {
 enum class PictureAspect { FourThree, Square };
 // Host-only CRT profiles in F11 order (dev-picture-filter).
 enum class PictureFilter { Off, CrtVga, CrtPhosphor };
+// M124 opt-in Enhanced interface (approved deviation dev-enhanced): the same
+// game with more comfortable controls and display.
+enum class InterfaceMode { Original, Enhanced };
 
 struct WindowPlacement {
 	bool fullscreen = false;
@@ -24,9 +27,13 @@ struct WindowPlacement {
 	// M115 opt-in game controller support (approved deviation dev-controller).
 	bool controller = false;
 	PictureFilter filter = PictureFilter::Off;
+	InterfaceMode interfaceMode = InterfaceMode::Original;
+	// Options of the Enhanced interface; they do nothing in Original.
+	bool damageNumbers = true, mouseHints = true;
 	bool operator==(const WindowPlacement &other) const {
 		return fullscreen == other.fullscreen && width == other.width && height == other.height && aspect == other.aspect &&
-			controller == other.controller && filter == other.filter;
+			controller == other.controller && filter == other.filter && interfaceMode == other.interfaceMode &&
+			damageNumbers == other.damageNumbers && mouseHints == other.mouseHints;
 	}
 	bool operator!=(const WindowPlacement &other) const { return !(*this == other); }
 };
@@ -66,8 +73,13 @@ std::string_view pictureFilterName(PictureFilter filter);
 // The readable name the setup screen and the F11 label show ("off", "CRT VGA" ...).
 std::string_view pictureFilterLabel(PictureFilter filter);
 PictureFilter nextPictureFilter(PictureFilter filter);
-// F11, with any modifiers, selects the next picture filter. The game never receives it.
+// F11, with any modifiers but Shift, selects the next picture filter. Shift+F11
+// (either Shift) switches between the Original and Enhanced interfaces. The
+// game never receives F11.
 bool pictureFilterKey(std::int32_t keycode);
+bool interfaceKey(std::int32_t keycode, std::uint16_t modifiers);
+// "Original" or "Enhanced", as every screen shows it.
+std::string_view interfaceLabel(InterfaceMode mode);
 
 } // namespace mmodern
 

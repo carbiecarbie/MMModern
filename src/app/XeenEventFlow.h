@@ -151,6 +151,10 @@ public:
 	const XeenInventorySelection &inventorySelection() const { return _inventory; }
 	const XeenTransferResult &transferResult() const { return _transferResult; }
 	const XeenMutableOptional<XeenEquipmentResult> &equipmentResult() const { return _equipmentResult; }
+	// M124 Enhanced: what a gesture over a row of the current item list shows.
+	// Both only read; empty when the row no longer has that item.
+	std::optional<ItemDragView> itemDragView(std::uint64_t item, std::optional<unsigned> portrait) const;
+	std::optional<ItemDetailsView> itemDetailsView(std::uint64_t item, std::optional<unsigned> portrait) const;
 	// Explicit single-writer notification, including byte-identical owner replacement.
 	void invalidateInventory();
 	IndexedFrame refuseInventorySave();
@@ -619,7 +623,21 @@ private:
 	void advanceInventoryEpoch(bool selectionOnly = false) noexcept;
 	void armEquipmentSelection();
 	bool validEquipmentSelection(const EquipmentSelection &) const;
-	void handleEquipment(XeenEquipmentOperation);
+	void handleEquipment(XeenEquipmentOperation, bool swap = false);
+	// The list of items on screen, a member's or the smith's wares (M124).
+	struct ItemList {
+		bool ware, draggable;
+		std::size_t member; // The one the list belongs to or buys.
+		std::uint8_t owner;
+		XeenInventoryCategory category;
+		const XeenItemCategory *items;
+		bool occupied(std::size_t slot) const;
+		std::uint64_t token(std::size_t slot) const;
+		std::optional<std::size_t> find(std::uint64_t token) const;
+	};
+	std::optional<ItemList> shownItems() const;
+	void declareItemRows(DialogInput &) const;
+	void handleItemGesture(const ItemGestureAction &);
 	bool validInventorySource(bool record) const;
 	void invalidateInventorySelection();
 	void closeInventory() noexcept;

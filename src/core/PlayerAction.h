@@ -3,6 +3,8 @@
 
 #include "core/NavigationAction.h"
 
+#include <cstdint>
+#include <optional>
 #include <variant>
 #include <cstddef>
 #include <string>
@@ -48,11 +50,18 @@ struct DialogKeyAction { unsigned key; };
 // An exploration key with a DOS code but no mapped command. No game rules.
 struct ExplorationKeyAction { unsigned key; };
 struct TextInputAction { std::string text; };
+// M124 Enhanced: a gesture over an item row (core/ItemGesture.h). A drop names
+// the portrait it ended on, by position.
+struct ItemGestureAction {
+	enum class Kind { Drop, DoubleClick } kind;
+	std::uint64_t item;
+	std::optional<unsigned> portrait;
+};
 
 using PlayerAction = std::variant<NavigationAction, InteractionAction,
 	AcknowledgeAction, YesAction, NoAction, SelectMemberAction, CancelInteractionAction, SaveGameAction, InspectInventoryAction,
 	SelectInventorySlotAction, TransferInventoryAction, EquipmentInventoryAction, UseItemAction, WaitAction,
-	AttackAction, ShootAction, CastSpellAction, BlockAction, RunAction, SelectCombatTargetAction, BeginEncounterAction, RevisitCompletedAction, UnsupportedMainScreenAction, DialogKeyAction, BashAction, RestAction, TextInputAction, ControlPanelAction, QuickReferenceAction, InfoAction, QuickFightAction, QuickFightOptionsAction, MapAction, ToggleAutomapAction, QuestsAction, ExplorationKeyAction, DismissAction>;
+	AttackAction, ShootAction, CastSpellAction, BlockAction, RunAction, SelectCombatTargetAction, BeginEncounterAction, RevisitCompletedAction, UnsupportedMainScreenAction, DialogKeyAction, BashAction, RestAction, TextInputAction, ControlPanelAction, QuickReferenceAction, InfoAction, QuickFightAction, QuickFightOptionsAction, MapAction, ToggleAutomapAction, QuestsAction, ExplorationKeyAction, DismissAction, ItemGestureAction>;
 
 } // namespace mmodern
 

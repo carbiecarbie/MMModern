@@ -1,9 +1,9 @@
 # Milestone 124 plan - Enhanced mode
 
-**Tier A. Status: design and sketches approved by the maintainer on 2026-12-27;
-implementation not authorized.** Step 1.2 of the
-[road to 1.5](roadmap.md#15-enhanced). Everything below comes from reading the code
-at `b5c9ed4`; nothing was built or run.
+**Tier A. Status: design and sketches approved by the maintainer on 2026-12-27.
+Part A implemented the same day; Parts B and C not authorized.** Step 1.2 of the
+[road to 1.5](roadmap.md#15-enhanced). The design comes from reading the code
+at `b5c9ed4`, before anything was built.
 
 Tier A because drag, double click and right click change the shared SDL input
 loop, which also decides when the game's own passes run, as in

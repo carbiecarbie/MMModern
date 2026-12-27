@@ -85,7 +85,7 @@ public:
 	const std::string &journeyRefusal() const noexcept { return _journeyRefusal; }
 	XeenEncounterResult journeyAction(const Ticket &, XeenEncounterAction);
 	XeenEncounterResult journeyPulse(const Ticket &);
-	XeenEquipmentResult journeyEquipment(const Ticket &, std::size_t, XeenInventoryCategory, std::size_t, XeenEquipmentOperation);
+	XeenEquipmentResult journeyEquipment(const Ticket &, std::size_t, XeenInventoryCategory, std::size_t, XeenEquipmentOperation, bool swap=false);
 	bool journeyExchange(const Ticket &,std::size_t,std::size_t,std::uint64_t inventoryLease);
     bool journeyDismiss(const Ticket &,std::size_t);
     bool signIn();

@@ -60,6 +60,14 @@ XeenEquipmentValues modeledValues(const XeenCharacter &character, unsigned year)
 		XeenCharacterRules::maxHp(character, context),
 		XeenCharacterRules::maxSp(character, context)};
 }
+
+std::uint32_t partyYear(const XeenPartyState &party) {
+	return party.encounterContext ? std::uint32_t(party.encounterContext->year) : kCloudsInitialYear;
+}
+
+// The operation itself, on a character already resolved.
+void setEquipment(XeenEquipmentResult &result, XeenCharacter &character, std::uint32_t year,
+		Category category, std::size_t physicalSlot, XeenEquipmentOperation operation);
 } // namespace
 
 bool xeenItemProficient(const XeenCharacter &c,XeenInventoryCategory category,unsigned id) {
@@ -82,6 +90,14 @@ XeenEquipmentResult xeenSetEquipment(XeenPartyState &party, std::size_t activeIn
 	if (character.rosterId != ids[activeIndex]) return refuse(Status::InvalidOwner);
 	result.owner = ids[activeIndex];
 	if (!result.operation) return refuse(Status::InvalidOperation);
+	setEquipment(result, character, partyYear(party), category, physicalSlot, operation);
+	return result;
+}
+
+namespace {
+void setEquipment(XeenEquipmentResult &result, XeenCharacter &character, std::uint32_t year,
+		Category category, std::size_t physicalSlot, XeenEquipmentOperation operation) {
+	const auto refuse = [&result](Status status) { result.status = status; };
 	if (category != Category::Weapons && category != Category::Armor && category != Category::Accessories)
 		return refuse(Status::InvalidCategory);
 	auto &items = *xeenInventoryItems(character, category);
@@ -137,17 +153,78 @@ XeenEquipmentResult xeenSetEquipment(XeenPartyState &party, std::size_t activeIn
 	auto candidate = character;
 	(*xeenInventoryItems(candidate, category))[physicalSlot].frame = candidateFrame;
 	try {
-		XeenCharacterRules::validateForUse(character, {party.encounterContext ? std::uint32_t(party.encounterContext->year) : kCloudsInitialYear});
-		XeenCharacterRules::validateForUse(candidate, {party.encounterContext ? std::uint32_t(party.encounterContext->year) : kCloudsInitialYear});
+		XeenCharacterRules::validateForUse(character, {year});
+		XeenCharacterRules::validateForUse(candidate, {year});
 	} catch (const std::invalid_argument &) { return refuse(Status::UnsafeRules); }
-	result.modeled = XeenEquipmentChange{modeledValues(character,party.encounterContext ? std::uint32_t(party.encounterContext->year) : kCloudsInitialYear), modeledValues(candidate,party.encounterContext ? std::uint32_t(party.encounterContext->year) : kCloudsInitialYear)};
+	result.modeled = XeenEquipmentChange{modeledValues(character, year), modeledValues(candidate, year)};
 	result.afterItem = (*xeenInventoryItems(candidate, category))[physicalSlot];
 	result.status = candidateFrame == selected.frame ? Status::NoChange : Status::Success;
-	if (result.status == Status::NoChange) return result;
+	if (result.status == Status::NoChange) return;
 	// Sole durable publication. All fallible preparation and result construction
 	// are complete; the fixed result's copy/move operations cannot throw.
 	selected.frame = candidateFrame;
-	return result;
+}
+} // namespace
+
+XeenEquipmentSwap xeenPrepareEquipmentSwap(const XeenCharacter &character, std::uint32_t year,
+		Category category, std::size_t physicalSlot) {
+	XeenEquipmentSwap swap;
+	swap.character = character;
+	const auto step = [&](Category where, std::size_t slot, XeenEquipmentOperation operation) {
+		XeenEquipmentResult result;
+		result.operation = operation;
+		result.owner = character.rosterId;
+		setEquipment(result, swap.character, year, where, slot, operation);
+		return result;
+	};
+	for (;;) {
+		swap.result = step(category, physicalSlot, XeenEquipmentOperation::Equip);
+		// A removal frees its place, so each pass has one conflict less.
+		if (swap.result.status != Status::Conflict || !swap.result.conflict) return swap;
+		const auto conflict = *swap.result.conflict;
+		const auto removal = step(conflict.category, conflict.physicalSlot, XeenEquipmentOperation::Remove);
+		if (removal.status != Status::Success) {
+			swap.result = removal;
+			swap.result.conflict = conflict;
+			return swap;
+		}
+		swap.removed.push_back(conflict);
+	}
+}
+
+XeenEquipmentResult xeenEquipWithSwap(XeenPartyState &party, std::size_t activeIndex,
+		Category category, std::size_t physicalSlot) {
+	const auto &ids = party.party.activeRosterIds();
+	if (activeIndex >= ids.size() || ids[activeIndex] >= XeenRoster::kCharacterCount ||
+			party.roster.at(ids[activeIndex]).rosterId != ids[activeIndex])
+		return xeenSetEquipment(party, activeIndex, category, physicalSlot, XeenEquipmentOperation::Equip);
+	auto &character = party.roster.at(ids[activeIndex]);
+	auto swap = xeenPrepareEquipmentSwap(character, partyYear(party), category, physicalSlot);
+	if (swap.result.status == Status::Success) {
+		// Sole durable publication; only frames differ.
+		static_assert(std::is_nothrow_copy_assignable_v<XeenItemCategory>);
+		character.weapons = swap.character.weapons;
+		character.armor = swap.character.armor;
+		character.accessories = swap.character.accessories;
+	}
+	return swap.result;
+}
+
+std::vector<XeenEquipmentPosition> xeenEquipmentInPlace(const XeenCharacter &character,
+		Category category, unsigned id) {
+	std::vector<XeenEquipmentPosition> worn;
+	if (!id || category == Category::Miscellaneous) return worn;
+	const auto add = [&](Category where, std::uint8_t frame, std::uint8_t other) {
+		const auto &items = *xeenInventoryItems(character, where);
+		for (std::size_t slot = 0; slot < items.size(); ++slot)
+			if (items[slot].id && (items[slot].frame == frame || items[slot].frame == other)) worn.push_back({where, slot});
+	};
+	const auto frame = equipmentFrame(category, id);
+	if (category == Category::Weapons && frame != 4) add(category, 1, 13);
+	else add(category, frame, frame);
+	if (category == Category::Weapons && frame == 13) add(Category::Armor, 2, 2);
+	else if (category == Category::Armor && frame == 2) add(Category::Weapons, 13, 13);
+	return worn;
 }
 
 void xeenValidateCompletedEquipment(const XeenCharacter &character) {

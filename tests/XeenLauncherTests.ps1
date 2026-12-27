@@ -211,6 +211,36 @@ Check ($threw -and (Get-MMFilter $filterIni) -eq 'crt-vga') 'An unknown filter n
 Check ($script:MMPictureFilters.Count -eq 3 -and $script:MMPictureFilters[0][0] -eq 'off') 'The list has off and two CRT profiles'
 $filterWindow=New-MMWindow $script:MMMainXaml
 Check ($null -ne $filterWindow.FindName('PictureFilter')) 'The launcher shows the picture filter list'
+
+# M124: the interface card changes only its own lines of window.ini.
+$interfaceIni=Join-Path $TestRoot 'interface settings\window.ini'
+Check ((Get-MMInterfaceSetting $interfaceIni 'interface') -eq 'original' -and (Get-MMInterfaceSetting $interfaceIni 'damage_numbers') -eq 'on' -and (Get-MMInterfaceSetting $interfaceIni 'mouse_hints') -eq 'on') 'A missing window.ini has the Original interface'
+$interfaceText="filter=off`ninterface=original`ndamage_numbers=on`nmouse_hints=on`nfullscreen=1`n"
+foreach ($change in @(@('interface','enhanced','original'),@('damage_numbers','off','on'),@('mouse_hints','off','on'))) {
+    Remove-Item -LiteralPath $interfaceIni -ErrorAction SilentlyContinue
+    Set-MMInterfaceSetting $interfaceIni $change[0] $change[1]
+    Check ([IO.File]::ReadAllText($interfaceIni) -eq "$($change[0])=$($change[1])`n") "A missing window.ini gets only the $($change[0]) line"
+    [IO.File]::WriteAllText($interfaceIni,$interfaceText)
+    Set-MMInterfaceSetting $interfaceIni $change[0] $change[1]
+    Check ((Get-MMInterfaceSetting $interfaceIni $change[0]) -eq $change[1] -and [IO.File]::ReadAllText($interfaceIni) -eq $interfaceText.Replace("$($change[0])=$($change[2])","$($change[0])=$($change[1])")) "Only the $($change[0]) line changes"
+    [IO.File]::WriteAllText($interfaceIni,"$($change[0])=$($change[1])`r`n $($change[0]) = sideways `r`nfullscreen=1`r`n")
+    Check ((Get-MMInterfaceSetting $interfaceIni $change[0]) -eq $change[2]) "An unknown $($change[0]) reads as the default"
+    $threw=$false; try { Set-MMInterfaceSetting $interfaceIni $change[0] 'sideways' } catch { $threw=$true }
+    Check $threw "An unknown $($change[0]) value is refused"
+}
+# The card shows what the game left in window.ini when it ends.
+$interfaceWindow=New-MMWindow $script:MMMainXaml
+foreach ($choice in $script:MMInterfaces) { [void]$interfaceWindow.FindName('Interface').Items.Add($choice[1]) }
+$script:MMState=@{Window=$interfaceWindow;WindowSettings=$interfaceIni}
+[IO.File]::WriteAllText($interfaceIni,"interface=original`n")
+Set-MMRunning $true
+Check (-not $interfaceWindow.FindName('Interface').IsEnabled) 'The interface cannot change while the game runs'
+[IO.File]::WriteAllText($interfaceIni,"interface=enhanced`nmouse_hints=off`n")
+Set-MMRunning $false
+Check ($interfaceWindow.FindName('Interface').SelectedIndex -eq 1 -and $interfaceWindow.FindName('InterfaceOptions').IsEnabled -and $interfaceWindow.FindName('DamageNumbers').IsChecked -and -not $interfaceWindow.FindName('MouseHints').IsChecked) 'The launcher rereads the interface after the game'
+[IO.File]::WriteAllText($interfaceIni,"interface=original`n")
+Set-MMRunning $false
+Check ($interfaceWindow.FindName('Interface').SelectedIndex -eq 0 -and -not $interfaceWindow.FindName('InterfaceOptions').IsEnabled) 'The options belong to Enhanced'
 $script:MMState=@{Exe=$Exe}
 Check (Test-GameFolder $GameDir) 'Launcher validation delegates to diagnostics'
 Check (-not (Test-GameFolder (Join-Path $TestRoot 'missing'))) 'Launcher rejects unusable folder'

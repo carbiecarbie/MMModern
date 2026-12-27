@@ -82,6 +82,7 @@ std::shared_ptr<const DialogInput> XeenEventFlow::characterDialogInput() const {
     else {
         input=xeenItemsInput(_inventory.category==XeenInventoryCategory::Miscellaneous,_itemOption.has_value());
         input.queuePresses=_sheet && !_itemOption && !_combatItems && !xeenDosMapZero(_party,_camera);
+        declareItemRows(input);
     }
     return std::make_shared<const DialogInput>(std::move(input));
 }

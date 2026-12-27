@@ -33,6 +33,14 @@ public:
     // file (tests); normal play reads it from window.ini and F11 saves it.
     static void usePictureFilter(PictureFilter filter);
     static PictureFilter pictureFilterSetting();
+    // M124: the interface and the Enhanced options of window.ini. A change
+    // made while the settings are loaded is saved at once, as Shift+F11's is.
+    static void useInterfaceMode(InterfaceMode mode);
+    static InterfaceMode interfaceMode();
+    static void useDamageNumbers(bool shown);
+    static bool damageNumbersSetting();
+    static void useMouseHints(bool shown);
+    static bool mouseHintsSetting();
 	struct FrameUpdateHandler : std::function<std::optional<IndexedFrame>(const PlayerAction &)> {
 		using Function = std::function<std::optional<IndexedFrame>(const PlayerAction &)>;
 		using Function::Function;
@@ -62,6 +70,11 @@ public:
 		// Draws on a temporary native-display copy; never acquires a gameplay frame.
 		std::function<void(IndexedFrame &,const InputButton &)> drawButton;
         std::function<IndexedFrame()> cursorImage;
+        // M124 Enhanced: pictures of a gesture over an item row of the current
+        // dialog, for the party portrait given by position. Both only read; an
+        // empty answer means the item is no longer there.
+        std::function<std::optional<ItemDragView>(std::uint64_t item,std::optional<unsigned> portrait)> itemDrag;
+        std::function<std::optional<ItemDetailsView>(std::uint64_t item,std::optional<unsigned> portrait)> itemDetails;
 		bool protectAllKeys = false;
         // XEEN.EXE scene polls never read mouse buttons, including release waits.
         bool ignoreMouse = false;
