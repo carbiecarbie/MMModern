@@ -63,10 +63,13 @@ Points marked **(proposed)** are the planner's and stay open to change.
 | --- | --- |
 | First | [Lighter working rules](#15-rules), no release. Done |
 | 1.1 | [Fidelity sweep](#15-fidelity). Done, released in 1.1.0 |
-| 1.2 | [Enhanced mode](#15-enhanced). Done, not released yet |
-| 1.3 | [Sound](#15-sound). Done, not released yet |
+| 1.2 | [Enhanced mode](#15-enhanced). Done, ships in 1.5 |
+| 1.3 | [Sound](#15-sound). Done, ships in 1.5 |
 | 1.4 | [Picture and motion](#15-picture) |
 | 1.5 | [3D study](#15-closing) and a general review of the whole |
+
+The maintainer decided on 2026-12-28 that the steps after 1.1 have no release of their
+own: they ship together in 1.5.
 
 **For every step:**
 
@@ -183,30 +186,27 @@ five remaining digital drivers are outside this step.
 
 ### 1.4 - Picture and motion
 
-**Filters.** The maintainer finds the two CRT profiles dated. Two new ones replace
-them, still switched with F11:
+Two milestones, by the maintainer's choice.
 
-- **VGA monitor:** soft, a light glow and a fine screen texture. VGA drew each of
+**Filters ([M126](milestone-126-plan.md), planned).** Two new looks replace the two CRT
+profiles, still switched with F11. The maintainer chose both from pictures of this game:
+
+- **VGA Monitor:** soft, a light glow and a fine screen texture. VGA drew each of
   the 200 lines twice, so a PC monitor barely showed dark gaps between lines.
-- **Stylized CRT:** more glow, curvature and atmosphere.
+- **Stylized CRT:** visible lines, more glow and atmosphere, without curvature.
 
-The starting point is the CRT effect of PSModern, which the maintainer approved,
-recalibrated from a TV to a monitor. The maintainer picks the final look from
-pictures of this game, side by side, before the filters are built in.
+**Smoother motion (M127, not planned yet).** An option, off by default, that adds pictures
+between the existing ones. Game speed does not change, and the original picture is always
+the one shown at rest. The maintainer approves each kind separately from throwaway trials.
 
-**Smoother motion.** An option, off by default, that adds pictures between the
-existing ones. Original frames and game speed do not change.
+| Motion | State on 2026-12-28 |
+| --- | --- |
+| Turning | Approved in the trial: both views rotate together like the corner of a room |
+| Walking and strafing | Not approved: blending two originals looks strange. Walls are drawn differently at each distance, and in the two maps measured the second floor picture is the first one mirrored, so details jump at every step. It needs another approach, or stays as in the original |
+| Monsters and spells | Left as in the original: arms and weapons smear |
 
-| Motion | Approach | Difficulty |
-| --- | --- | --- |
-| Walking forward and back | Each wall, tree and monster slides and scales to its next place | Medium; floor and ceiling are the weak point |
-| Turning and strafing | Both views slide together | Medium to high; the seam may show |
-| Monsters and spells | In-between frames computed from two originals | High; arms and weapons may smear |
-
-A throwaway trial comes first: a before-and-after video of a step, a turn and a
-monster's attack. The maintainer approves each kind separately. Walking may ship
-alone, with monsters left as in the original. In-between frames are generated on
-the player's PC from their own files, since derived art cannot be distributed.
+In-between pictures are generated on the player's PC from their own files, since derived
+art cannot be distributed.
 
 <a id="15-closing"></a>
 
