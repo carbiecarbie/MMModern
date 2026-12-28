@@ -1,6 +1,6 @@
 # MMModern - Project Status
 
-The latest completed milestone is [M127 — Smooth turning](milestone-127-plan.md),
+The latest completed milestone is [M128 — General review for 1.5](milestone-128-plan.md),
 accepted on 2026-12-28. It is on `main`, after the latest release,
 [1.1.0](https://github.com/carbiecarbie/MMModern/releases/tag/v1.1.0).
 In [M120](milestone-120-plan.md) Windows and Fedora both resumed one named v26

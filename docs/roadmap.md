@@ -1,6 +1,6 @@
 # MMModern - Roadmap
 
-**[M127 — Smooth turning](milestone-127-plan.md) is the latest completed and
+**[M128 — General review for 1.5](milestone-128-plan.md) is the latest completed and
 accepted milestone.** No milestone is active.
 [Project status](project-status.md) describes what is playable now;
 [project history](project-history.md) records each completed milestone.
@@ -66,7 +66,7 @@ Points marked **(proposed)** are the planner's and stay open to change.
 | 1.2 | [Enhanced mode](#15-enhanced). Done, ships in 1.5 |
 | 1.3 | [Sound](#15-sound). Done, ships in 1.5 |
 | 1.4 | [Picture and motion](#15-picture). Done, ships in 1.5 |
-| 1.5 | [General review](#15-closing) of the whole |
+| 1.5 | [General review](#15-closing) of the whole. Done; the release waits for the maintainer |
 
 The maintainer decided on 2026-12-28 that the steps after 1.1 have no release of their
 own: they ship together in 1.5.
@@ -208,8 +208,8 @@ art cannot be distributed.
 
 ### 1.5 - General review
 
-A review of 1.1 to 1.4 working together ([M128](milestone-128-plan.md)) closes the arc
-and leads to the 1.5 release.
+**Done (2026-12-28)** in [M128](milestone-128-plan.md), a review of 1.1 to 1.4 working
+together. What remains is the 1.5 release, on the maintainer's word.
 The 3D view study was dropped by the maintainer (2026-12-28).
 
 ## Completed arcs

@@ -525,3 +525,10 @@ default, rotates both views when the party turns to a side. Only the window's pi
 changes; game time, input and saves do not. Walking, strafing, monsters and spells
 move as in the original. Both complete suites and the maintainer's play-test passed.
 Unreleased. Save v26 unchanged. [Plan](milestone-127-plan.md).
+
+**M128 - General review for 1.5** (Tier B, accepted 2026-12-28, `56c3f8f`). Everything
+added after 1.1.0 was checked together, and Original still plays as in 1.1.0. Fixed a
+freeze when some chests opened, a crash when leaving a Darkside shop on a restocking day,
+keys lost on waiting notices, and smaller window, setup and package defects. Both complete
+suites and the maintainer's play-test passed. Unreleased. Save v26 unchanged.
+[Plan](milestone-128-plan.md).
