@@ -519,3 +519,9 @@ and Stylized CRT, chosen by the maintainer from pictures of the game, replaced C
 VGA and CRT Phosphor on F11. A graphics driver that cannot draw to a texture no longer
 stops the game. Both complete suites passed. Unreleased. Save v26 unchanged.
 [Plan](milestone-126-plan.md).
+
+**M127 - Smooth turning** (Tier B, accepted 2026-12-28, `6733545`). An option, off by
+default, rotates both views when the party turns to a side. Only the window's picture
+changes; game time, input and saves do not. Walking, strafing, monsters and spells
+move as in the original. Both complete suites and the maintainer's play-test passed.
+Unreleased. Save v26 unchanged. [Plan](milestone-127-plan.md).

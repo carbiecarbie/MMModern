@@ -1,6 +1,6 @@
 # MMModern - Roadmap
 
-**[M126 — Picture filters](milestone-126-plan.md) is the latest completed and
+**[M127 — Smooth turning](milestone-127-plan.md) is the latest completed and
 accepted milestone.** No milestone is active.
 [Project status](project-status.md) describes what is playable now;
 [project history](project-history.md) records each completed milestone.
@@ -65,7 +65,7 @@ Points marked **(proposed)** are the planner's and stay open to change.
 | 1.1 | [Fidelity sweep](#15-fidelity). Done, released in 1.1.0 |
 | 1.2 | [Enhanced mode](#15-enhanced). Done, ships in 1.5 |
 | 1.3 | [Sound](#15-sound). Done, ships in 1.5 |
-| 1.4 | [Picture and motion](#15-picture). Filters done, not released yet; smooth turning is next |
+| 1.4 | [Picture and motion](#15-picture). Done, ships in 1.5 |
 | 1.5 | [3D study](#15-closing) and a general review of the whole |
 
 The maintainer decided on 2026-12-28 that the steps after 1.1 have no release of their
@@ -191,10 +191,10 @@ Two milestones, by the maintainer's choice.
 **Filters: done (2026-12-28)** in [M126](milestone-126-plan.md). VGA Monitor and
 Stylized CRT replaced the two CRT profiles on F11. Neither curves the picture.
 
-**Smooth turning ([M127](milestone-127-plan.md)).** An option, off by default, that adds pictures
-between the existing ones when the party turns: both views rotate together like the corner
-of a room. Game speed does not change, and the original picture is always the one shown at
-rest. The maintainer approved it in a trial.
+**Smooth turning: done (2026-12-28)** in [M127](milestone-127-plan.md). An option, off by
+default, that adds pictures between the existing ones when the party turns: both views
+rotate together like the corner of a room. Game speed does not change, and the original
+picture is always the one shown at rest.
 
 Everything else moves as in the original, by the maintainer's decision of 2026-12-28.
 Several ways of smoothing walking were tried, up to redrawing the view from one

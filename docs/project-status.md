@@ -1,6 +1,6 @@
 # MMModern - Project Status
 
-The latest completed milestone is [M126 — Picture filters](milestone-126-plan.md),
+The latest completed milestone is [M127 — Smooth turning](milestone-127-plan.md),
 accepted on 2026-12-28. It is on `main`, after the latest release,
 [1.1.0](https://github.com/carbiecarbie/MMModern/releases/tag/v1.1.0).
 In [M120](milestone-120-plan.md) Windows and Fedora both resumed one named v26
@@ -241,6 +241,12 @@ either picture shape and can be selected in the Windows launcher or the Linux
 setup screen. Their cost on the Steam Deck has not been measured.
 [Player guide](player-guide.md#picture-filters) and
 [approved deviation](original-quirks.md#dev-picture-filter).
+
+With Smooth turning on, the old and the new view rotate together when the party
+turns to a side. Game speed, walking, monsters and spells stay as in the original.
+It is off by default and turns on in the Windows launcher or the Linux setup screen.
+[Player guide](player-guide.md#smooth-turning) and
+[approved deviation](original-quirks.md#dev-smooth-turning).
 
 ## Russian
 
