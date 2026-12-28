@@ -26,7 +26,9 @@ void quiet(Fixture &f) {
     for(unsigned n=0;n<1000 && !f.flow->canSave();++n) {
         const auto input=f.flow->inputContext(f.flow->frame().presentation());
         if(f.flow->presentationGeneration() || f.w.sessionState().journeyActivity()==XeenJourneyActivity::Reward ||
-            (input.dialog && input.dialog->anyKey))f.act(AcknowledgeAction{});else tick(f);
+            (input.dialog && input.dialog->anyKey))f.act(AcknowledgeAction{});
+        // A key during a timed treasure hold ends it at the next poll.
+        if(!f.flow->canSave())tick(f);
     }
     check(f.flow->canSave(),"Item did not settle to Quiet");
 }

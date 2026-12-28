@@ -21,6 +21,8 @@ struct XeenPartyInterfaceTestAccess {
  static auto rewardPhase(const XeenEventFlow &f){return f._encounter->_monsterReceipt->phase;}
  static unsigned rewardCursor(const XeenEventFlow &f){return f._encounter->_monsterReceipt->cursor;}
  static std::uint64_t rewardInputDeadline(const XeenEventFlow &f){return f._ordinary.deadline;}
+ static bool tired(const XeenEventFlow &f){return f._encounter->_needsRestNotice;}
+ static void tire(XeenEventFlow &f){f._encounter->_needsRestNotice=true;f._encounterFrame=f._encounter->ticket();}
  static auto rewardWait(const XeenEventFlow &f){return f._treasureWait;}
  static const auto &rewardRecord(const XeenEventFlow &f){return f._encounter->_monsterReceipt->receipt.entries[f._encounter->_monsterReceipt->cursor];}
  static const XeenEventExecutionState *event(const XeenEventFlow &f){return f._pending?&f._pending->state:nullptr;}
@@ -469,6 +471,16 @@ void monsterDropReceipts(Inputs &in,XeenMapIdentity map,const std::vector<unsign
    !f.flow->canSave(),"Receipt hold consumed RNG, credited early or exposed save");
  }
  check(XeenPartyInterfaceTestAccess::rewardPhase(*f.flow)==Phase::Receipt && !XeenPartyInterfaceTestAccess::rewardWait(*f.flow),"Timed item holds did not reach final acknowledgment");
+ // A scene redraw behind the receipt keeps the key pressed before it.
+ unsigned redraws=0;
+ for(unsigned n=0;n<20 && redraws<2;++n) {
+  const auto before=f.flow->frame().presentation();const auto epoch=f.flow->displayedInput();
+  f.now+=100;f.flow->beginCycle(++f.cycle);const auto image=f.flow->updatePresentation();
+  if(!image)continue;
+  check(f.flow->acceptsInputFrame(before) && f.flow->displayedInput()==epoch,"A scene redraw dropped the input of the treasure receipt");
+  f.present(*image);++redraws;
+ }
+ check(redraws==2,"The scene did not move behind the treasure receipt");
  const auto &receipt=XeenPartyInterfaceTestAccess::monsterReceipt(*f.flow);
  for(std::size_t i=0;i<items.size();++i)check(bool(receipt.entries[i].owner)==(i<delivered) &&
   (i<delivered || receipt.entries[i].loss==XeenRewardLoss::GloballyFull),"Packs filling midway must lose exactly the later items");
@@ -591,13 +603,36 @@ void orderedShootBarrierTreasure(Inputs &in) {
       "Treasure does not use default first owner");
     }
    }
+   const auto cursorAt=XeenPartyInterfaceTestAccess::rewardCursor(*loot.flow);
    const auto oldFrame=loot.flow->frame().presentation();const auto oldInput=loot.flow->displayedInput();
    const auto input=loot.flow->inputContext(oldFrame).dialog;
    check(input && input->key('z') && input->click(0,0) && input->click(0,0),"Monster treasure key/either-mouse acknowledgment");
    // A response may interrupt an item hold after the original draw/input
    // boundary; every phase is still individually acquired by Fixture::act.
-   loot.now=std::max(loot.now,PresentationClock::ceilMilliseconds(XeenPartyInterfaceTestAccess::rewardInputDeadline(*loot.flow)));
-   loot.act(phase%2?*input->click(0,0):*input->key('z'));
+   auto poll=PresentationClock::ceilMilliseconds(XeenPartyInterfaceTestAccess::rewardInputDeadline(*loot.flow));
+   if(expected==RewardPhase::Found && cursorAt==0) {
+    loot.now=std::max(loot.now,poll);loot.flow->beginCycle(++loot.cycle);
+    if(const auto redraw=loot.flow->updatePresentation())loot.present(*redraw);
+    poll=PresentationClock::ceilMilliseconds(XeenPartyInterfaceTestAccess::rewardInputDeadline(*loot.flow));
+    // Pressed while the scene draw runs, the key waits for the poll after it
+    // and then ends the ten-tick hold early.
+    const auto end=XeenPartyInterfaceTestAccess::rewardWait(*loot.flow)->deadline;
+    // The tired notice lies over the treasure and takes the first key.
+    XeenPartyInterfaceTestAccess::tire(*loot.flow);loot.present(loot.flow->refresh(true));loot.act(AcknowledgeAction{});
+    check(!XeenPartyInterfaceTestAccess::tired(*loot.flow) && XeenPartyInterfaceTestAccess::rewardWait(*loot.flow) &&
+     XeenPartyInterfaceTestAccess::rewardWait(*loot.flow)->deadline==end,"A key meant for the tired notice shortened a treasure hold");
+    check(loot.now<poll && loot.flow->inputContext(loot.flow->frame().presentation()).readyForAction,"A key during a treasure hold is refused");
+    loot.act(*input->key('z'));
+    check(XeenPartyInterfaceTestAccess::rewardPhase(*loot.flow)==expected && XeenPartyInterfaceTestAccess::rewardCursor(*loot.flow)==0,
+     "A key ended a treasure hold before the original poll");
+    loot.now=poll;check(PresentationClock::fromMilliseconds(poll)<end,"The hold ends with its first scene draw");
+    loot.flow->beginCycle(++loot.cycle);const auto next=loot.flow->updatePresentation();
+    check(next && XeenPartyInterfaceTestAccess::rewardCursor(*loot.flow)==1,"The kept key did not end the treasure hold");
+    loot.present(*next);
+   } else {
+    loot.now=std::max(loot.now,poll);
+    loot.act(phase%2?*input->click(0,0):*input->key('z'));
+   }
    if(phase+1<phases) {
     const auto retained=XeenPartyInterfaceTestAccess::rewardPhase(*loot.flow);
     const auto cursor=XeenPartyInterfaceTestAccess::rewardCursor(*loot.flow);

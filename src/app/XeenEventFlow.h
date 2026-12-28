@@ -710,6 +710,8 @@ private:
 	bool resumePending(std::uint64_t generation, XeenPresentationResponse response);
 	enum class OrdinaryCause { None, Action, Idle };
 	bool updateOrdinaryPhase(OrdinaryCause cause, bool reset, std::uint64_t now);
+	// The notice that waits for a key over the living scene, by kind and page.
+	std::optional<std::pair<unsigned,std::size_t>> waitingNotice() const;
 	bool advanceEncounterOrdinary(OrdinaryCause cause = OrdinaryCause::Idle);
 	bool refreshScene(bool reconstruct, OrdinaryCause cause, bool committedTransition = false);
 	Composition composeJourneyScene(bool reconstruct);

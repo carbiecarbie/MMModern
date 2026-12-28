@@ -155,7 +155,7 @@ InputContext XeenEventFlow::inputContext(const IndexedFrame::Presentation &origi
         acceptsInputFrame(origin) && (!journey() || journeyInputCurrent(displayedInput()));
     if(worldQueueable && _explorationPass && !combat)ready=false;
     bool navigationReady = ready && worldQueueable;
-	if(_treasureWait)ready=ready && _treasureWait->acquired && presentationNow()>=_ordinary.deadline;
+	if(_treasureWait)ready=ready && _treasureWait->acquired;
     // Rest consumes an already armed countdown through sleeping chargeStep.
     // It cannot enter around a retained opportunity or an unacquired frame.
     bool restReady=ready && worldQueueable && journey() && !combat && _encounter->state().pending() &&
@@ -1209,6 +1209,15 @@ bool XeenEventFlow::updateOrdinaryPhase(OrdinaryCause cause, bool reset, std::ui
 	return true;
 }
 
+std::optional<std::pair<unsigned,std::size_t>> XeenEventFlow::waitingNotice() const {
+	using P=XeenEncounterFlow::RestContinuation::Phase;
+	if(!journey() || _encounter->combat())return std::nullopt;
+	if(_encounter->_needsRestNotice)return std::make_pair(0u,std::size_t{0});
+	if(const auto &rest=_encounter->_rest;rest && (rest->phase==P::Confirm || rest->phase==P::Refused || rest->phase==P::Complete))
+		return std::make_pair(1u+unsigned(rest->phase),std::size_t{0});
+	if(const auto &receipt=_encounter->_monsterReceipt)return std::make_pair(100u+unsigned(receipt->phase),std::size_t(receipt->cursor));
+	return std::nullopt;
+}
 bool XeenEventFlow::advanceEncounterOrdinary(OrdinaryCause cause) {
 	if (cause == OrdinaryCause::Idle && (_encounter->terminal())) return false;
 	const auto entry = _encounter->ticket();
@@ -3197,6 +3206,7 @@ std::optional<IndexedFrame> XeenEventFlow::updatePresentation() {
             presentationNow()<_ordinary.deadline)return std::nullopt;
 		const bool quietBefore = journey() && _encounter->journeyMutable();
 		const bool castingBefore = journey() && _castingUi && _encounter->castingActive();
+		const auto noticeBefore = waitingNotice();
 		const bool hadJourneyCombat = journey() && _encounter->combat();
 		const bool changed = _encounter->idle(_cycle);
 		if (_castingUi && !_encounter->castingActive()) _castingUi.reset();
@@ -3218,8 +3228,11 @@ std::optional<IndexedFrame> XeenEventFlow::updatePresentation() {
 		// prompt's input, as the original keeps polling the same buttons.
 		const bool castingCosmetic = castingBefore && !changed && _castingUi && _encounter->castingActive() &&
 			_encounter->current(beforeIdle);
+		// So does a notice that waits for a key: the original keeps the key in
+		// its buffer while the scene and its monsters move behind the notice.
+		const bool noticeCosmetic = noticeBefore && noticeBefore==waitingNotice() && _encounter->current(beforeIdle);
 		if (changed || ordinary || !_encounter->current(beforeIdle)) return renderEncounter((hadJourneyCombat && !_encounter->combat()),
-			combatCosmetic || castingCosmetic || (quietBefore && _encounter->journeyMutable() && _encounter->current(beforeIdle)));
+			combatCosmetic || castingCosmetic || noticeCosmetic || (quietBefore && _encounter->journeyMutable() && _encounter->current(beforeIdle)));
 		return std::nullopt;
 	}
 	const bool recomposed = refreshScene(false, OrdinaryCause::Idle);
@@ -3370,6 +3383,13 @@ IndexedFrame XeenEventFlow::handleExplorationAction(const PlayerAction &physical
 	if ((inputFrame && !acceptsInputFrame(inputFrame)) || (_trainingUi && !inputFrame) ||
 		(_smithUi && !inputFrame) || (_innUi && !inputFrame)) return frameCopy();
     if (journey() && !journeyInputCurrent(displayedInput)) return frameCopy();
+	// An input during a timed treasure hold ends it at the poll that follows the
+	// running scene draw (0x264c5); it never answers the next page. The tired
+	// notice, drawn over the treasure, takes the input first.
+	if(_treasureWait && _treasureWait->acquired && !(_encounter && _encounter->_needsRestNotice) && !_dispatching && !_fatal && !_saving && !_handoffPending)
+		if(const auto now=presentationNow();now<_ordinary.deadline) {
+			_treasureWait->deadline=std::min(_treasureWait->deadline,now);return frameCopy();
+		}
     if(_innReturnPassPending)return frameCopy();
     if(_innUi)return handleInn(action);
     if(!_continuingManual && explorationInputPending())return frameCopy();

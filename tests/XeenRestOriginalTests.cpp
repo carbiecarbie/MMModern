@@ -20,6 +20,10 @@ struct XeenRestTestAccess {
   work.camera={physical,5,5,work.camera.direction};
   work.guard=std::make_unique<XeenRestoreGuard>(*work.world,work.party,work.camera,work.flags);
  }
+ // The tired notice while an automatic Event still waits behind it.
+ static void needsRest(XeenEventFlow &f,bool value) {
+  f._encounter->_needsRestNotice=value;f._encounter->_regionalAutomatic=value;f._encounterFrame=f._encounter->ticket();
+ }
  static bool active(const XeenEventFlow &f){return bool(f._encounter->_rest);}
  static bool complete(const XeenEventFlow &f){return f._encounter->_rest && f._encounter->_rest->phase==XeenEncounterFlow::RestContinuation::Phase::Complete;}
  static bool confirm(const XeenEventFlow &f){return f._encounter->_rest && f._encounter->_rest->phase==XeenEncounterFlow::RestContinuation::Phase::Confirm;}
@@ -71,6 +75,20 @@ void wire(Fixture &f){
  };
 }
 void pulse(Fixture &f){f.now+=100;f.flow->beginCycle(++f.cycle);if(const auto frame=f.flow->updatePresentation())f.present(*frame);}
+// A redraw of the scene behind a waiting notice keeps a key pressed on the
+// picture before it: the original leaves the key in its buffer.
+void keepsInput(Fixture &f) {
+ unsigned redraws=0;
+ for(unsigned n=0;n<20 && redraws<2;++n) {
+  const auto before=f.flow->frame().presentation();const auto epoch=f.flow->displayedInput();
+  check(f.flow->acceptsInputFrame(before),"The waiting notice does not accept input");
+  f.now+=100;f.flow->beginCycle(++f.cycle);const auto frame=f.flow->updatePresentation();
+  if(!frame)continue;
+  check(f.flow->acceptsInputFrame(before) && f.flow->displayedInput()==epoch,"A scene redraw dropped the input of the waiting notice");
+  f.present(*frame);++redraws;
+ }
+ check(redraws==2,"The scene did not move behind the waiting notice");
+}
 void finish(Fixture &f) {
  for(unsigned n=0;n<1000;++n) {
   if(XeenRestTestAccess::falling(*f.flow)) {
@@ -80,9 +98,10 @@ void finish(Fixture &f) {
    check(f.w.sessionState().journeyActivity()==XeenJourneyActivity::Event,"Fall input retired Rest before terrain publication");
    pulse(f);continue;
   }
-  if(XeenRestTestAccess::confirm(*f.flow)) {f.act(DialogKeyAction{'y'});continue;}
+  if(XeenRestTestAccess::confirm(*f.flow)) {keepsInput(f);f.act(DialogKeyAction{'y'});continue;}
   if(XeenRestTestAccess::complete(*f.flow)) {
    if(XeenRestTestAccess::portrait(*f.flow)){pulse(f);continue;}
+   keepsInput(f);
    const auto oracle=drawXeenErrorScroll(f.flow->frame(),f.in.font,XeenRestTestAccess::completionText(*f.flow));
    check(oracle.pixels==f.flow->frame().pixels,"Rest completion exact DAT text/colors in window 6");
    const auto input=f.flow->inputContext(f.flow->frame().presentation()).dialog;
@@ -169,7 +188,9 @@ void entry(Inputs &in) {
  const auto restricted=[&](auto id){auto map=in.maps.loadGeometryMap(in.assets,id);if(id==XeenMapIdentity(28))map.geometry.flags|=0x4000;
   if(id!=XeenMapIdentity(23))for(auto &cell:map.geometry.cells)cell.flags=0xf8;return map;};
  Fixture refusal(in,valid,false,nullptr,restricted);wire(refusal);const auto refusalBefore=XeenSaveFormat::encode(refusal.snapshot());
- refusal.act(RestAction{});check(XeenRestTestAccess::refused(*refusal.flow),"Primary Rest restriction");
+ refusal.act(RestAction{});check(XeenRestTestAccess::refused(*refusal.flow),"Primary Rest restriction");keepsInput(refusal);
+ {Fixture tired(in,source(in,true,false,false,true));wire(tired);XeenRestTestAccess::needsRest(*tired.flow,true);
+  tired.present(tired.flow->refresh(true));keepsInput(tired);}
  check(drawXeenErrorScroll(refusal.flow->frame(),in.font,std::string(in.assets.uiText().scalar("TOO_DANGEROUS_TO_REST"))).pixels==refusal.flow->frame().pixels,
   "Rest refusal exact DAT text/window 6");
  const auto refusalInput=refusal.flow->inputContext(refusal.flow->frame().presentation()).dialog;

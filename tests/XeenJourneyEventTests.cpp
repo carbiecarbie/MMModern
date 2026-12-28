@@ -74,6 +74,8 @@ void questReceipt(Harness &h,const Handler &handler,const SdlWindow::IdleFrameHa
  for(const char *stage:{"found","final"}) {
   handler.framePresented(h.flow->frame().presentation());
   send(h,handler,AcknowledgeAction{});
+  // A key during the timed hold ends it at the next poll.
+  for(unsigned n=0;n<4&&h.flow->presentationGeneration()==generation;++n)h.tick(handler,idle);
   const auto next=h.flow->presentationGeneration();
   check(next&&next!=generation&&!h.flow->canSave(),stage);
   generation=next;unchanged();stagedEffects(h,std::uint8_t(quests[17]+1),objects+1,events+11);
@@ -235,7 +237,10 @@ void failures(const fs::path &path,const XeenSaveSnapshot &saved){
    effects(h,0,0,0);stagedEffects(h,1,1,11);
    // Acquire all receipt phases; the final composition failure leaves the
    // completed candidate retained, without publishing its gameplay projection.
-   for(unsigned n=0;n<3;++n)send(h,handler,AcknowledgeAction{});
+   for(unsigned n=0;n<3;++n) {
+    const auto held=h.flow->presentationGeneration();send(h,handler,AcknowledgeAction{});
+    for(unsigned poll=0;n<2&&poll<4&&h.flow->presentationGeneration()==held;++poll)h.tick(handler,idle);
+   }
    check(*failures>0&&!h.flow->canSave(),"postRemove composition fault retains a completed Event");effects(h,0,0,0);stagedEffects(h,1,1,11);
    if(persistent)for(unsigned n=0;n<2;++n){h.tick(handler,idle);check(!h.flow->canSave(),"persistent composition failure cannot expose Quiet");effects(h,0,0,0);}
    *enabled=false;finishEvent(h,handler,idle);effects(h,1,1,11);
