@@ -198,7 +198,7 @@ void XeenAssetSource::drawSprite(const std::string &resourceName,
 IndexedFrame XeenAssetSource::snapshot() const {
 	return _impl->bridge.snapshot();
 }
-void XeenAssetSource::blackenScene() { _impl->bridge.blackenScene(); }
+void XeenAssetSource::blackenScene(std::uint8_t color) { _impl->bridge.blackenScene(color); }
 
 void XeenAssetSource::drawSmith(IndexedFrame &frame, XeenSceneArchive archive) {
 	_impl->bridge.drawSmith(frame,archive);

@@ -1077,6 +1077,14 @@ stays documented here and in the plan that implements it.
   ([controls](controls.md)). **ScummVM:** the pin offers its own `scaler` and
   `scale-factor` options (`base/commandLine.cpp:127..129`). MMModern
   offers VGA Monitor and Stylized CRT through its own window presentation.
+- <a id="dev-smooth-turning"></a> **Smooth turning is opt-in**
+  (maintainer, 2026-12-28, [M127](milestone-127-plan.md)). DOS changes the view in
+  one step when the party turns. With `smooth_turning=on` in `window.ini` (default
+  off; never game state) the window fills the 0.11 s after a turn to either side with
+  pictures in which both views rotate like the corner of a room (`SdlTurn`). The game
+  draws the same frames at the same times and accepts input as before; at rest only the
+  original picture is shown. Walking, strafing, monsters and spells are not smoothed.
+  **ScummVM:** the pin also changes the view in one step and has no such option.
 - <a id="dev-controller"></a> **Game controllers are an opt-in input**
   (maintainer, 2026-11-09). The original has no joystick or gamepad support,
   so there is no DOS behavior to reproduce. With the host setting

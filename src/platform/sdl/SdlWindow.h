@@ -46,6 +46,9 @@ public:
     static bool damageNumbersSetting();
     static void useMouseHints(bool shown);
     static bool mouseHintsSetting();
+    // M127: in-between pictures while the party turns, in either interface.
+    static void useSmoothTurning(bool enabled);
+    static bool smoothTurning();
 	struct FrameUpdateHandler : std::function<std::optional<IndexedFrame>(const PlayerAction &)> {
 		using Function = std::function<std::optional<IndexedFrame>(const PlayerAction &)>;
 		using Function::Function;

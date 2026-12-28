@@ -76,6 +76,34 @@ IndexedFrame CloudsMapComposer::drawDirectionSense(XeenAssetSource &assets,Index
 	return std::move(rendered.pages.front());
 }
 
+std::shared_ptr<const SceneView> CloudsMapComposer::sceneView(XeenAssetSource &assets,const IndexedFrame &scene,
+		const IndexedFrame &finished,const std::vector<BorderPiece> &border,const XeenPartyState &partyState,
+		const XeenCharacterRulesContext &context,const XeenCamera &camera,XeenSceneArchive archive) const {
+	// The same interface over a flat color shows its pixels even where they
+	// match the scene. The surface is only scratch by now.
+	constexpr std::uint8_t flat=255;
+	assets.blackenScene(flat);
+	for(const auto &piece:border) {
+		XeenSpriteDrawOptions options;options.archive=archive;
+		assets.drawSprite(piece.name,piece.frame,piece.x,piece.y,options);
+	}
+	CloudsUiComposer().drawInterface(assets,partyState,context,archive);
+	const auto layers=assets.snapshot();
+	auto view=std::make_shared<SceneView>();
+	view->place=std::uint64_t(camera.mapId.number)<<32|std::uint64_t(XeenSide(camera.mapId.side))<<31|
+		std::uint64_t(std::uint8_t(camera.x))<<8|std::uint64_t(std::uint8_t(camera.y));
+	view->direction=unsigned(camera.direction);
+	view->pixels.reserve(std::size_t(SceneView::width)*SceneView::height);
+	view->covered.reserve(view->pixels.capacity());
+	for(int y=SceneView::top;y<SceneView::top+SceneView::height;++y)
+		for(int x=SceneView::left;x<SceneView::left+SceneView::width;++x) {
+			const auto at=std::size_t(y)*scene.width+x;
+			view->pixels.push_back(scene.pixels[at]);
+			view->covered.push_back(layers.pixels[at]!=flat || finished.pixels[at]!=scene.pixels[at]);
+		}
+	return view;
+}
+
 IndexedFrame CloudsMapComposer::compose(XeenAssetSource &assets,
 		XeenWorld &world, const XeenPartyState &partyState,
 		const XeenCamera &camera,
@@ -126,7 +154,16 @@ IndexedFrame CloudsMapComposer::compose(XeenAssetSource &assets,
 
  // Obscure after scene/monsters, before overlapping border indicators.
  if(world.sceneIsBlack(partyState,camera))assets.blackenScene();
-	drawInterfaceLayers(assets, partyState, context,&world.scenePresentation(),archive);
+	const bool capture=captureScene && captureScene();
+	IndexedFrame scene;std::vector<BorderPiece> border;
+	if(capture) {
+		scene=assets.snapshot();
+		CloudsUiComposer::drawBorder(partyState,[&](const char *name,unsigned frame,int x,int y) {
+			XeenSpriteDrawOptions options;options.archive=archive;assets.drawSprite(name,frame,x,y,options);
+			border.push_back({name,frame,x,y});
+		},&world.scenePresentation());
+		CloudsUiComposer().drawInterface(assets,partyState,context,archive);
+	} else drawInterfaceLayers(assets, partyState, context,&world.scenePresentation(),archive);
     if(partyState.encounterContext)for(auto i:{XeenPartyEffect::Levitate,XeenPartyEffect::Bless,XeenPartyEffect::PowerShield,XeenPartyEffect::HolyBonus,XeenPartyEffect::Heroism})
         emittedAnimation=emittedAnimation || partyState.encounterContext->effects[i]!=0;
 	const auto &indicators=world.scenePresentation();
@@ -139,6 +176,7 @@ IndexedFrame CloudsMapComposer::compose(XeenAssetSource &assets,
         },ordinaryPhase.value_or(0),
         partyState.encounterContext && partyState.encounterContext->effects[XeenPartyEffect::WizardEye]!=0);
 	if (containsOrdinaryAnimation) *containsOrdinaryAnimation = emittedAnimation;
+	if(capture)result.scene=sceneView(assets,scene,result,border,partyState,context,camera,archive);
 	return result;
 }
 

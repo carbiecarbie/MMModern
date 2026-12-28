@@ -191,7 +191,7 @@ Two milestones, by the maintainer's choice.
 **Filters: done (2026-12-28)** in [M126](milestone-126-plan.md). VGA Monitor and
 Stylized CRT replaced the two CRT profiles on F11. Neither curves the picture.
 
-**Smooth turning (M127, not planned yet).** An option, off by default, that adds pictures
+**Smooth turning ([M127](milestone-127-plan.md)).** An option, off by default, that adds pictures
 between the existing ones when the party turns: both views rotate together like the corner
 of a room. Game speed does not change, and the original picture is always the one shown at
 rest. The maintainer approved it in a trial.

@@ -50,6 +50,27 @@ XeenTextRenderOptions XeenEventPresenter::optionsFor(
 
 XeenTextRenderResult XeenEventPresenter::drawText(const IndexedFrame &base,
         const XeenPresentationRequest &request, const std::optional<TextCursor> &start) const {
+    if(base.scene) {
+        // M127: the same text over other colors shows its pixels even where they
+        // match the scene, so a smooth turn keeps the text whole.
+        auto plain=base;plain.scene.reset();
+        auto other=plain;
+        const auto each=[](auto &&visit) {
+            for(int y=0;y<SceneView::height;++y)for(int x=0;x<SceneView::width;++x)
+                visit(std::size_t(y)*SceneView::width+x,std::size_t(SceneView::top+y)*320+SceneView::left+x);
+        };
+        each([&](std::size_t,std::size_t at) {other.pixels[at]^=0x80;});
+        auto result=drawText(plain,request,start);
+        const auto changed=drawText(other,request,start);
+        for(std::size_t i=0;i<result.pages.size();++i) {
+            auto scene=std::make_shared<SceneView>(*base.scene);
+            each([&](std::size_t in,std::size_t at) {
+                if(result.pages[i].pixels[at]==changed.pages[i].pixels[at])scene->covered[in]=1;
+            });
+            result.pages[i].scene=std::move(scene);
+        }
+        return result;
+    }
     const bool label=request.kind==XeenPresentationKind::SceneLabelReduced || request.kind==XeenPresentationKind::SceneLabelNormal ||
         request.kind==XeenPresentationKind::SceneLabelSign || request.kind==XeenPresentationKind::SceneLabelSignReduced;
     if(label && sceneLabelsVisible && !sceneLabelsVisible()) {

@@ -1666,6 +1666,7 @@ XeenEventFlow::Composition XeenEventFlow::composeJourneyScene(bool reconstruct) 
 			copy(0,8,8,149);         // left face, levitation and corner edges
 			copy(0,140,230,149);     // lower corners, buffs and direction letter
 			copy(224,134,230,140);   // outer edge of the lower-right corner
+			frame.frame.scene=view.frame.scene;
 			frame.containsOrdinaryAnimation=frame.containsOrdinaryAnimation || view.containsOrdinaryAnimation;
             complete();return frame;
 		} catch(...) {candidate.check();checkRetained();throw;}

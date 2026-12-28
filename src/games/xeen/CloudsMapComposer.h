@@ -6,8 +6,11 @@
 #include "games/xeen/XeenIndoorScene.h"
 #include "games/xeen/XeenOutdoorScene.h"
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
+#include <string>
+#include <vector>
 
 namespace mmodern {
 
@@ -19,6 +22,8 @@ class XeenScenePresentation;
 
 class CloudsMapComposer {
 public:
+	// M127: when set and true, frames carry their scene without the interface.
+	std::function<bool()> captureScene;
 	// Optional output for skipped visuals. Present corrupt metadata/sprite data
 	// still raises the 16A diagnostic exception; missing metadata permits terrain.
 	IndexedFrame compose(XeenAssetSource &assets, XeenWorld &world,
@@ -45,6 +50,10 @@ public:
 	IndexedFrame drawDirectionSense(XeenAssetSource &assets,IndexedFrame frame,
 		const XeenPartyState &partyState,const XeenCamera &camera,const XeenScenePresentation &presentation) const;
 private:
+	struct BorderPiece { std::string name; unsigned frame; int x, y; };
+	std::shared_ptr<const SceneView> sceneView(XeenAssetSource &assets, const IndexedFrame &scene,
+		const IndexedFrame &finished, const std::vector<BorderPiece> &border, const XeenPartyState &partyState,
+		const XeenCharacterRulesContext &context, const XeenCamera &camera, XeenSceneArchive archive) const;
 	mutable std::shared_ptr<const XeenFontFormat> _font; // Loaded on first use.
 };
 

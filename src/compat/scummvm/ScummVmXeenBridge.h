@@ -31,7 +31,7 @@ public:
 	void drawSprite(const std::string &resourceName, std::size_t frame, int x, int y,
 		const XeenSpriteDrawOptions &options);
 	IndexedFrame snapshot() const;
- void blackenScene();
+ void blackenScene(std::uint8_t color = 0);
  IndexedFrame cursorImage();
  IndexedFrame cursorImage(XeenSceneArchive selection);
  IndexedFrame restDreamImage(XeenSceneArchive archive=XeenSceneArchive::Current);

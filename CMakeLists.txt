@@ -186,6 +186,7 @@ add_library(mmodern_platform_sdl STATIC
 	src/platform/sdl/SdlCrtFilter.cpp
 	src/platform/sdl/SdlWindowPlacement.cpp
 	src/platform/sdl/SdlController.cpp
+	src/platform/sdl/SdlTurn.cpp
 )
 target_link_libraries(mmodern_platform_sdl PUBLIC mmodern_core PRIVATE SDL2::SDL2 mmodern_platform_libs mmodern_platform_files mmodern_scummvm_xeen)
 
@@ -1526,6 +1527,10 @@ endif()
 	mmodern_part_a_test(NAME sdl_controller COMMAND mmodern_sdl_controller_tests)
 	mmodern_test_properties(sdl_controller PROPERTIES ENVIRONMENT
 		"SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software")
+	add_executable(mmodern_sdl_turn_tests tests/SdlTurnTests.cpp)
+	target_link_libraries(mmodern_sdl_turn_tests PRIVATE mmodern_platform_sdl SDL2::SDL2)
+	mmodern_part_a_test(NAME sdl_turn COMMAND mmodern_sdl_turn_tests)
+	mmodern_test_properties(sdl_turn PROPERTIES LABELS fast)
 	add_executable(mmodern_sdl_window_placement_tests tests/SdlWindowPlacementTests.cpp)
 	add_executable(mmodern_sdl_crt_tests tests/SdlCrtFilterTests.cpp)
 	target_link_libraries(mmodern_sdl_crt_tests PRIVATE mmodern_platform_sdl SDL2::SDL2)

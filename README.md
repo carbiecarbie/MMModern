@@ -51,6 +51,7 @@ A few extras are there if you want them:
 - Play with a [game controller][pad].
 - Give the picture the look of an old monitor with two [monitor filters][display].
   Press **F11** while playing to switch them.
+- Turn on [smooth turning][turning] to see the view rotate when the party turns.
 - Press **Ctrl+F11** to change [sound devices][sound] during play. The MT-32 and Sound Canvas use your own ROMs.
 - Play in Russian with a separate [fan translation][russian].
 
@@ -208,6 +209,7 @@ ZIP lists the bundled libraries in `THIRD-PARTY.txt`.
 [fuse]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#if-the-appimage-doesnt-open
 [sound]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#sound
 [data]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#which-game-files-you-need
+[turning]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#smooth-turning
 [display]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#picture-filters
 [russian]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#russian
 [pad]: https://github.com/carbiecarbie/MMModern/blob/main/docs/controls.md#game-controller

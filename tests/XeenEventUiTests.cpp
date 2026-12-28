@@ -152,6 +152,17 @@ void testPresentationComposition() {
         const auto shown=presenter.present(base,request(spec.first,XeenPresentationResponseRequirement::Presented));
         check(shown.response==XeenPresentationResponse::Presented &&
             shown.frame.pixels==oracle(spec.second,{0,0,230,149},{},false).pixels,"original scene-label stream");
+        // M127: a captured scene learns which pixels the label covers, also where
+        // the text has the scene's own color, and the picture does not change.
+        const auto text=*std::find_if(shown.frame.pixels.begin(),shown.frame.pixels.end(),[](auto p){return p!=0x44;});
+        auto same=base;std::fill(same.pixels.begin(),same.pixels.end(),text);
+        const auto plain=XeenEventPresenter(font).present(same,request(spec.first,XeenPresentationResponseRequirement::Presented)).frame;
+        auto view=std::make_shared<SceneView>();view->pixels.assign(216*132,text);view->covered.assign(216*132,0);view->covered[0]=1;
+        same.scene=view;
+        const auto captured=XeenEventPresenter(font).present(same,request(spec.first,XeenPresentationResponseRequirement::Presented)).frame;
+        check(captured.pixels==plain.pixels && captured.scene && view->covered[1]==0,"a captured scene changed the label");
+        for(int y=0;y<132;++y)for(int x=0;x<216;++x)
+            check(bool(captured.scene->covered[y*216+x])==((!x && !y) || pixel(shown.frame,x+8,y+8)!=0x44),"the label's pixels over its own color");
     }
     for(const auto &spec:std::vector<std::tuple<XeenPresentationKind,XeenTextRect,XeenTextRect>>{
         {XeenPresentationKind::CenteredMessage,{233,148,311,191},{225,140,319,199}},

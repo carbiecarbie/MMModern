@@ -832,11 +832,11 @@ IndexedFrame ScummVmXeenBridge::snapshot() const {
 
 	return frame;
 }
-void ScummVmXeenBridge::blackenScene() {
+void ScummVmXeenBridge::blackenScene(std::uint8_t color) {
  if(_impl->surface.w<224 || _impl->surface.h<140)throw std::invalid_argument("Scene surface is too small");
  for(int y=8;y<140;++y) {
   auto *row=static_cast<std::uint8_t *>(_impl->surface.getBasePtr(8,y));
-  std::fill(row,row+216,0);
+  std::fill(row,row+216,color);
  }
 }
 

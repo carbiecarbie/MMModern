@@ -647,6 +647,12 @@ int main(int argc, char **argv) {
                   "damage numbers row");
             check(press("mouse-hints") == "Mouse hints: off" && !SdlWindow::mouseHintsSetting(), "mouse hints row");
             check(press("damage-numbers") == "Damage numbers: on" && press("mouse-hints") == "Mouse hints: on", "the options return to on");
+            check(rowOf("smooth-turning") == rowOf("mouse-hints").value() + 1 &&
+                      s.rows().at(*rowOf("smooth-turning")).label == "Smooth turning: off" && !SdlWindow::smoothTurning(),
+                  "smooth turning row, off by default");
+            check(press("smooth-turning") == "Smooth turning: on" && SdlWindow::smoothTurning() &&
+                      press("smooth-turning") == "Smooth turning: off" && !SdlWindow::smoothTurning(),
+                  "smooth turning row switches");
             // Every row stays reachable through the pages.
             XeenSetupScreenTestAccess::fixture(s, XeenSetupScreen::Page::Main);
             std::vector<std::string> seen;

@@ -542,17 +542,19 @@ void filterKey() {
 void interfaceText() {
 	check(parseWindowPlacement("").interfaceMode == InterfaceMode::Original && parseWindowPlacement("").damageNumbers && parseWindowPlacement("").mouseHints,
 		"missing keys are Original with both options on");
-	for (const char *line : {"\ninterface=original\n", "\ndamage_numbers=on\n", "\nmouse_hints=on\n"})
+	for (const char *line : {"\ninterface=original\n", "\ndamage_numbers=on\n", "\nmouse_hints=on\n", "\nsmooth_turning=off\n"})
 		check(formatWindowPlacement({}).find(line) != std::string::npos, "the defaults are named");
 	check(parseWindowPlacement("interface = enhanced \r\ndamage_numbers=off\r\nmouse_hints=off\r\n") ==
 		[] { WindowPlacement p; p.interfaceMode = InterfaceMode::Enhanced; p.damageNumbers = p.mouseHints = false; return p; }(), "spaces and CRLF");
 	check(parseWindowPlacement("interface=enhanced\ndamage_numbers=off\nmouse_hints=off\ninterface=Enhanced\ndamage_numbers=no\nmouse_hints=\n") == WindowPlacement{},
 		"unknown values are the defaults");
-	for (unsigned bits = 0; bits < 8; ++bits) {
+	check(!parseWindowPlacement("").smoothTurning && parseWindowPlacement(" smooth_turning = on \r\n").smoothTurning &&
+		!parseWindowPlacement("smooth_turning=on\nsmooth_turning=yes\n").smoothTurning, "smooth turning is off unless on");
+	for (unsigned bits = 0; bits < 16; ++bits) {
 		WindowPlacement stored{true, 800, 600, PictureAspect::Square, true};
 		stored.filter = PictureFilter::CrtVga;
 		stored.interfaceMode = bits & 1 ? InterfaceMode::Enhanced : InterfaceMode::Original;
-		stored.damageNumbers = bits & 2; stored.mouseHints = bits & 4;
+		stored.damageNumbers = bits & 2; stored.mouseHints = bits & 4; stored.smoothTurning = bits & 8;
 		check(parseWindowPlacement(formatWindowPlacement(stored)) == stored, "interface round trip");
 	}
 	for (const int mod : std::initializer_list<int>{KMOD_LSHIFT, KMOD_RSHIFT, KMOD_SHIFT, KMOD_LSHIFT | KMOD_NUM | KMOD_CAPS})
@@ -603,6 +605,8 @@ void interfaceSwitch() {
 	check(readWindowPlacement(file) == expected, "damage numbers alone");
 	SdlWindow::useMouseHints(false); expected.mouseHints = false;
 	check(readWindowPlacement(file) == expected, "mouse hints alone");
+	SdlWindow::useSmoothTurning(true); expected.smoothTurning = true;
+	check(SdlWindow::smoothTurning() && readWindowPlacement(file) == expected, "smooth turning alone");
 	SdlWindow::rememberPlacement(file);
 	check(SdlWindow::musicDevice() == 2, "music preference lost after reload");
 	SdlWindow::rememberPlacement(file, false);

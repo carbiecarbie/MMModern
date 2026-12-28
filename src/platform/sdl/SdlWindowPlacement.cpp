@@ -67,6 +67,7 @@ WindowPlacement parseWindowPlacement(std::string_view text) {
 		else if (key == "interface") placement.interfaceMode = value == "enhanced" ? InterfaceMode::Enhanced : InterfaceMode::Original;
 		else if (key == "damage_numbers") placement.damageNumbers = value != "off";
 		else if (key == "mouse_hints") placement.mouseHints = value != "off";
+		else if (key == "smooth_turning") placement.smoothTurning = value == "on";
 	}
 	// A size is meaningful only as a pair.
 	if (width && height) { placement.width = *width; placement.height = *height; }
@@ -87,6 +88,8 @@ std::string formatWindowPlacement(const WindowPlacement &placement) {
 		<< "# Enhanced only: damage_numbers=on (default) or off, mouse_hints=on (default) or off.\n"
 		<< "damage_numbers=" << (placement.damageNumbers ? "on" : "off") << '\n'
 		<< "mouse_hints=" << (placement.mouseHints ? "on" : "off") << '\n'
+		<< "# Smooth turning: smooth_turning=off (default) or smooth_turning=on.\n"
+		<< "smooth_turning=" << (placement.smoothTurning ? "on" : "off") << '\n'
 		<< "fullscreen=" << (placement.fullscreen ? 1 : 0) << '\n';
 	if (placement.musicDevice) text << "music_device=" << *placement.musicDevice << '\n';
 	if (placement.width > 0 && placement.height > 0)

@@ -457,7 +457,8 @@ int Application::gameplay(const std::filesystem::path &gameDirectory, XeenCamera
         });
         if (!assets.hasArchiveResource("fnt")) throw std::runtime_error("Missing Xeen font resource 'fnt'");
         const XeenFontFormat font(assets.readArchiveResource("fnt"),assets.language());
-        const CloudsMapComposer composer;
+        CloudsMapComposer composer;
+        composer.captureScene=[] {return SdlWindow::smoothTurning();};
         const XeenCamera *publishedCamera=&camera;
         bool journeyControls = entry == XeenEncounterEntry::Journey;
         const auto catalog = loadXeenItemCatalog(assets);

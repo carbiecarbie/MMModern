@@ -197,6 +197,31 @@ void traversalAndDarkness(Inputs &in) {
     unsigned changed=0;
     for(int y=8;y<140;++y)for(int x=8;x<224;++x)changed+=black.pixels[y*320+x]!=clear.pixels[y*320+x];
     check(changed>1000 && !world.sceneIsBlack(party,dark),"Light did not clear original dark map");
+    // M127: a captured scene leaves the picture as it was and holds what the
+    // interface covers. The cover does not depend on what is behind it.
+    check(!clear.scene && !black.scene,"A frame carries a scene nobody asked for");
+    CloudsMapComposer capturing;capturing.captureScene=[] {return true;};
+    std::vector<std::uint8_t> covered;
+    for(const bool lit:{true,false})for(unsigned d=0;d<4;++d) {
+        party.encounterContext->lightAndResistances[0]=lit;
+        auto view=dark;view.direction=static_cast<XeenDirection>(d);
+        const auto plain=composer.compose(in.assets,world,party,view,{610},nullptr,0);
+        const auto frame=capturing.compose(in.assets,world,party,view,{610},nullptr,0);
+        check(frame.pixels==plain.pixels && frame.palette==plain.palette && frame.scene,"Capturing the scene changed the picture");
+        const auto &scene=*frame.scene;
+        check(scene.direction==d && scene.pixels.size()==216*132 && scene.covered.size()==scene.pixels.size(),"Captured scene");
+        if(covered.empty())covered=scene.covered;
+        check(scene.covered==covered,"The interface's cover follows the scene behind it");
+        std::size_t behind=0;
+        for(int y=0;y<132;++y)for(int x=0;x<216;++x) {
+            const auto at=std::size_t(y)*216+x;
+            if(!scene.covered[at])check(scene.pixels[at]==frame.pixels[(y+8)*320+x+8],"An open pixel is not the scene's");
+            else ++behind;
+            check(lit || !scene.pixels[at],"A dark scene is not black behind the interface");
+        }
+        std::cerr<<"The interface covers "<<behind<<" pixels of the view\n";check(behind>200 && behind<6000,"The interface does not cover a border of the view");
+    }
+    party.encounterContext->lightAndResistances[0]=1;
     bool minimapPresent=false;
     for(int y=9;y<73;++y)for(int x=232;x<308;++x) {
         check(black.pixels[y*320+x]==clear.pixels[y*320+x],"Darkness changed minimap");

@@ -4,6 +4,7 @@
 #include "platform/sdl/SdlCrtFilter.h"
 #include "platform/sdl/SdlAudioDevice.h"
 #include "platform/sdl/SdlController.h"
+#include "platform/sdl/SdlTurn.h"
 #include "platform/sdl/SdlWindowPlacement.h"
 #include "platform/sdl/XeenMainScreenInput.h"
 #include "platform/sdl/XeenProgramKeys.h"
@@ -496,6 +497,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
     if (SDL_GetRendererInfo(renderer, &rendererInfo) != 0) throw std::runtime_error("Cannot query renderer limits");
     std::vector<std::uint32_t> pixels;
     SdlCrtFilter crt;
+    SdlTurn turn;
     PictureFilter fallbackNotice = PictureFilter::Off;
     // After an F11 press, the selected filter's name over the picture for about
     // two seconds (dev-picture-filter). The window draws it after the filter,
@@ -656,7 +658,16 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             draw(resources.label, labelInset, labelInset, labelImage.width, labelImage.height);
         if (mouse) draw(resources.cursor, mouse->first, mouse->second, cursorWidth, cursorHeight);
     };
+    // The frame, or the turn on the way to it, over rect. Each game pixel is
+    // scale output pixels wide.
+    const auto drawFrame = [&](const SDL_Rect &rect, int scale, bool turning) {
+        if (SDL_RenderCopy(renderer, texture, nullptr, &rect) != 0) throw std::runtime_error("Cannot draw picture");
+        if (turning && !turn.draw(renderer, rect, scale, hostNow()) && SDL_RenderCopy(renderer, texture, nullptr, &rect) != 0)
+            throw std::runtime_error("Cannot draw picture");
+    };
+    bool turnShown = false; // The last picture was on the way of a turn.
     const auto present = [&] {
+        const bool turning = turnShown = turn.active(hostNow());
         const int sourceWidth = initialFrame.width, sourceHeight = initialFrame.height;
         const PictureRect logical{0, 0, sourceWidth, sourceHeight};
         int ow, oh;
@@ -670,7 +681,8 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
             SDL_RenderClear(renderer);
         }
-        if (active && crt.draw(renderer, texture, sourceWidth, sourceHeight, picture, oh, filter)) {
+        SDL_Texture *flat = active && turning ? turn.flatten(renderer, texture, hostNow()) : nullptr;
+        if (active && crt.draw(renderer, flat ? flat : texture, sourceWidth, sourceHeight, picture, oh, filter)) {
             drawOverlays(corrected ? picture : logical, mouse);
             SDL_RenderPresent(renderer);
             return;
@@ -683,7 +695,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         }
         fallbackNotice = filter;
         if (!corrected) {
-            if (SDL_RenderCopy(renderer, texture, nullptr, nullptr) != 0) throw std::runtime_error("Frame presentation failed");
+            drawFrame({0, 0, sourceWidth, sourceHeight}, picture.width / sourceWidth, turning);
             drawOverlays(logical, mouse);
             SDL_RenderPresent(renderer);
             return;
@@ -700,7 +712,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         }
         if(SDL_SetRenderTarget(renderer,resources.target)!=0)throw std::runtime_error("Cannot select picture target");
         SDL_Rect whole{0,0,sourceWidth*targetScale,sourceHeight*targetScale};
-        if(SDL_RenderCopy(renderer,texture,nullptr,&whole)!=0)throw std::runtime_error("Cannot draw picture target");
+        drawFrame(whole, targetScale, turning);
         drawOverlays({0, 0, whole.w, whole.h}, mouse);
         if(SDL_SetRenderTarget(renderer,nullptr)!=0)throw std::runtime_error("Cannot select window target");
         SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderClear(renderer);
@@ -733,7 +745,9 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
 		if (!accepts(bound)) return true;
 		const auto &content = bound ? *bound : supplied;
 		if (!uploadFrame(texture, content, initialFrame.width, initialFrame.height, pixels, controls.get(), pressedControl)) return false;
+		if (uploaded) turn.show(displayContent, content, hostNow());
 		displayContent=content;
+		turn.cover(displayContent, pixels);
 		uploadedFrame = bound;
 		uploaded = true;
 		uploadedInput = handler.displayedInput ? handler.displayedInput() : std::nullopt;
@@ -852,7 +866,9 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             uploaded && uploadedFrame == origin && accepts(origin);
     };
     const auto redrawPicture = [&](const IndexedFrame &frame) {
-        return uploadFrame(texture,frame,initialFrame.width,initialFrame.height,pixels,controls.get(),pressedControl);
+        if(!uploadFrame(texture,frame,initialFrame.width,initialFrame.height,pixels,controls.get(),pressedControl))return false;
+        turn.cover(frame,pixels);
+        return true;
     };
     const auto restoreMouseFeedback = [&] {
         if(!mouseFeedback && !pressedControl)return;
@@ -1144,10 +1160,17 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             std::cerr<<"Damage numbers unavailable: "<<error.what()<<'\n';
         }
     };
+    // What the player must read or answer is never shown over a moving view.
+    const auto refreshTurn = [&] {
+        if(!turn.active(hostNow()))return;
+        const auto context=contextFor(presentedFrame);
+        if(context.dialog && context.dialog->waits())turn.end();
+    };
     const auto dispatchEvent = [&](const SDL_Event &event, const std::optional<std::uint64_t> &batchInput,
             const IndexedFrame::Presentation &batchFrame, const InputContext &batchContext) {
         if(event.type==SDL_RENDER_TARGETS_RESET || event.type==SDL_RENDER_DEVICE_RESET) {
             if(resources.target) { SDL_DestroyTexture(resources.target); resources.target=nullptr; }
+            turn.end();
             if(event.type==SDL_RENDER_DEVICE_RESET) {
                 crt.reset();
                 fallbackNotice = PictureFilter::Off;
@@ -1665,6 +1688,23 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         if(context.contextId==next.context && context.readyForAction && inputCurrent(next.frame))
             deliver(next.action,next.input,next.frame,{});
     };
+    // SDL_WaitEventTimeout that keeps a smooth turn moving meanwhile. Its pictures
+    // belong to the window alone: the game's cycle runs when it would without them,
+    // and the turn's end is on the screen before a longer wait. A picture is left
+    // out when showing it could make that cycle late.
+    const auto waitEvent=[&](SDL_Event &event,int wait) {
+        const auto now=[] {return SdlWindow::presentationNanoseconds();}; // Real time, whatever the game's clock does.
+        const auto until=PresentationClock::checkedAdd(now(),std::uint64_t(wait)*1000000);
+        for(std::uint64_t cost=1000000;turnShown;) {
+            const auto start=now();
+            if(start>=until || until-start<=cost)break;
+            if(SDL_WaitEventTimeout(&event,1))return true;
+            present();
+            cost=std::max(cost,now()-start);
+        }
+        const auto rest=now();
+        return SDL_WaitEventTimeout(&event,rest<until?int(PresentationClock::ceilMilliseconds(until-rest)):0)!=0;
+    };
 	while (running) {
 		try {
 			if (cycle == std::numeric_limits<std::uint64_t>::max()) throw std::overflow_error("SDL loop cycle overflow");
@@ -1711,7 +1751,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             const auto now=hostNow();
             wait=std::min(wait,*hintDue<=now?0:int(PresentationClock::ceilMilliseconds(*hintDue-now)));
         }
-        if (SDL_WaitEventTimeout(&event, wait)) {
+        if (waitEvent(event, wait)) {
 			do {
 				dispatchEvent(event,batchInput,batchFrame,batchContext);
 			} while (running && SDL_PollEvent(&event));
@@ -1811,6 +1851,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         refreshItemViews();
         refreshListDrag();
         refreshDamage();
+        refreshTurn();
         refreshControls();
         refreshHint();
 		present();
@@ -1928,6 +1969,7 @@ void SdlWindow::useAspectSetting(const std::optional<std::filesystem::path> &fil
     const auto stored = file ? readWindowPlacement(*file) : WindowPlacement{};
     placementMemory().placement.aspect = stored.aspect;
     placementMemory().placement.filter = stored.filter; // M116: read, never saved here.
+    placementMemory().placement.smoothTurning = stored.smoothTurning;
 }
 
 void SdlWindow::useControllerSetting(bool enabled) {
@@ -1971,6 +2013,15 @@ void SdlWindow::useMouseHints(bool shown) {
 
 bool SdlWindow::mouseHintsSetting() {
     return loadedPlacement().mouseHints;
+}
+
+void SdlWindow::useSmoothTurning(bool enabled) {
+    loadedPlacement().smoothTurning = enabled;
+    savePlacement();
+}
+
+bool SdlWindow::smoothTurning() {
+    return loadedPlacement().smoothTurning;
 }
 
 bool SdlWindow::show(const IndexedFrame &frame, const std::string &title) const {

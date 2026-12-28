@@ -168,7 +168,8 @@ function Set-MMFilter([string]$Path,[string]$Name) {
 # M124: the interface and what turns off separately in Enhanced, in the same
 # window.ini. The first value of each setting is its default, which a missing
 # or unknown value means, as in the game. Only the setting's line is written.
-$script:MMInterfaceSettings=@{ 'interface'=@('original','enhanced'); 'damage_numbers'=@('on','off'); 'mouse_hints'=@('on','off') }
+# M127: smooth turning, for either interface, is one more on or off line.
+$script:MMInterfaceSettings=@{ 'interface'=@('original','enhanced'); 'damage_numbers'=@('on','off'); 'mouse_hints'=@('on','off'); 'smooth_turning'=@('off','on') }
 $script:MMInterfaces=@(@('original','Original'),@('enhanced','Enhanced'))
 function Get-MMInterfaceSetting([string]$Path,[string]$Key) {
     $values=$script:MMInterfaceSettings[$Key]
@@ -397,6 +398,7 @@ $script:MMMainXaml = @'
       <TextBlock Text="Picture filter (off by default; F11 switches it while playing):" VerticalAlignment="Center" Margin="0,0,8,0"/>
       <ComboBox x:Name="PictureFilter" MinWidth="150" Padding="8,4"/>
     </StackPanel>
+    <CheckBox x:Name="SmoothTurning" Content="Smooth turning (off by default)" HorizontalAlignment="Center" Margin="0,10,0,0"/>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,14,0,0">
       <Button x:Name="CopyDiagnostics" Style="{StaticResource Link}" Content="Copy diagnostics"/>
       <TextBlock Text="&#x00B7;" Foreground="#8A8A8A" VerticalAlignment="Center"/>
@@ -655,7 +657,7 @@ function Show-MMLanguageSetup {
 }
 function Set-MMRunning([bool]$Running) {
     $w=$script:MMState.Window
-    foreach ($name in 'Play','SoundSetup','Language','ChangeFolder','Controller','PictureFilter','Interface','DamageNumbers','MouseHints','CopyDiagnostics','OpenSaves','OpenLog') { $w.FindName($name).IsEnabled = -not $Running }
+    foreach ($name in 'Play','SoundSetup','Language','ChangeFolder','Controller','PictureFilter','SmoothTurning','Interface','DamageNumbers','MouseHints','CopyDiagnostics','OpenSaves','OpenLog') { $w.FindName($name).IsEnabled = -not $Running }
     $w.FindName('Play').Content = if ($Running) { 'Playing...' } else { 'Play' }
     # M116: F11 may have changed the filter while the game ran.
     $filterBox=$w.FindName('PictureFilter')
@@ -709,6 +711,16 @@ function Start-MMLauncher {
         if (-not $box.SelectedItem) { return }
         try { Set-MMFilter $app.WindowSettings ([string]$box.SelectedItem.Tag) }
         catch { $app.Window.FindName('Notice').Text="Could not save the picture filter: $($_.Exception.Message)" }
+    })
+    $w.FindName('SmoothTurning').IsChecked = (Get-MMInterfaceSetting $app.WindowSettings 'smooth_turning') -ceq 'on'
+    $w.FindName('SmoothTurning').Add_Click({
+        $app=$script:MMState
+        $box=$app.Window.FindName('SmoothTurning')
+        try { Set-MMInterfaceSetting $app.WindowSettings 'smooth_turning' $(if ($box.IsChecked) { 'on' } else { 'off' }) }
+        catch {
+            $app.Window.FindName('Notice').Text="Could not save smooth turning: $($_.Exception.Message)"
+            $box.IsChecked = (Get-MMInterfaceSetting $app.WindowSettings 'smooth_turning') -ceq 'on'
+        }
     })
     $interfaceBox=$w.FindName('Interface')
     foreach ($choice in $script:MMInterfaces) { [void]$interfaceBox.Items.Add((New-Object Windows.Controls.ComboBoxItem -Property @{ Content=$choice[1]; Tag=$choice[0] })) }

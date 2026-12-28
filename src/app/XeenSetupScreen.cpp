@@ -388,6 +388,8 @@ void XeenSetupScreen::refresh() {
             add(SdlWindow::damageNumbersSetting() ? "Damage numbers: on" : "Damage numbers: off", "damage-numbers");
             add(SdlWindow::mouseHintsSetting() ? "Mouse hints: on" : "Mouse hints: off", "mouse-hints");
         }
+        // M127: for either interface.
+        add(SdlWindow::smoothTurning() ? "Smooth turning: on" : "Smooth turning: off", "smooth-turning");
 #endif
         add("Copy diagnostics", "copy");
 #ifndef _WIN32
@@ -761,6 +763,8 @@ void XeenSetupScreen::activate(std::string action) {
             SdlWindow::useDamageNumbers(!SdlWindow::damageNumbersSetting());
         } else if (action == "mouse-hints") {
             SdlWindow::useMouseHints(!SdlWindow::mouseHintsSetting());
+        } else if (action == "smooth-turning") {
+            SdlWindow::useSmoothTurning(!SdlWindow::smoothTurning());
         } else if (action == "toggle-language")
             _russian = !_russian;
         else if (action == "translation") {

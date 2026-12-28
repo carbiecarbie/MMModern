@@ -1,6 +1,8 @@
 #ifndef MMODERN_CORE_INDEXED_FRAME_H
 #define MMODERN_CORE_INDEXED_FRAME_H
 
+#include "core/SceneView.h"
+
 #include <array>
 #include <cstdint>
 #include <vector>
@@ -22,6 +24,8 @@ struct IndexedFrame {
 	int height = 0;
 	std::vector<std::uint8_t> pixels;
 	std::array<std::uint8_t, kPaletteSize> palette{};
+	// Only while smooth turning is on; what is drawn over the frame keeps it.
+	std::shared_ptr<const SceneView> scene;
 	// Original six-bit VGA palette scaling; level is in 0..128.
 	void scaleVgaPalette(unsigned level) {
 		for(auto &component:palette)

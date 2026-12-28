@@ -245,6 +245,17 @@ filter off**, you can keep playing with the unfiltered picture. Check
 `logs/mmodern.log` for the reason. One possible cause is missing desktop
 OpenGL support.
 
+### Smooth turning
+
+The original changes the view in one step when the party turns. With **Smooth
+turning** on, the old and the new view rotate together like the corner of a
+room. Only the picture changes: the game keeps its speed, and walking, monsters
+and spells move as in the original. It works in both interfaces and with the
+picture filters.
+
+It is off by default. Turn it on in the Windows launcher or in the Linux setup
+screen, or set `smooth_turning=on` in `window.ini`.
+
 ## Sound
 
 The original FM music, digital effects, shop and entrance voices and CD
@@ -365,7 +376,7 @@ for your platform.
 | Inside it | Holds |
 | --- | --- |
 | `Saves/` | One subfolder for each different version of the game data, with its ten slots, `slot-0.mmsave` to `slot-9.mmsave`. Identical copies of the game share the same slots |
-| `window.ini` | Quick sound choice (`music_device`), window mode and size, `aspect`, `controller`, `filter`, and the interface: `interface`, `damage_numbers` and `mouse_hints` |
+| `window.ini` | Quick sound choice (`music_device`), window mode and size, `aspect`, `controller`, `filter`, `smooth_turning`, and the interface: `interface`, `damage_numbers` and `mouse_hints` |
 | `settings.ini` | The language choice, whether the Darkside intro was watched, and the wins |
 | `XEEN.CFG` | Your **Sound setup** choice |
 | `roms/` | Your MT-32 and SC-55 ROMs |

@@ -225,8 +225,8 @@ Check ($null -ne $filterWindow.FindName('PictureFilter')) 'The launcher shows th
 # M124: the interface card changes only its own lines of window.ini.
 $interfaceIni=Join-Path $TestRoot 'interface settings\window.ini'
 Check ((Get-MMInterfaceSetting $interfaceIni 'interface') -eq 'original' -and (Get-MMInterfaceSetting $interfaceIni 'damage_numbers') -eq 'on' -and (Get-MMInterfaceSetting $interfaceIni 'mouse_hints') -eq 'on') 'A missing window.ini has the Original interface'
-$interfaceText="filter=off`ninterface=original`ndamage_numbers=on`nmouse_hints=on`nfullscreen=1`n"
-foreach ($change in @(@('interface','enhanced','original'),@('damage_numbers','off','on'),@('mouse_hints','off','on'))) {
+$interfaceText="filter=off`ninterface=original`ndamage_numbers=on`nmouse_hints=on`nsmooth_turning=off`nfullscreen=1`n"
+foreach ($change in @(@('interface','enhanced','original'),@('damage_numbers','off','on'),@('mouse_hints','off','on'),@('smooth_turning','on','off'))) {
     Remove-Item -LiteralPath $interfaceIni -ErrorAction SilentlyContinue
     Set-MMInterfaceSetting $interfaceIni $change[0] $change[1]
     Check ([IO.File]::ReadAllText($interfaceIni) -eq "$($change[0])=$($change[1])`n") "A missing window.ini gets only the $($change[0]) line"
@@ -244,7 +244,7 @@ foreach ($choice in $script:MMInterfaces) { [void]$interfaceWindow.FindName('Int
 $script:MMState=@{Window=$interfaceWindow;WindowSettings=$interfaceIni}
 [IO.File]::WriteAllText($interfaceIni,"interface=original`n")
 Set-MMRunning $true
-Check (-not $interfaceWindow.FindName('Interface').IsEnabled) 'The interface cannot change while the game runs'
+Check (-not $interfaceWindow.FindName('Interface').IsEnabled -and -not $interfaceWindow.FindName('SmoothTurning').IsEnabled) 'The interface and smooth turning cannot change while the game runs'
 [IO.File]::WriteAllText($interfaceIni,"interface=enhanced`nmouse_hints=off`n")
 Set-MMRunning $false
 Check ($interfaceWindow.FindName('Interface').SelectedIndex -eq 1 -and $interfaceWindow.FindName('InterfaceOptions').IsEnabled -and $interfaceWindow.FindName('DamageNumbers').IsChecked -and -not $interfaceWindow.FindName('MouseHints').IsChecked) 'The launcher rereads the interface after the game'
