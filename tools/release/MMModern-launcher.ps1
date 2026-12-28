@@ -477,9 +477,30 @@ $script:MMLanguageXaml = @'
   </StackPanel>
 </Window>
 '@
+# A monitor's height in the units of a window, from its pixels and its scale.
+function Get-MMHeightLimit([double]$Pixels,[double]$Scale) { return [Math]::Max(200,$Pixels/$Scale) }
 # Styles go in before parsing, so StaticResource references resolve.
 function New-MMWindow([string]$Xaml) {
-    return [Windows.Markup.XamlReader]::Parse($Xaml.Replace('<!--STYLES-->', "<Window.Resources>$($script:MMStyles)</Window.Resources>"))
+    $window=[Windows.Markup.XamlReader]::Parse($Xaml.Replace('<!--STYLES-->', "<Window.Resources>$($script:MMStyles)</Window.Resources>"))
+    # A window taller than the screen scrolls: a small or scaled display has
+    # less room than the content.
+    $scroll=New-Object Windows.Controls.ScrollViewer -Property @{ VerticalScrollBarVisibility='Auto'; Focusable=$false }
+    $content=$window.Content
+    $window.Content=$null
+    $scroll.Content=$content
+    $window.Content=$scroll
+    $window.MaxHeight=[Windows.SystemParameters]::WorkArea.Height
+    # The limit is that of the monitor the window is on, also after a move.
+    $fit={
+        param($sender)
+        $source=[Windows.PresentationSource]::FromVisual($sender)
+        if (-not $source) { return }
+        $area=[Windows.Forms.Screen]::FromHandle($source.Handle).WorkingArea
+        $sender.MaxHeight=Get-MMHeightLimit $area.Height $source.CompositionTarget.TransformToDevice.M22
+    }
+    $window.Add_SourceInitialized($fit)
+    $window.Add_LocationChanged($fit)
+    return $window
 }
 # Fills the main window from the latest diagnostics report.
 function Update-MMView {

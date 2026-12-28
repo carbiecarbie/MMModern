@@ -1064,6 +1064,10 @@ void enhancedControls(){
  expect(!play("enhanced-hint-moving",true,made(),[&](H &h){pointAt(101+int(h.stage)%18,70);},"").hint,"a hint under a moving pointer");
  const auto moved=play("enhanced-hint-move",true,made(),[&](H &h){pointAt(h.stage<14?110:112,70);if(h.stage==14)hintOpen=hintNow;if(h.stage==16)hintAfter=hintNow;},"");
  expect(moved.hint && hintOpen && !hintAfter,"a move on the same button closes the hint");
+ // Combat keeps the input context and gives the same place another button.
+ const auto fight=play("enhanced-hint-combat",true,made(),[&](H &h){h.screen=h.stage<14?MainScreen::Exploration:MainScreen::Combat;pointAt(110,70);
+  if(h.stage==14)hintOpen=hintNow;if(h.stage==16)hintAfter=hintNow;},"");
+ expect(fight.hint && hintOpen && !hintAfter,"combat closes the exploration hint");
  SdlWindow::useMouseHints(false);const auto off=play("enhanced-hint-off",true,made(),rest(110,70),"");SdlWindow::useMouseHints(true);
  expect(!off.hint && off.drawn,"the setting turns only the hints off");
  // A failing provider leaves the Original screen, not a stopped game.

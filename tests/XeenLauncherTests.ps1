@@ -238,6 +238,17 @@ foreach ($change in @(@('interface','enhanced','original'),@('damage_numbers','o
     $threw=$false; try { Set-MMInterfaceSetting $interfaceIni $change[0] 'sideways' } catch { $threw=$true }
     Check $threw "An unknown $($change[0]) value is refused"
 }
+# No window is taller than its screen: what does not fit scrolls.
+Check ((Get-MMHeightLimit 728 1) -eq 728 -and (Get-MMHeightLimit 1032 1.5) -eq 688) 'The height limit follows the monitor and its scale'
+foreach ($xaml in $script:MMMainXaml,$script:MMSoundXaml,$script:MMLanguageXaml) {
+    $tall=New-MMWindow $xaml
+    $view=$tall.Content
+    Check ($view -is [Windows.Controls.ScrollViewer] -and $tall.MaxHeight -eq [Windows.SystemParameters]::WorkArea.Height) "$($tall.Title) stays inside the screen"
+    $view.Measure((New-Object Windows.Size 560,200))
+    $view.Arrange((New-Object Windows.Rect 0,0,560,200))
+    $view.UpdateLayout()
+    Check ($view.ViewportHeight -le 200 -and $view.ScrollableHeight -ge $view.Content.ActualHeight-200 -and $view.ScrollableHeight -gt 0) "$($tall.Title) scrolls to its last line"
+}
 # The card shows what the game left in window.ini when it ends.
 $interfaceWindow=New-MMWindow $script:MMMainXaml
 foreach ($choice in $script:MMInterfaces) { [void]$interfaceWindow.FindName('Interface').Items.Add($choice[1]) }

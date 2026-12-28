@@ -30,8 +30,11 @@ static std::vector<int> waits;
 static bool recordWaits = false;
 static std::optional<std::pair<int, int>> *cursorTarget = nullptr;
 static bool *cursorRecording = nullptr;
+static unsigned stickArrows = 0; // Copies of the arrow of a window without a cursor.
 extern "C" int __real_SDL_RenderCopy(SDL_Renderer *, SDL_Texture *, const SDL_Rect *, const SDL_Rect *);
 extern "C" int __wrap_SDL_RenderCopy(SDL_Renderer *renderer, SDL_Texture *texture, const SDL_Rect *source, const SDL_Rect *target) {
+    int width = 0, height = 0;
+    if (SDL_QueryTexture(texture, nullptr, nullptr, &width, &height) == 0 && width == 7 && height == 10) ++stickArrows;
     // The test cursor is 2x2: its copies are the only 2x2 destinations.
     if (cursorRecording && *cursorRecording && target && target->w == 2 && target->h == 2) *cursorTarget = std::pair<int, int>{target->x, target->y};
     return __real_SDL_RenderCopy(renderer, texture, source, target);
@@ -1204,6 +1207,36 @@ void rtWithoutPointer() {
     noMouseFocus = false;
 }
 
+// The setup screen has no cursor of its own: the stick's pointer is an arrow,
+// and the mouse keeps the system's.
+void stickArrow() {
+    auto &pointer = SdlController::instance().pointer();
+    pointer.stick = false;pointer.known = false;
+    for (const int prior : {SDL_ENABLE, SDL_DISABLE}) {
+    pointer.stick = false;
+    check(SDL_Init(SDL_INIT_VIDEO) == 0, "video for the cursor");
+    SDL_ShowCursor(prior); // A window under this one may have hidden it.
+    Loop loop;
+    loop.run("stick-arrow-without-a-cursor", [&](Loop &l) {
+        if (l.stage == 0) { stickArrows = 0;warp(160, 100, PictureAspect::FourThree); }
+        else if (l.stage == 3) {
+            l.expect(!stickArrows && SDL_ShowCursor(SDL_QUERY) == prior, "an arrow under the mouse");
+            axis(7, SDL_CONTROLLER_AXIS_RIGHTX, 32767);axis(7, SDL_CONTROLLER_AXIS_RIGHTX, 0);pointer.stick = true;
+        } else if (l.stage == 6) {
+            l.expect(stickArrows && SDL_ShowCursor(SDL_QUERY) == SDL_DISABLE, "no arrow for the stick's pointer");
+            warp(170, 100, PictureAspect::FourThree);
+        } else if (l.stage == 8) stickArrows = 0;
+        else if (l.stage == 10) {
+            l.expect(!stickArrows && SDL_ShowCursor(SDL_QUERY) == prior, "the mouse did not get its cursor back");
+            pointer.stick = true;
+        } else if (l.stage == 12) quit();
+    });
+    check(SDL_ShowCursor(SDL_QUERY) == prior, "the window did not restore the system cursor");
+    SDL_ShowCursor(SDL_ENABLE);
+    SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    }
+}
+
 // N11: RT in a strict dialog acts on release, as a mouse click does.
 void rtStrictDialog() {
     auto &pointer = SdlController::instance().pointer();
@@ -1220,7 +1253,7 @@ void rtStrictDialog() {
 // M124: over the item rows of the Enhanced interface, RT and the right stick
 // drag as the mouse does, and X looks at the item under the pointer.
 void itemGestures() {
-    enum class Case { Drag, Unplugged, UnpluggedAtOnce, Double, Look, LookElsewhere, Original };
+    enum class Case { Drag, MouseTakes, Unplugged, UnpluggedAtOnce, Double, Look, LookElsewhere, Original };
     using V = std::vector<std::string>;
     const auto play = [](const char *name, Case what, const V &actions, const V &views) {
         auto &pointer = SdlController::instance().pointer();
@@ -1237,6 +1270,9 @@ void itemGestures() {
             handler.presentationClock = [&] { if (moving) loop.clock += 5000000;return loop.clock; };
             handler.itemDrag = [&](std::uint64_t item, std::optional<unsigned> portrait) -> std::optional<ItemDragView> {
                 seen.push_back(std::to_string(item) + (portrait ? ">" + std::to_string(*portrait) : ""));
+                if (!portrait && what == Case::MouseTakes) {
+                    moving = false;axis(7, SDL_CONTROLLER_AXIS_RIGHTY, 0);warp(60, 165, PictureAspect::FourThree);
+                }
                 if (portrait) {
                     moving = false;axis(7, SDL_CONTROLLER_AXIS_RIGHTY, 0);
                     // SDL itself centers the axes before it reports the removal.
@@ -1251,7 +1287,7 @@ void itemGestures() {
         };
         loop.run(name, [&](Loop &l) {
             if (l.stage == 0) {
-                if (what == Case::Drag || what == Case::Unplugged) {
+                if (what == Case::Drag || what == Case::MouseTakes || what == Case::Unplugged) {
                     axis(7, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 32767);axis(7, SDL_CONTROLLER_AXIS_RIGHTY, 32767);moving = true;
                 } else if (what == Case::UnpluggedAtOnce) {
                     axis(7, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 32767);removed(7); // Before the loop reads either.
@@ -1267,6 +1303,7 @@ void itemGestures() {
         check(seen == views, std::string(name) + " views: " + joined(seen));
     };
     play("rt-item-drag", Case::Drag, {"drop:71>1"}, {"71", "71>1"});
+    play("rt-item-drag-mouse-takes-the-pointer", Case::MouseTakes, {"drop:71>1"}, {"71", "71>1"});
     play("rt-item-drag-unplugged", Case::Unplugged, {}, {"71", "71>1"});
     play("rt-item-press-unplugged-at-once", Case::UnpluggedAtOnce, {}, {});
     play("rt-item-double-click", Case::Double, {"key:49", "double:71"}, {});
@@ -1274,7 +1311,7 @@ void itemGestures() {
     play("x-beside-the-items", Case::LookElsewhere, {}, {});
     play("x-in-Original", Case::Original, {}, {});
     // RT and the right stick move the scroll box of a long list the same way.
-    for (const bool unplugged : {false, true}) {
+    for (const auto &[unplugged, mouseTakes] : {std::pair{false, false}, {true, false}, {false, true}}) {
         auto &pointer = SdlController::instance().pointer();
         pointer.stick = true;pointer.known = true;pointer.x = 192;pointer.y = 45;
         SdlWindow::useInterfaceMode(InterfaceMode::Enhanced);
@@ -1288,14 +1325,16 @@ void itemGestures() {
             handler.presentationClock = [&] { if (moving) loop.clock += 5000000;return loop.clock; };
             handler.listPicture = [&](std::uint64_t, std::size_t first, const IndexedFrame &) -> std::optional<EnhancedPicture> {
                 last = first;
-                if (first == 29) {
+                if (mouseTakes && moving && first >= 10) { // Below the pointer, to the end of the track.
+                    moving = false;axis(7, SDL_CONTROLLER_AXIS_RIGHTY, 0);warp(192, 150, PictureAspect::FourThree);
+                } else if (first == 29) {
                     moving = false;axis(7, SDL_CONTROLLER_AXIS_RIGHTY, 0);axis(7, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 0);
                     if (unplugged) removed(7);
                 }
                 return EnhancedPicture{{1, 1, {~0u}}, 188, 40};
             };
         };
-        loop.run(unplugged ? "rt-scroll-box-unplugged" : "rt-scroll-box", [&](Loop &l) {
+        loop.run(unplugged ? "rt-scroll-box-unplugged" : mouseTakes ? "rt-scroll-box-mouse-takes-the-pointer" : "rt-scroll-box", [&](Loop &l) {
             if (l.stage == 0) { axis(7, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 32767);axis(7, SDL_CONTROLLER_AXIS_RIGHTY, 32767);moving = true; }
             else if (l.stage == 8) quit();
         });
@@ -1403,6 +1442,7 @@ int main(int argc, char **) {
         rtAcrossLoops();
         pointerAcrossLoops();
         rtWithoutPointer();
+        stickArrow();
         rtStrictDialog();
         itemGestures();
         cursorAtKeptPosition();

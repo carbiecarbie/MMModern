@@ -697,6 +697,48 @@ void filterLabel() {
 	std::cout << "Picture filter label passed\n";
 }
 
+// Keys taken together leave the last label asked for, and a picture without
+// its filter says so whatever else was pressed.
+void labelOrder() {
+	const auto directory = scratchDirectory("label-order");
+	const auto file = directory / "window.ini";
+	const auto frame = filterFrameIndexed();
+	using Keys = std::vector<std::pair<SDL_Keycode, Uint16>>;
+	const auto shown = [&](const Keys &keys) {
+		WindowPlacement settings{false, 1000, 700, PictureAspect::FourThree};
+		check(writeWindowPlacement(file, settings), "label order settings");
+		SdlWindow::rememberPlacement(file);
+		SdlWindow::FrameUpdateHandler handler = [](const PlayerAction &) -> std::optional<IndexedFrame> { return std::nullopt; };
+		handler.presentationClock = [] { return std::uint64_t(5000000000000ULL); };
+		handler.cycleSound = [] { SdlWindow::showMusicDevice(2, "Sound Blaster"); };
+		std::vector<Uint32> output;
+		readbackLoop("Label order", frame, [&](SDL_Window *, SDL_Renderer *renderer, int step) {
+			output = readViewport(renderer, 1000, 700);
+			if (step == 0) for (const auto &[code, modifiers] : keys) {
+				WindowRun::key(code, modifiers);
+				WindowRun::key(code, modifiers, SDL_KEYUP);
+			}
+			return step < 1;
+		}, handler);
+		return output;
+	};
+	const std::pair<SDL_Keycode, Uint16> filter{SDLK_F11, 0}, sound{SDLK_F11, KMOD_LCTRL}, interface{SDLK_F11, KMOD_LSHIFT};
+	const auto switched = shown({interface}), device = shown({sound}), unavailable = shown({filter});
+	check(switched != device && device != unavailable && switched != unavailable, "three labels");
+	// The notice is the longest text: only it reaches this pixel of its box.
+	const auto notice = pictureFilterLabelImage("CRT unavailable: filter off");
+	for (const char *other : {"Filter: VGA Monitor", "Interface: Enhanced", "Sound: Sound Blaster"})
+		check(pictureFilterLabelImage(other).width + 6 < notice.width, "the notice is the longest label");
+	const auto picture = pictureRect(1000, 700, 320, 200, PictureAspect::FourThree);
+	const auto edge = std::size_t(picture.y + 6 * picture.height / 200) * 1000 + picture.x + (notice.width + 1) * picture.width / 320;
+	check(switched[edge] == device[edge] && unavailable[edge] != device[edge], "the notice is about the filter");
+	check(shown({sound, interface}) == switched, "the interface label comes after the sound label");
+	check(shown({interface, sound}) == device, "the sound label comes after the interface label");
+	check(shown({filter, sound}) == unavailable && shown({sound, filter}) == unavailable, "the unavailable filter stays explained");
+	SdlWindow::rememberPlacement(std::nullopt); removeScratch(directory);
+	std::cout << "Label order passed\n";
+}
+
 } // namespace
 
 int main() {
@@ -717,6 +759,7 @@ int main() {
         filterKey();
         interfaceSwitch();
         filterLabel();
+        labelOrder();
 	} catch (const std::exception &error) {
 		std::cerr << "Window placement test failed: " << error.what() << '\n';
 		return 1;

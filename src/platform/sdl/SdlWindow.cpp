@@ -93,6 +93,17 @@ void recordWindowedSize(SDL_Window *window) {
 
 // A picture drawn over the finished frame, kept to rebuild its texture after a
 // renderer reset. Destroyed before the window's renderer.
+// The stick's pointer in a window without the game's own cursor: the Linux
+// setup screen runs before any game data is known.
+OverlayImage stickArrowImage() {
+	constexpr const char *rows[]{"#", "##", "#.#", "#..#", "#...#", "#....#", "#.....#", "#..####", "#.#", "##"};
+	OverlayImage image{7, int(std::size(rows)), {}};
+	for (const std::string_view row : rows)
+		for (int x = 0; x < image.width; ++x)
+			image.pixels.push_back(x >= int(row.size()) ? 0 : row[x] == '#' ? 0xff000000u : 0xffffffffu);
+	return image;
+}
+
 class OverlayTexture {
 public:
 	OverlayTexture() = default;
@@ -360,8 +371,10 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         SDL_Texture *cursor = nullptr;
         SDL_Texture *label = nullptr;
         int priorCursor=SDL_ENABLE;
+        bool systemCursorHidden=false; // Under the stick's arrow.
 		~Resources() {
             if(cursor) { SDL_DestroyTexture(cursor); SDL_ShowCursor(priorCursor); }
+            else if(systemCursorHidden)SDL_ShowCursor(priorCursor);
             if (label) SDL_DestroyTexture(label);
 			if (target) SDL_DestroyTexture(target);
 			if (texture) SDL_DestroyTexture(texture);
@@ -483,15 +496,17 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         return windowToFrame(x, y, ww, wh, ow, oh, initialFrame.width, initialFrame.height, PictureAspect::FourThree);
     };
     const auto cursorPoint = [&]() -> std::optional<std::pair<int,int>> {
-        if (!resources.cursor || (handler.inputContext && handler.inputContext({}).hideCursor)) return {};
+        if (handler.inputContext && handler.inputContext({}).hideCursor) return {};
         if (stickPointer()) return keptPointer();
-        if (SDL_GetMouseFocus() != window) return {};
+        if (!resources.cursor || SDL_GetMouseFocus() != window) return {};
         int x, y; SDL_GetMouseState(&x, &y);
         if (corrected) return mappedMouse(x, y);
         float lx, ly; SDL_RenderWindowToLogical(renderer, x, y, &lx, &ly);
         if (lx < 0 || ly < 0 || lx >= initialFrame.width || ly >= initialFrame.height) return {};
         return std::pair<int,int>{int(lx), int(ly)};
     };
+    OverlayTexture stickArrow;
+    if(controllerPointer && !resources.cursor)stickArrow.set(renderer,stickArrowImage());
     int targetOutputWidth=0,targetOutputHeight=0,targetScale=0;
     SDL_RendererInfo rendererInfo{};
     if (SDL_GetRendererInfo(renderer, &rendererInfo) != 0) throw std::runtime_error("Cannot query renderer limits");
@@ -521,6 +536,15 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         }
         SDL_SetTextureScaleMode(resources.label, SDL_ScaleModeNearest);
         SDL_SetTextureBlendMode(resources.label, SDL_BLENDMODE_BLEND);
+    };
+    // A sound device's name waits for the next picture, or for the next label:
+    // whichever was asked for last stays.
+    const auto takeSoundLabel = [&] {
+        if (placement.soundLabel.empty()) return;
+        labelImage=pictureFilterLabelImage(placement.soundLabel);
+        placement.soundLabel.clear();
+        createLabelTexture();
+        labelUntil=PresentationClock::checkedAdd(hostNow(),labelDuration);
     };
     // M124 Enhanced item gestures (dev-enhanced). A left press on a draggable
     // row is held back until its release tells a click from a drop. The drag
@@ -581,6 +605,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
     std::optional<MouseHint> hint;
     OverlayTexture hintPicture;
     std::uint64_t hintContext=0;
+    MainScreen hintScreen=MainScreen::None; // Combat keeps the context and changes the buttons.
     std::pair<int,int> hintPoint;
     std::optional<std::uint64_t> hintDue; // None once asked, until the pointer moves.
     bool hintPointKnown=false,hintPressed=false; // A press ends it until the pointer moves.
@@ -647,16 +672,11 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             closeHint();
             std::cerr << "Hint ended: " << error.what() << '\n';
         }
-        if (!placement.soundLabel.empty()) {
-            labelImage=pictureFilterLabelImage(placement.soundLabel);
-            placement.soundLabel.clear();
-            createLabelTexture();
-            labelUntil=PresentationClock::checkedAdd(hostNow(),labelDuration);
-        }
         if (labelUntil && hostNow() >= *labelUntil) labelUntil.reset();
         if (labelUntil && resources.label)
             draw(resources.label, labelInset, labelInset, labelImage.width, labelImage.height);
-        if (mouse) draw(resources.cursor, mouse->first, mouse->second, cursorWidth, cursorHeight);
+        if (mouse && resources.cursor) draw(resources.cursor, mouse->first, mouse->second, cursorWidth, cursorHeight);
+        else if (mouse && stickArrow.texture()) draw(stickArrow.texture(), mouse->first, mouse->second, stickArrow.width(), stickArrow.height());
     };
     // The frame, or the turn on the way to it, over rect. Each game pixel is
     // scale output pixels wide.
@@ -667,6 +687,12 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
     };
     bool turnShown = false; // The last picture was on the way of a turn.
     const auto present = [&] {
+        takeSoundLabel();
+        if(stickArrow.texture() && resources.systemCursorHidden!=stickPointer()) {
+            resources.systemCursorHidden=stickPointer();
+            if(resources.systemCursorHidden)resources.priorCursor=SDL_ShowCursor(SDL_QUERY);
+            SDL_ShowCursor(resources.systemCursorHidden?SDL_DISABLE:resources.priorCursor);
+        }
         const bool turning = turnShown = turn.active(hostNow());
         const int sourceWidth = initialFrame.width, sourceHeight = initialFrame.height;
         const PictureRect logical{0, 0, sourceWidth, sourceHeight};
@@ -899,7 +925,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
     const auto refreshControls = [&] {
         auto wanted=askControls(contextFor(presentedFrame));
         if(wanted==controls)return;
-        controls=std::move(wanted);pressedControl=nullptr;
+        controls=std::move(wanted);pressedControl=nullptr;closeHint();
         if(!mouseFeedback)drawControls();
     };
     const auto pressControl = [&](const EnhancedButton &button) {
@@ -913,7 +939,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         if(!point) {closeHint();hintPointKnown=false;hintDue.reset();return;}
         if(hintPressed) {hintPressed=false;hintPointKnown=true;hintPoint=*point;hintDue.reset();}
         const auto context=contextFor(presentedFrame);
-        if(hint && (hintContext!=context.contextId || *point!=hintPoint))closeHint();
+        if(hint && (hintContext!=context.contextId || hintScreen!=context.mainScreen || *point!=hintPoint))closeHint();
         const auto now=hostNow();
         if(!hintPointKnown || *point!=hintPoint) {
             hintPointKnown=true;hintPoint=*point;hintDue=PresentationClock::checkedAdd(now,hintDelay);
@@ -922,7 +948,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         hintDue.reset();
         try {
             hint=handler.mouseHint(point->first,point->second,displayContent,context);
-            hintContext=context.contextId;
+            hintContext=context.contextId;hintScreen=context.mainScreen;
             if(hint)hintPicture.set(renderer,std::move(hint->picture.image));
         } catch(const std::exception &error) {
             closeHint();
@@ -1190,6 +1216,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
                 }
                 createLabelTexture();
                 shownDamage.clear();closeHint();
+                stickArrow.rebuild(renderer);
                 try {itemName.rebuild(renderer);itemLabel.rebuild(renderer);itemWindow.rebuild(renderer);listRows.rebuild(renderer);}
                 catch(const std::exception &error) {
                     cancelItemPress();closeItemDetails();
@@ -1247,7 +1274,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             return;
         }
         if(event.type==SDL_KEYDOWN && event.key.keysym.sym==SDLK_F11 && (event.key.keysym.mod & KMOD_CTRL)) {
-            if(!event.key.repeat && handler.cycleSound)handler.cycleSound();
+            if(!event.key.repeat && handler.cycleSound){handler.cycleSound();takeSoundLabel();}
             return;
         }
         // M116 opt-in picture filter (approved deviation dev-picture-filter):
@@ -1636,9 +1663,10 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         const bool down=change==ControllerClick::Press;
         if(down==pointer.down)return;
         std::pair<int,int> at=pointer.press;
-        // The release repeats its press, except while it drags an item (M124).
-        if(down || ((itemPress || listDrag) && pointer.stick && change==ControllerClick::Release)) {
-            if(!pointer.stick && SDL_GetMouseFocus()!=window) {
+        // The release repeats its press, except while it drags (M124): then it
+        // is where the pointer is, also once the mouse has taken it back.
+        if(down || ((itemPress || listDrag) && change==ControllerClick::Release)) {
+            if(down && !pointer.stick && SDL_GetMouseFocus()!=window) {
                 // No pointer is drawn (the mouse is not over the window): this
                 // press shows the stick's pointer where it was kept, and
                 // clicks nothing; its release is dropped with it.

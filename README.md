@@ -48,6 +48,8 @@ endings. No person has confirmed a full campaign yet. See the
 
 A few extras are there if you want them:
 
+- Switch to the [Enhanced interface][enhanced] for more mouse shortcuts, hints and damage
+  numbers. Press **Shift+F11** while playing to change it.
 - Play with a [game controller][pad].
 - Give the picture the look of an old monitor with two [monitor filters][display].
   Press **F11** while playing to switch them.
@@ -212,6 +214,7 @@ ZIP lists the bundled libraries in `THIRD-PARTY.txt`.
 [turning]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#smooth-turning
 [display]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#picture-filters
 [russian]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#russian
+[enhanced]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#enhanced-interface
 [pad]: https://github.com/carbiecarbie/MMModern/blob/main/docs/controls.md#game-controller
 [controls]: https://github.com/carbiecarbie/MMModern/blob/main/docs/controls.md
 [bug]: https://github.com/carbiecarbie/MMModern/issues/new?template=bug_report.yml
@@ -221,7 +224,7 @@ ZIP lists the bundled libraries in `THIRD-PARTY.txt`.
 [quirks]: https://github.com/carbiecarbie/MMModern/blob/main/docs/original-quirks.md
 [differences]: https://github.com/carbiecarbie/MMModern/blob/main/docs/scummvm-differences.md
 [status]: https://github.com/carbiecarbie/MMModern/blob/main/docs/project-status.md
-[roadmap]: https://github.com/carbiecarbie/MMModern/blob/main/docs/roadmap.md#towards-10
+[roadmap]: https://github.com/carbiecarbie/MMModern/blob/main/docs/roadmap.md#towards-15
 [history]: https://github.com/carbiecarbie/MMModern/blob/main/docs/project-history.md
 [windows]: https://github.com/carbiecarbie/MMModern/blob/main/docs/dependencies.md#mmmodern-configuration-and-validation
 [fedora]: https://github.com/carbiecarbie/MMModern/blob/main/docs/dependencies.md#native-fedora-development
