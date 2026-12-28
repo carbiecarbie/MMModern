@@ -208,7 +208,8 @@ art cannot be distributed.
 
 ### 1.5 - General review
 
-A review of 1.1 to 1.4 working together closes the arc and leads to the 1.5 release.
+A review of 1.1 to 1.4 working together ([M128](milestone-128-plan.md)) closes the arc
+and leads to the 1.5 release.
 The 3D view study was dropped by the maintainer (2026-12-28).
 
 ## Completed arcs
