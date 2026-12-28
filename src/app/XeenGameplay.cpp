@@ -1,3 +1,4 @@
+#include "app/XeenPlayerSupport.h"
 #include "core/PathText.h"
 #include "platform/XeenFileOperations.h"
 #include "app/Application.h"
@@ -687,6 +688,7 @@ int Application::playGameplay(const XeenGameplayServices &supplied, XeenCamera c
   handler.presentationClock=[&,alive] {return *alive?flow.presentationNow():SdlWindow::presentationNanoseconds();};
   handler.withDisplayedInput = [&,alive](const PlayerAction &action,std::uint64_t input) -> std::optional<IndexedFrame> { if(!*alive)return {};return dispatch(action,input); };
   handler.withPresentedInput = [&,alive](const PlayerAction &action,std::uint64_t input,const auto &frame) -> std::optional<IndexedFrame> { if(!*alive)return {};return dispatch(action,input,frame); };
+  if(audioClock.audio)handler.cycleSound=[&,alive]{if(*alive)xeenCycleSound(*audioClock.audio);};
   handler.beginCycle = [&,alive](std::uint64_t cycle) {
    if(!*alive)return;
    if (!active) throw std::runtime_error("Gameplay session is closed");

@@ -350,6 +350,8 @@ void XeenSetupScreen::soundHint(const std::string &kind) {
         // breaks after 50 characters.
         _notice = std::string("MMModern does not play this device yet.") +
                   (kind == "speech" && _sound[prefix + ".id"] == "9" ? " No intros or endings either." : "");
+    else if (kind == "music" && _sound[prefix + ".id"] == "5")
+        _notice = _facts["roms.sc55"].rfind("identified",0)==0 ? "Your SC-55 ROMs were found." : "Canvas needs all five SC-55 v1.21 ROMs.";
     else if (kind == "music" && _sound[prefix + ".id"] == "4") {
         const bool found = _facts["roms.control"].rfind("identified", 0) == 0 &&
                            _facts["roms.pcm"].rfind("identified", 0) == 0;
@@ -434,7 +436,7 @@ void XeenSetupScreen::refresh() {
                 add("Advanced hardware settings", "advanced");
         }
 #ifndef _WIN32
-        if (_sound["music." + _answers["music"] + ".id"] == "4")
+        if (const auto id=_sound["music." + _answers["music"] + ".id"]; id == "4" || id == "5")
             add("Open ROM folder", "roms");
 #endif
         add("Reset to installed", "reset");
@@ -455,7 +457,7 @@ void XeenSetupScreen::refresh() {
             caption = caption.substr(0, split);
             if (_sound[prefix + ".id"] == recommended)
                 caption += " (recommended)";
-            else if (_page == Page::Music && _sound[prefix + ".id"] == "4")
+            else if (_page == Page::Music && (_sound[prefix + ".id"] == "4" || _sound[prefix + ".id"] == "5"))
                 caption += " (needs ROMs)";
             Row row{shortened(caption, 47), std::string("device:") + key};
             if (caption == "None")
@@ -1022,7 +1024,7 @@ IndexedFrame XeenSetupScreen::frame() const {
     else if (_page == Page::Browser)
         centered(small, 27, _directory.u8string(), Label);
     else if (_page == Page::Sound && !_sound.empty())
-        centered(small, 27, "Choose devices, then Save", Label);
+        centered(small, 27, "In use: " + _sound.at("active.music"), Label);
     const auto visible = visibleIndices();
     if (_page == Page::Main) {
         bevel(8, 41, 150, 135, PanelFill, PanelShadow, PanelLight);

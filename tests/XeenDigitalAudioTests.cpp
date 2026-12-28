@@ -95,7 +95,7 @@ int main(int argc,char **argv) {try {
  const auto driver=std::make_shared<const Bytes>(assets.readArchiveResource("promus",XeenSceneArchive::IntroOnly));
  const auto musicDriver=[&](unsigned id)->PromusDriver::Bytes {
   if(id==3)return driver;
-  if(id==1 || id==2 || id==4 || id==6)return std::make_shared<const Bytes>(assets.readArchiveResource(id==1?"admus":id==2?"blastmus":id==4?"rolmus":"specmus",XeenSceneArchive::IntroOnly));
+  if(id==1 || id==2 || id==4 || id==5 || id==6 || id==7)return std::make_shared<const Bytes>(assets.readArchiveResource(id==1?"admus":id==2?"blastmus":id==4?"rolmus":id==5?"canmus":id==7?"ibmmus":"specmus",XeenSceneArchive::IntroOnly));
   return {};
  };
  std::ifstream input(installation->uiModule->physicalPath,std::ios::binary);
@@ -146,11 +146,11 @@ int main(int argc,char **argv) {try {
   std::string notice;
   {
    CaptureErrors captured;XeenAudioConfig cfg;cfg.music=std::uint16_t(id);cfg.digital=0;
-   auto output=id==4?std::make_shared<XeenFmSource>(PromusDriver::Sink{},absentRoms):nullptr;
+   auto output=id==4 || id==5?std::make_shared<XeenFmSource>(PromusDriver::Sink{},absentRoms):nullptr;
    XeenAudio audio(cfg,musicDriver(id),loader,module,0,false,{},output);
    audio.startProgram(0);audio.startProgram(0);notice=captured.text.str();
   }
-  const bool unsupported=id==5 || id==7 || id==8 || id==9;
+  const bool unsupported=id==8 || id==9;
   // The notice names the player's own folder: Local AppData on Windows, the XDG base on Linux.
 #ifdef _WIN32
   const std::string romFolder="Local AppData/MMModern/roms";
@@ -159,13 +159,14 @@ int main(int argc,char **argv) {try {
   check(romFolder=="$XDG_DATA_HOME/MMModern/roms" || romFolder=="~/.local/share/MMModern/roms","Linux MT-32 notice names a Windows folder");
 #endif
   if(id==4)check(notice=="MT-32 output not supported yet: place the MT-32 1.07 control and MT-32 PCM ROMs in "+romFolder+".\n","Missing MT-32 notice missing or repeated");
+  else if(id==5)check(notice=="Sound Canvas unavailable: place the five SC-55 v1.21 ROMs in "+romFolder+".\n","Missing Canvas notice missing or repeated");
   else check(notice==(unsupported?"Music device "+std::to_string(id)+": not supported yet\n":""),"Music notice missing or repeated");
  }
  for(unsigned music:{0u,1u,2u,3u,4u,5u,6u,7u,8u,9u,10u})for(unsigned digital:{0u,6u,7u,10u}) {
   CaptureErrors captured;XeenAudioConfig cfg;cfg.music=music;cfg.digital=digital;cfg.musicPort=0x220;cfg.digitalPort=0x240;
-  auto output=music==4?std::make_shared<XeenFmSource>(PromusDriver::Sink{},absentRoms):nullptr;
+  auto output=music==4 || music==5?std::make_shared<XeenFmSource>(PromusDriver::Sink{},absentRoms):nullptr;
   XeenAudio audio(cfg,musicDriver(music),loader,module,0,false,{},output);
-  const bool writesDigitalPort=music==1 || music==2 || music==4 || music==6;
+  const bool writesDigitalPort=music==1 || music==2 || music==4 || music==5 || music==6 || music==7;
   const float attenuation=music==3?std::pow(10.0f,-24.0f/20):
    writesDigitalPort && digital==7?std::pow(10.0f,-11.0f/20):
    writesDigitalPort && digital==10?std::pow(10.0f,-24.0f/20):1.0f;
@@ -247,7 +248,7 @@ int main(int argc,char **argv) {try {
   std::array<std::int16_t,2> pcm{};output->pull(pcm.data(),1);output->check();
   check(writes.size()==initial,"Refused EXE consumed the first program init");
  }
- for(unsigned music:{0u,5u,7u,8u,9u,65535u})for(unsigned digital:{7u,10u}) {
+ for(unsigned music:{0u,8u,9u,65535u})for(unsigned digital:{7u,10u}) {
   CaptureErrors captured;XeenAudioConfig cfg;cfg.music=music;cfg.digital=digital;cfg.musicPort=cfg.digitalPort=0x240;
   XeenAudio audio(cfg,{},loader,module,0,false);
   const float attenuation=std::pow(10.0f,(digital==7?-11.0f:-24.0f)/20);

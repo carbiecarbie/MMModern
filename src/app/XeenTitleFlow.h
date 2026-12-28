@@ -36,6 +36,8 @@ public:
   // way to change it. Without them the panel is the DOS one.
   std::function<bool()> enhanced;
   std::function<void()> switchInterface;
+  std::function<unsigned()> soundDevice;
+  std::function<void()> switchSound;
  };
  enum class Screen { Menu, Background, Other, Credits, NewSlots, LoadSlots, Overwrite, Name, Difficulty, Notice, PublicationFailure, Panel, SaveSlots, Quit, Wizard, SavedNotice };
  explicit XeenTitleFlow(Services services);
@@ -109,6 +111,7 @@ private:
  std::optional<Screen> _controlsScreen;
  std::array<std::uint8_t,768> _controlsPalette{};
  bool _interfaceLine=false; // The panel on screen has the Interface line,
+ unsigned _panelDevice=0;
  bool _panelEnhanced=false; // and it says Enhanced.
  IndexedFrame _frame;
  IndexedFrame::Presentation _inputFrame;

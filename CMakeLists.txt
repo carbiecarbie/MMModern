@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(MMModern VERSION 1.1.0 LANGUAGES CXX)
+project(MMModern VERSION 1.1.0 LANGUAGES C CXX)
+
+# The SC-55 ROM reader adds the first C source. Keep assertions in the
+# validation build, just as in the project's C++ configuration.
+string(REPLACE "-DNDEBUG" "" CMAKE_C_FLAGS_RELWITHDEBINFO "${CMAKE_C_FLAGS_RELWITHDEBINFO}")
 
 configure_file(cmake/MMModernVersion.h.in generated/MMModernVersion.h @ONLY)
 include_directories("${CMAKE_CURRENT_BINARY_DIR}/generated")
@@ -16,6 +20,7 @@ set(SCUMMVM_BUILD_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../build-xeen-probe-sdl"
 set(MMODERN_XEEN_DATA_DIR "" CACHE PATH "Required read-only World of Xeen CD source for original-data tests")
 set(MMODERN_XEEN_UI_DATA "" CACHE FILEPATH "Optional installed uncompressed English XEEN.DAT for CD copies")
 set(MMODERN_PROMUS_CAPTURES_DIR "" CACHE PATH "External DOSBox DRO v2 promus captures")
+set(MMODERN_M125_DIR "" CACHE PATH "Optional private canmus.mid and roms/ for the device switch tests")
 set(MMODERN_M94_CAPTURES_DIR "" CACHE PATH "External DOSBox M94 OPL and MIDI captures")
 set(MMODERN_MT32_ROM_DIR "" CACHE PATH "External MT-32 control 1.07 and PCM ROMs for tests")
 set(MMODERN_SAVE_COLLECTION_DIR "" CACHE PATH "External folder of genuine saves later versions must still open")
@@ -62,6 +67,7 @@ target_include_directories(mmodern_mt32 PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src"
 target_compile_definitions(mmodern_mt32 PRIVATE ${MMODERN_SCUMMVM_DEFINES})
 target_compile_options(mmodern_mt32 PRIVATE -ffunction-sections -fdata-sections)
 target_link_libraries(mmodern_mt32 PRIVATE mmodern_platform_files)
+include(cmake/NukedSc55.cmake)
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/MMModernItemCatalog.cmake")
 add_mmodern_item_catalog_generation()
 
@@ -69,6 +75,7 @@ add_library(mmodern_xeen STATIC
 	src/formats/xeen/XeenSoundSetup.cpp
 	src/formats/xeen/XeenCdAudio.cpp
 	src/games/xeen/PromusDriver.cpp
+	src/games/xeen/XeenSpeaker.cpp
 	src/games/xeen/MonoOplDriver.cpp
 	src/games/xeen/RolmusDriver.cpp
 	src/formats/xeen/XeenDosText.cpp
@@ -227,6 +234,7 @@ target_link_libraries(mmodern_app PUBLIC mmodern_core PRIVATE
 	mmodern_xeen
 	mmodern_platform_sdl
 	mmodern_mt32
+	mmodern_sc55
 	SDL2::SDL2
 )
 
@@ -1417,6 +1425,10 @@ endif()
  target_compile_definitions(mmodern_m94_rolmus_oracle_tests PRIVATE MMODERN_ROLMUS_ORACLE=1)
  mmodern_data_test(NAME xeen_m94_rolmus_oracle COMMAND mmodern_m94_rolmus_oracle_tests "${MMODERN_XEEN_DATA_DIR}" "${MMODERN_M94_CAPTURES_DIR}" "${MMODERN_MT32_ROM_DIR}")
  mmodern_test_properties(xeen_m94_rolmus_oracle PROPERTIES ENVIRONMENT "SDL_AUDIODRIVER=dummy")
+ add_executable(mmodern_sound_switch_tests tests/XeenSoundSwitchTests.cpp)
+ target_link_libraries(mmodern_sound_switch_tests PRIVATE mmodern_app mmodern_xeen)
+ mmodern_data_test(NAME xeen_sound_switch COMMAND mmodern_sound_switch_tests "${MMODERN_XEEN_DATA_DIR}" "${MMODERN_M125_DIR}")
+ mmodern_test_properties(xeen_sound_switch PROPERTIES LABELS fast ENVIRONMENT "SDL_AUDIODRIVER=dummy")
  add_executable(mmodern_fm_output_tests tests/XeenFmOutputTests.cpp)
  target_link_libraries(mmodern_fm_output_tests PRIVATE mmodern_app mmodern_xeen mmodern_scummvm_xeen)
  mmodern_data_test(NAME xeen_fm_output COMMAND mmodern_fm_output_tests "${MMODERN_XEEN_DATA_DIR}" "${MMODERN_MT32_ROM_DIR}")

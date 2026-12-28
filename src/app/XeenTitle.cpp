@@ -1,3 +1,4 @@
+#include "app/XeenPlayerSupport.h"
 #include "core/PathText.h"
 #include "platform/XeenFileOperations.h"
 #include "app/Application.h"
@@ -30,6 +31,7 @@ std::optional<XeenSessionEntry> showTitle(XeenTitleFlow &flow,XeenAssetSource &a
  handler.completeInputHandoff=[&](const auto &p){flow.completeInput(p);};
  handler.frameCurrent=[&]{return flow.current();};
  handler.finished=[&]{return flow.entry().has_value();};
+ handler.cycleSound=[&]{xeenCycleSound(audio);};
  handler.beginCycle=[&](auto){audio.advance(SdlWindow::presentationNanoseconds());};
  handler.failed=[&]{flow.close();};handler.closed=[&]{flow.close();};
  handler.protectAllKeys=true;handler.cursorImage=[&]{return assets.cursorImage(XeenSceneArchive::DarksideOnly);};
@@ -55,6 +57,7 @@ bool showCutscene(XeenCutsceneFlow &flow,XeenAssetSource &assets,XeenAudio &audi
  h.completeInputHandoff=[&](const auto &p){flow.completeInput(p);};h.frameCurrent=[&]{return flow.current();};h.finished=[&]{return flow.done();};
  h.failed=[&]{flow.close();};h.closed=[&]{flow.close();};
  h.cursorImage=[&]{return assets.cursorImage(XeenSceneArchive::DarksideOnly);}; // Native pointer hidden; context suppresses the game pointer.
+ h.cycleSound=[&]{xeenCycleSound(audio);};
  h.beginCycle=[&](auto){audio.advance(SdlWindow::presentationNanoseconds());};
  h.nextPresentationDeadline=[&] {
   auto next=flow.nextPresentationDeadline();auto sound=audio.deadline();if(sound && (!next || *sound<*next))next=sound;return next;
@@ -82,7 +85,11 @@ int Application::runTitle(const std::filesystem::path &gameDirectory,std::option
   const auto directory=XeenSaveFile::createSlotDirectory(*installation,repository);
   const auto signature=XeenSaveFile::fingerprint(*installation);
   XeenAssetSource assets(*installation,320,200);
-  if(!_program.audio)_program.audio=XeenAudio::installed(*installation,assets,SdlWindow::presentationNanoseconds());
+  if(!_program.audio) {
+   _program.audio=XeenAudio::installed(*installation,assets,SdlWindow::presentationNanoseconds(),true,xeenMusicRoms());
+   _program.audio->onDeviceFailure(xeenSoundFallback);
+   if(const auto id=SdlWindow::musicDevice())_program.audio->selectDevice(*id);
+  }
   const XeenFontFormat font(assets.readArchiveResource("fnt",XeenSceneArchive::DarksideOnly),assets.language());
   const auto path=[&](unsigned slot) {
    return XeenSaveFile::resolve(XeenSaveFile::resolve(XeenSaveFile::slotPath(directory,slot),*installation),repository);

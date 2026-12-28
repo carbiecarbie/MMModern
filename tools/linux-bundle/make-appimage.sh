@@ -115,6 +115,7 @@ ln -s usr/share/icons/hicolor/512x512/apps/mmodern.png "$stage/mmodern.png"
 ln -s mmodern.png "$stage/.DirIcon"
 desktop-file-validate "$stage/mmodern.desktop"
 cp "$repo/LICENSE" "$doc/LICENSE.txt"
+cp "$build/sc55/SC55-NOTICE.txt" "$build/sc55/SC55-GPL.txt" "$doc/licenses/"
 cp "$here"/licenses/* "$doc/licenses/"
 gcc_notice="/usr/share/doc/gcc-$(gcc -dumpversion | cut -d. -f1)-base/copyright"
 cp "$gcc_notice" "$doc/licenses/GCC.copyright"
@@ -161,6 +162,7 @@ image="$out/MMModern-$version-x86_64.AppImage"
     echo "MMModern commit: $commit (local builds may contain uncommitted changes)"
     echo "ScummVM source: https://github.com/scummvm/scummvm/tree/$(git -C "$scummvm_source" rev-parse HEAD)"
     echo "Built on: $PRETTY_NAME; $(gcc --version | head -n 1)"
+    echo 'Nuked-SC55 backend: GPL-2.0-or-later. Source and SHA-256 notice in licenses/SC55-NOTICE.txt. No SC-55 ROMs included.'
     echo 'Statically linked GCC libgcc/libstdc++: GPL-3.0 with GCC Runtime Library Exception 3.1; see licenses/GCC.copyright.'
     echo 'Bundled libraries (usr/lib); copyright notices in licenses/; source packages at https://packages.ubuntu.com/:'
     sed 's/^/  /' "$out/bundled.txt"

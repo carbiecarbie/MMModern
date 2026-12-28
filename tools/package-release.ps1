@@ -64,6 +64,9 @@ $licenses = Join-Path $stage 'licenses'
 New-Item -ItemType Directory $licenses | Out-Null
 Copy-Item (Join-Path $scummvmSource 'LICENSES/COPYING.LGPL') (Join-Path $licenses 'Nuked-LGPL.txt')
 Copy-Item (Join-Path $scummvmSource 'LICENSES/COPYING.LGPL') (Join-Path $licenses 'MT32-LGPL.txt')
+foreach ($notice in 'SC55-NOTICE.txt','SC55-GPL.txt') {
+ Copy-Item (Join-Path (Split-Path $exe) "sc55\$notice") (Join-Path $licenses $notice)
+}
 $mt32Sha1Source = Get-Content (Join-Path $scummvmSource 'audio/softsynth/mt32/sha1/sha1.cpp') -Raw
 $mt32Sha1Notice = [regex]::Match($mt32Sha1Source, '(?s)^/\*.*?\*/')
 if (-not $mt32Sha1Notice.Success) { throw 'Cannot find the pinned mt32emu SHA-1 license notice' }
@@ -95,6 +98,10 @@ The statically linked mt32emu 2.7.0 core is LGPL-2.1-or-later
 Sergey V. Mikayev. Its SHA-1 implementation is copyright Micael Hildenborg,
 BSD-3-Clause (licenses\MT32-SHA1.txt). It is taken from the pinned ScummVM
 audio/softsynth/mt32 source below. MT-32 ROMs are not included.
+
+The Sound Canvas backend is Nuked-SC55, GPL-2.0-or-later.
+See licenses\SC55-NOTICE.txt for source and the SHA-256 notice.
+No SC-55 ROMs are included.
 
 Corresponding source:
   MMModern  https://github.com/carbiecarbie/MMModern  tag v$version

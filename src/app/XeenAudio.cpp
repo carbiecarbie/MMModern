@@ -2,6 +2,8 @@
 #include "app/XeenAudio.h"
 #include "app/XeenAudioMix.h"
 #include "app/XeenFmSource.h"
+#include "compat/scummvm/XeenMt32.h"
+#include "compat/XeenSc55.h"
 #include "platform/sdl/SdlAudioDevice.h"
 #include "platform/sdl/SdlAudioStream.h"
 #include "formats/xeen/XeenAssetSource.h"
@@ -44,7 +46,14 @@ struct XeenAudio::Impl {
  XeenAudio::DigitalSink digitalSink;
  std::array<std::string,6> eventVoices;
  std::array<unsigned,35> weaponEffects{};
- unsigned id;XeenAudioConfig config;Loader loader;std::uint64_t elapsed=0,last=0;
+ unsigned id,selected;
+ std::filesystem::path roms;
+ PromusDriver::Sink logicalTrace;
+ std::array<PromusDriver::Bytes,8> resources;
+ std::function<void(unsigned)> deviceFailure;
+ PromusDriver::Position position;
+ std::uint64_t logicalTick=0;
+ XeenAudioConfig config;Loader loader;std::uint64_t elapsed=0,last=0;
  std::vector<std::string> maps,locations,darkMaps;std::array<unsigned,6> kinds{};
  std::unique_ptr<PromusDriver> clockDriver;
  std::shared_ptr<XeenFmSource> output;bool retainOutput;
@@ -82,12 +91,14 @@ struct XeenAudio::Impl {
  XeenCardMixer card;bool mixerFlag=true;
  std::mutex mixerMutex;bool mixerChanged=false;
  std::array<float,6> mixerRequest=XeenCardMixer{}.gains(),mixerGains=mixerRequest;
- std::unique_ptr<SdlAudioStream> fmStream;
+ std::array<float,2> stereoRequest{{1,1}},stereoGain{{1,1}};
+ XeenCardMixer stereoCard;
+
  std::unique_ptr<SdlAudioStream> cdStream;
  int mixRate=0;
  // Last member: close/join the callback before its driver, chip and queue die.
  std::unique_ptr<SdlAudioDevice> device;
- Impl(XeenAudioConfig c,PromusDriver::Bytes resource,Loader l,std::vector<std::uint8_t> module,std::uint64_t n,bool deviceOutput,PromusDriver::Sink trace,std::shared_ptr<XeenFmSource> source,CdDecoder decoder,std::filesystem::path romDirectory):id(c.music),config(c),loader(std::move(l)),last(n),output(source?source:std::make_shared<XeenFmSource>(PromusDriver::Sink{},std::move(romDirectory))),retainOutput(bool(source)),cdDecoder(std::move(decoder)),card(cardModel(c),mixerAddress(c)),mixerFlag(c.mixer!=0) {
+ Impl(XeenAudioConfig c,PromusDriver::Bytes resource,Loader l,std::vector<std::uint8_t> module,std::uint64_t n,bool deviceOutput,PromusDriver::Sink trace,std::shared_ptr<XeenFmSource> source,CdDecoder decoder,std::filesystem::path romDirectory):id(c.music),selected(id),roms(romDirectory),logicalTrace(trace),config(c),loader(std::move(l)),last(n),output(source?source:std::make_shared<XeenFmSource>(PromusDriver::Sink{},std::move(romDirectory))),retainOutput(bool(source)),cdDecoder(std::move(decoder)),card(cardModel(c),mixerAddress(c)),mixerFlag(c.mixer!=0) {
   const XeenDosText text(module);maps=text.table("CLOUDS_MUSIC");darkMaps=text.table("DARKSIDE_MUSIC");locations=text.table("CLOUDS_LOCATION_MUSIC");
   for(unsigned w=0;w<weaponEffects.size();++w)weaponEffects[w]=60+module.at(0x4d660+w);
   // DAT 0x508cc: six far pointers into the original data segment.
@@ -103,11 +114,12 @@ struct XeenAudio::Impl {
   for(unsigned k=0;k<6;++k){kinds[k]=module.at(0x4f10a+k);if(kinds[k]>=maps.size())throw std::runtime_error("Invalid Clouds music wall-kind table");}
   if(id==6 && (!resource || *resource!=loader("blastmus",XeenSceneArchive::IntroOnly)))
    throw std::runtime_error("INTRO specmus is not the authenticated blastmus alias");
-  if(id==1 || id==2 || id==3 || id==4 || id==6) {
+  if(id<resources.size())resources[id]=resource;
+  if(id>=1 && id<=6) {
    clockDriver=std::make_unique<PromusDriver>(resource,std::move(trace),id);
-  }else if(id>=1 && id<=9)std::cerr<<"Music device "<<id<<": not supported yet\n";
+  }else if(id>=1 && id<=9 && id!=7)std::cerr<<"Music device "<<id<<": not supported yet\n";
   if(config.deferredDigital()){std::cerr<<"Digital device "<<config.digital<<": not supported yet\n";digitalNotice=true;}
-  output->initialize(clockDriver?resource:PromusDriver::Bytes{},id);
+  output->initialize(clockDriver || id==7?resource:PromusDriver::Bytes{},id);
   if(!output->notice().empty()){outputNotice=output->notice();std::cerr<<outputNotice<<'\n';}
   startProgram();
   device=std::make_unique<SdlAudioDevice>([this](auto *out,auto frames,int rate){render(out,frames,rate);},deviceOutput,
@@ -175,14 +187,57 @@ struct XeenAudio::Impl {
   return time;
  }
  void publishMixer() {
-  auto gains=card.gains();if(id==4)gains[0]=gains[1]=1.0f; // MT-32 bypasses the Sound Blaster FM mixer.
-  std::lock_guard<std::mutex> lock(mixerMutex);mixerRequest=gains;mixerChanged=true;
+  const auto gains=card.gains(),stereo=stereoCard.gains();
+  std::lock_guard<std::mutex> lock(mixerMutex);mixerRequest=gains;stereoRequest={stereo[0],stereo[1]};mixerChanged=true;
  }
- void startProgram() {card.initialize(mixerFlag,mixerWriter(config));publishMixer();}
- void restartMono() {
+ void startProgram() {
+  position.volume.reset();
+  card.initialize(mixerFlag,mixerWriter(config));
+  if(initialProgramPending)stereoCard=card;
+  stereoCard.initialize(mixerFlag,mixerWriter(config));publishMixer();
+ }
+ void level(unsigned argument) {
+  // The virtual card is fixed by the installation. Only stereo FM uses
+  // its volume register. Mono and MIDI apply the same argument internally.
+  const auto port=mixerWriter(config);
+  const unsigned h=((argument&0xf0)+0x60)&255;
+  stereoCard.write(std::uint16_t(port+4),0x26);
+  stereoCard.write(std::uint16_t(port+5),std::uint8_t(h+(h>>4)));
+  publishMixer();
+ }
+ void changeClock(unsigned profile) {
+  std::unique_ptr<PromusDriver> next;
+  if(clockDriver)position.playing=clockDriver->musicPlaying();
+  if(profile>=1 && profile<=6) {
+   next=std::make_unique<PromusDriver>(resources[profile],PromusDriver::Sink{},profile);
+   next->resume(position,logicalTick);next->sink(logicalTrace);
+  }
+  if(retainOutput)output->select(profile,profile<resources.size()?resources[profile]:PromusDriver::Bytes{});
+  clockDriver=std::move(next);id=profile;
+ }
+ bool switchIfReady(bool deferred) {
+  if(id==selected || (clockDriver && clockDriver->fadeSpeed()))return true;
+  try {
+   changeClock(selected);
+   return true;
+  }catch(const std::exception &e) {
+   std::cerr<<"Sound change failed: "<<e.what()<<'\n';
+   selected=id;
+   if(deferred && deviceFailure)deviceFailure(id);
+   return false;
+  }
+ }
+
+ void restartMusic() {
   // Construction already initialized the first program's music driver.
   if(initialProgramPending){initialProgramPending=false;return;}
-  if(clockDriver && id!=3){clockDriver->restartProgram();if(retainOutput)output->restartProgram();}
+  if(id!=3){
+   if(clockDriver)clockDriver->restartProgram();
+   position.playing=false;
+  }
+  // The renderer may still be on another profile. Every program boundary
+  // clears its volume history even when the stereo chip itself stays live.
+  if(retainOutput)output->restartProgram();
  }
  void publishDigital(std::shared_ptr<const XeenVocSample> pcm) {
   std::shared_ptr<const XeenVocSample> retired;
@@ -195,13 +250,13 @@ struct XeenAudio::Impl {
   if(rate<=0)return false;
   if(mixRate==rate)return true;
   if(mixRate) {
-   if(!fmStream->reconfigure(rate) || !cdStream->reconfigure(rate))return false;
+   if(!output->prepare(rate) || !cdStream->reconfigure(rate))return false;
    digitalPhase=digitalPhase*std::uint64_t(rate)/mixRate;mixRate=rate;return true;
   }
-  auto stream=std::make_unique<SdlAudioStream>(id==4?48000:49716,rate,id==4?kXeenSourceGain:kXeenFmGain);
+
   auto cd=std::make_unique<SdlAudioStream>(44100,rate,kXeenCdGain);
-  if(!stream->valid() || !cd->valid())return false;
-  fmStream=std::move(stream);cdStream=std::move(cd);mixRate=rate;return true;
+  if(!output->prepare(rate) || !cd->valid())return false;
+  cdStream=std::move(cd);mixRate=rate;return true;
  }
  void removed() {
   // Main thread, old callback joined. Keep the song/chip and logical deadlines.
@@ -211,13 +266,13 @@ struct XeenAudio::Impl {
   if(elapsed<cdEnd)outputNotice="CD speech interrupted by output removal; text restored.";
  }
  void render(std::int16_t *stereo,std::size_t frames,int rate) {
-  if(!fmStream || rate!=mixRate)throw std::logic_error("Audio mix rate was not prepared");
+  if(!cdStream || rate!=mixRate)throw std::logic_error("Audio mix rate was not prepared");
   // Bound request latency within a large callback as well as between callbacks.
   // Only FM uses XeenFmSource's queue/barrier; digital never enters that queue.
   for(std::size_t offset=0;offset<frames;) {
    const auto count=std::min<std::size_t>(128,frames-offset);
    auto *out=stereo+offset*2;
-   fmStream->pull([this](auto *pcm,auto count){output->pull(pcm,count);},out,count);
+   const auto profile=output->mix(out,count);
    output->check(); // Make a renderer failure silence every source in this callback.
    std::shared_ptr<const XeenVocSample> retired;
    {
@@ -227,8 +282,11 @@ struct XeenAudio::Impl {
    retired.reset(); // Release potentially large PCM only after unlocking.
    {
     std::lock_guard<std::mutex> lock(mixerMutex);
-    if(mixerChanged){mixerGains=mixerRequest;mixerChanged=false;}
+    if(mixerChanged){mixerGains=mixerRequest;stereoGain=stereoRequest;mixerChanged=false;}
    }
+   auto gains=mixerGains;
+   if(profile==4 || profile==5)gains[0]=gains[1]=1;
+   if(profile==3){gains[0]=stereoGain[0];gains[1]=stereoGain[1];}
    // Worker owners pin both old and new PCM; dropping a callback reference
    // here or at EOF cannot destroy the allocation.
    std::shared_ptr<const std::vector<std::int16_t>> retiredCd;
@@ -260,13 +318,19 @@ struct XeenAudio::Impl {
      }else digitalVoice.reset();
     }
     for(unsigned channel=0;channel<2;++channel)
-     out[f*2+channel]=mixXeenAudio(out[f*2+channel],digital,cd[f*2+channel],mixerGains,channel);
+     out[f*2+channel]=mixXeenAudio(out[f*2+channel],digital,cd[f*2+channel],gains,channel);
    }
    offset+=count;
   }
  }
- void command(unsigned command,unsigned argument=0) {if(clockDriver)clockDriver->command(command,argument);if(retainOutput)output->command(command,argument);}
- void loadBuffer(bool play) {if(clockDriver)clockDriver->load(buffer,play);if(retainOutput)output->load(buffer,play);}
+ void command(unsigned command,unsigned argument=0) {
+  if(command==0x100){position.volume=argument;position.volumeTick=logicalTick;}
+  else if(command==0 || !clockDriver)position.playing=false;
+  if(clockDriver)clockDriver->command(command,argument);if(retainOutput)output->command(command,argument);}
+ void loadBuffer(bool play) {
+  position.song=buffer;
+  if(play){position.start=logicalTick;position.playing=true;}
+  if(clockDriver)clockDriver->load(buffer,play);if(retainOutput)output->load(buffer,play);}
  PromusDriver::Bytes read(const Song &song) {
   auto data=bytes(loader(song.name,song.archive));if(data->empty())throw std::runtime_error("Missing or empty original song: "+song.name);
   return data;
@@ -288,11 +352,22 @@ struct XeenAudio::Impl {
   while(sample<target) {
    const auto count=std::min(target-sample,(threshold-phase+PromusDriver::pit-1)/PromusDriver::pit);
    sample+=count;phase+=count*PromusDriver::pit;
-   if(phase>=threshold){phase-=threshold;if(clockDriver)clockDriver->tick();}
+   if(phase>=threshold){phase-=threshold;++logicalTick;if(clockDriver)clockDriver->tick();}
   }
  }
  void advance(std::uint64_t now) {
   advanceClock(now);
+  if(auto error=output->collect()) {
+   // A ROM can disappear between selection and opening. The active
+   // converter, voices and CD are still healthy. Preserve a later choice.
+   try{std::rethrow_exception(error);}
+   catch(const std::exception &e){std::cerr<<"Sound change failed: "<<e.what()<<'\n';}
+   if(id==selected) {
+    selected=output->renderedDevice();
+    if(deviceFailure)deviceFailure(selected); // switchIfReady still honors an ongoing fade.
+   }
+  }
+  switchIfReady(true);
   const auto notice=device->check();
   if(!notice.empty()){retainOutput=false;outputNotice=notice;std::cerr<<notice<<'\n';}
   if(pending && (!clockDriver || !clockDriver->fadeSpeed()) && elapsed>=cdEnd) {
@@ -339,6 +414,36 @@ std::shared_ptr<XeenAudio> XeenAudio::installed(const GameInstallation &installa
  result->cdTracks(inspectXeenCdTracks(installation.cdTracks));return result;
 }
 unsigned XeenAudio::deviceId() const{return _impl->id;}
+unsigned XeenAudio::selectedDevice() const{return _impl->selected;}
+bool XeenAudio::selectDevice(unsigned id) {
+ auto &s=*_impl;
+ if(id!=3 && id!=s.config.monoDevice() && id!=4 && id!=5 && id!=7)return false;
+ if(id==4 && !XeenMt32::identify(s.roms).available()){std::cerr<<"Skipping MT-32: missing or incomplete ROMs\n";return false;}
+ if(id==5 && !XeenSc55::identify(s.roms)){std::cerr<<"Skipping Sound Canvas: missing or incomplete SC-55 v1.21 ROMs\n";return false;}
+ if(id==s.selected)return true;
+ try {
+  auto cfg=s.config;cfg.music=id;
+  auto resource=bytes(s.loader(std::string(cfg.musicDriver()),XeenSceneArchive::IntroOnly));
+  if(id==6 && *resource!=s.loader("blastmus",XeenSceneArchive::IntroOnly))
+   throw std::runtime_error("INTRO specmus is not the authenticated blastmus alias");
+  s.resources.at(id)=std::move(resource);
+ }catch(const std::exception &e) {
+  std::cerr<<"Sound resource unavailable: "<<e.what()<<'\n';
+  return false;
+ }
+ s.selected=id;
+ return s.switchIfReady(false);
+}
+void XeenAudio::onDeviceFailure(std::function<void(unsigned)> fn){_impl->deviceFailure=std::move(fn);}
+unsigned XeenAudio::cycleDevice() {
+ auto &s=*_impl;
+ if(s.selected==3)selectDevice(s.config.monoDevice());
+ else if(s.selected==s.config.monoDevice() && selectDevice(4))return 4;
+ else if((s.selected==s.config.monoDevice() || s.selected==4) && selectDevice(5))return 5;
+ else if(s.selected==s.config.monoDevice() || s.selected==4 || s.selected==5)selectDevice(7);
+ else selectDevice(3);
+ return s.selected;
+}
 unsigned XeenAudio::digitalDeviceId() const{return _impl->config.digital;}
 bool XeenAudio::hasDmaDigital() const{return _impl->config.dmaDigital();}
 unsigned XeenAudio::digitalDma() const{return _impl->config.digitalDma();}
@@ -359,24 +464,20 @@ bool XeenAudio::songFading(std::uint64_t now) {advance(now);return _impl->clockD
 void XeenAudio::mixer(unsigned level,std::uint64_t now) {
  if(level>255)throw std::invalid_argument("Invalid EXE music mixer level");
  advance(now);_impl->command(0x100,level);
- // Promus changes card register 0x26; mono profiles cache patch volume.
- if(_impl->clockDriver && _impl->id==3){
-  const auto port=_impl->config.musicPort;_impl->card.write(std::uint16_t(port+4),0x26);
-  _impl->card.write(std::uint16_t(port+5),_impl->clockDriver->mixerLevel());_impl->publishMixer();
- }
+ _impl->level(level);
 }
-void XeenAudio::processMixer(bool flag) {_impl->mixerFlag=flag;_impl->card=XeenCardMixer(cardModel(_impl->config),mixerAddress(_impl->config));_impl->startProgram();}
-void XeenAudio::startProgram(std::uint64_t now) {advance(now);_impl->startProgram();_impl->restartMono();}
+void XeenAudio::processMixer(bool flag) {_impl->mixerFlag=flag;_impl->card=XeenCardMixer(cardModel(_impl->config),mixerAddress(_impl->config));_impl->stereoCard=_impl->card;_impl->startProgram();}
+void XeenAudio::startProgram(std::uint64_t now) {advance(now);_impl->startProgram();_impl->restartMusic();}
 bool XeenAudio::startProgram(std::uint64_t now,XeenAudioProgram program) {
  advance(now);
  if(program==XeenAudioProgram::Exe && unavailableExeDigital()) {
   if(!_impl->digitalNotice){std::cerr<<"Digital device "<<_impl->config.digital<<": not supported yet\n";_impl->digitalNotice=true;}
   return false;
  }
- _impl->startProgram();_impl->restartMono();return true;
+ _impl->startProgram();_impl->restartMusic();return true;
 }
 void XeenAudio::constructionStartedProgram() {_impl->initialProgramPending=false;}
-std::array<float,6> XeenAudio::mixerGains() const {return _impl->card.gains();}
+std::array<float,6> XeenAudio::mixerGains() const {return (_impl->id==3?_impl->stereoCard:_impl->card).gains();}
 XeenAudio::RetainedDigital XeenAudio::retainDigital(const std::string &name,XeenSceneArchive archive) {
  if(!hasDmaDigital())return {name,archive,{}};
  const auto driver=_impl->config.digital==6?XeenDmaDigital::Blast:XeenDmaDigital::Pro;

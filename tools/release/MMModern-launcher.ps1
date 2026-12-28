@@ -31,6 +31,7 @@ function Get-MMDeviceChoices([hashtable]$Rules, [string]$Kind) {
         $label = $name
         if ($id -eq $recommended) { $label = "$name (recommended)" }
         elseif ($Kind -eq 'music' -and $id -eq '4') { $label = "$name (needs MT-32 ROMs)" }
+        elseif ($Kind -eq 'music' -and $id -eq '5') { $label = "$name (needs SC-55 ROMs)" }
         $choice = [pscustomobject]@{ Key="$key"; Id=$id; Name=$name; Label=$label; Silent=($status -eq 'silent' -and $name -ne 'None'); Recommended=($id -eq $recommended) }
         if ($name -eq 'None') { $none += $choice } elseif ($choice.Silent) { $silent += $choice } else { $available += $choice }
     }
@@ -50,6 +51,10 @@ function Get-MMDeviceHint($Choice, [string]$Kind, [bool]$RomsFound) {
     if ($Kind -eq 'music' -and $Choice.Id -eq '4') {
         if ($RomsFound) { return 'Your MT-32 ROMs were found.' }
         return 'Put your MT-32 1.07 control ROM and MT-32 PCM ROM in the ROM folder. Without them the music is silent.'
+    }
+    if ($Kind -eq 'music' -and $Choice.Id -eq '5') {
+        if ($RomsFound) { return 'Your SC-55 ROMs were found.' }
+        return 'Put all five SC-55 v1.21 ROMs in the ROM folder. Without them the music is silent.'
     }
     if ($Choice.Recommended) { return 'The device the CD edition installs.' }
     return ''
@@ -73,7 +78,9 @@ function Get-MMStatusRows([hashtable]$Facts) {
         foreach ($pair in @(@('Music','sound.music'), @('Speech','sound.speech'))) {
             $name, $status = $Facts[$pair[1]] -split '; ', 2
             if ($status -eq 'silent' -and $name -ne 'None') { $rows += & $row 'warn' $pair[0] $name 'No sound in MMModern yet' }
+            elseif ($name -like '*Canvas*' -and $Facts['roms.sc55'] -notlike 'identified*') { $rows += & $row 'warn' $pair[0] $name 'Needs your SC-55 ROMs' }
             elseif ($name -like '*MT-32*' -and -not $roms) { $rows += & $row 'warn' $pair[0] $name 'Needs your MT-32 ROMs' }
+            elseif ($pair[0] -eq 'Music' -and $Facts['sound.configured-music'] -and $name -ne $Facts['sound.configured-music']) { $rows += & $row 'ok' $pair[0] $name 'Chosen in the game' }
             else { $rows += & $row 'ok' $pair[0] $name $source }
         }
     }
@@ -410,6 +417,7 @@ $script:MMSoundXaml = @'
   <!--STYLES-->
   <StackPanel Margin="28,24,28,20">
     <TextBlock Text="Sound setup" FontSize="22" FontWeight="SemiBold" Foreground="#1A1A1A"/>
+    <TextBlock x:Name="ActiveMusic" Style="{StaticResource Note}" Margin="0,6,0,0"/>
     <TextBlock Style="{StaticResource Note}" FontSize="14" Margin="0,4,0,0"
                Text="Choose from the devices the original installer offered. The choice is saved for MMModern only; your game folder is not changed."/>
     <Border Style="{StaticResource Card}" Margin="0,16,0,0" Padding="18,16">
@@ -510,7 +518,8 @@ function Update-MMReport {
 }
 function New-MMSoundWindow([hashtable]$Rules, [hashtable]$Facts) {
     $dialog = New-MMWindow $script:MMSoundXaml
-    $sound = @{ Window=$dialog; Rules=$Rules; RomsFound=(Test-MMRomsFound $Facts); RomFolder=$Facts['roms.folder']; Fields=@{}; Lists=@{} }
+    $sound = @{ Window=$dialog; Rules=$Rules; RomsFound=(Test-MMRomsFound $Facts); CanvasFound=($Facts['roms.sc55'] -like 'identified*'); RomFolder=$Facts['roms.folder']; Fields=@{}; Lists=@{} }
+    if ($Rules['active.music']) { $dialog.FindName('ActiveMusic').Text = "In use: $($Rules['active.music']). Saving resets the quick switch." }
     $script:MMSound = $sound
     foreach ($kind in 'music','speech') {
         $list = $dialog.FindName($(if ($kind -eq 'music') { 'Music' } else { 'Speech' }))
@@ -547,10 +556,11 @@ function Update-MMSoundQuestions {
     foreach ($kind in 'music','speech') {
         $choice = $sound.Lists[$kind].SelectedItem.Tag
         $hint = $dialog.FindName($(if ($kind -eq 'music') { 'MusicHint' } else { 'SpeechHint' }))
-        $hint.Text = Get-MMDeviceHint $choice $kind $sound.RomsFound
+        $found = if ($choice.Id -eq '5') { $sound.CanvasFound } else { $sound.RomsFound }
+        $hint.Text = Get-MMDeviceHint $choice $kind $found
         $hint.Visibility = if ($hint.Text) { 'Visible' } else { 'Collapsed' }
-        $hint.Foreground = if ($choice.Silent -or ($kind -eq 'music' -and $choice.Id -eq '4' -and -not $sound.RomsFound)) { '#9D5D00' } else { '#5F5F5F' }
-        if ($kind -eq 'music') { $dialog.FindName('OpenRoms').Visibility = if ($choice.Id -eq '4') { 'Visible' } else { 'Collapsed' } }
+        $hint.Foreground = if ($choice.Silent -or ($kind -eq 'music' -and $choice.Id -in '4','5' -and -not $found)) { '#9D5D00' } else { '#5F5F5F' }
+        if ($kind -eq 'music') { $dialog.FindName('OpenRoms').Visibility = if ($choice.Id -in '4','5') { 'Visible' } else { 'Collapsed' } }
         foreach ($field in 'digital-port','irq','dma','volume','music-port') {
             $values = $sound.Rules["$kind.$($choice.Key).$field"]
             if (-not $values) { continue }

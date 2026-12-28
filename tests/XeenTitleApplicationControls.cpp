@@ -418,6 +418,10 @@ extern "C" int wrappedTitlePlay(const Application *app,const XeenGameplayService
     !state.retired.withPresentedInput(SaveGameAction{},1,state.retiredFrame) &&
     !state.retired.withDisplayedInput(ControlPanelAction{},1) && !state.retiredIdle(),"retired callbacks touched destroyed session");
    state.retired.framePresented(state.retiredFrame);state.retired.completeInputHandoff(state.retiredFrame);
+   const auto device=state.program->audio->selectedDevice();
+   check(bool(state.retired.cycleSound),"missing sound hotkey");
+   state.retired.cycleSound();
+   check(state.program->audio->selectedDevice()==device,"retired hotkey changed the new session's music device");
    state.retired.beginCycle(1000);state.retired.closed();state.retired.failed();
   }
   check(original.restoreSnapshot && !original.originalStart && !original.publishInitial,"title Load must retain snapshot");
@@ -805,6 +809,9 @@ void titleApplicationControls(const char *game,const char *endingPreset,const st
   check(runWithoutStartup(Application(programState),game)==0 && state.loading && state.shown,"panel Save/Save As/Load real saved notices");
   fs::remove(XeenSaveFile::slotPath(state.slot.parent_path(),2));
   fs::remove(XeenSaveFile::slotPath(state.slot.parent_path(),8));
+  const std::weak_ptr<XeenAudio> audio=programState.audio;
+  programState.audio.reset();
+  check(audio.expired(),"retired gameplay handler kept the audio device open");
  }
  state.panelMode=false;
  }

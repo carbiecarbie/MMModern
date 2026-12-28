@@ -195,8 +195,8 @@ which applies them to the Sound Blaster mixer ([card mixer](audio.md#card-mixer)
 the intro sends 75 after the opening scroll and 95 only on natural completion
 (`XeenCutscene::completion`; Escape enters the shared cleanup without it), the
 ending 75 and 95. Each EXE start and the fresh DAT title rewrite the init
-levels. Song fade 50 and digital stop still go through `XeenAudio`. MMModern uses `mm4theme.m` with its CD promus
-driver; device-four/five song drivers belong to roadmap step 19.
+levels. Song fade 50 and digital stop still go through `XeenAudio`. Both introductions select the theme at the song request
+using the active music device. Switching later keeps the composition.
 
 **DOS static, high.** `XEEN.CFG` configures hardware modules (digital word at
 `+0`, music at `+4`), not DAT's saved party Music/Speech/Efx/Text switches.

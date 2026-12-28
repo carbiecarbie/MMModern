@@ -1,8 +1,11 @@
 #include "core/PathText.h"
 #include "formats/xeen/XeenRussianTranslation.h"
 #include "app/XeenPlayerSupport.h"
+#include "app/XeenAudio.h"
+#include "platform/sdl/SdlWindow.h"
 #include "MMModernVersion.h"
 #include "compat/scummvm/XeenMt32.h"
+#include "compat/XeenSc55.h"
 #include "core/DiagnosticNotice.h"
 #include "formats/xeen/XeenSoundSetup.h"
 #include "formats/xeen/XeenCutsceneData.h"
@@ -85,6 +88,31 @@ std::optional<Path> xeenPlayerCfg(const std::optional<Path> &explicitCfg) {
  if(std::filesystem::symlink_status(path).type()==std::filesystem::file_type::not_found)return {};
  readCfg(path);return path;
 }
+Path xeenMusicRoms() {
+ const auto folder=xeenEnvironment("MMODERN_MUSIC_ROM_DIR");
+ return folder.is_absolute()?folder:Path{};
+}
+namespace {
+Path reportRoms() {
+ const auto folder=xeenEnvironment("MMODERN_MT32_ROM_DIR");
+ return folder.empty()?xeenMusicRoms():folder;
+}
+Path musicSettings() {return windowPlacementFile().value_or(Path{});}
+XeenAudioConfig activeMusic(XeenAudioConfig cfg) {
+ const auto id=readWindowPlacement(musicSettings()).musicDevice;
+ if(id && (*id==3 || *id==7 || *id==cfg.monoDevice() || (*id==5 && XeenSc55::identify(xeenMusicRoms())) ||
+    (*id==4 && XeenMt32::identify(reportRoms()).available())))cfg.music=*id;
+ return cfg;
+}
+void clearMusic() {
+ const auto path=musicSettings();
+ SdlWindow::forgetMusicDevice(path);
+ auto settings=readWindowPlacement(path);
+ if(!settings.musicDevice)return;
+ settings.musicDevice.reset();
+ if(!writeWindowPlacement(path,settings))throw std::runtime_error("Sound configuration saved but cannot clear the quick switch in window.ini");
+}
+}
 std::string xeenDiagnostics(const Path &root,const std::optional<Path> &explicitCfg,const Path &ui) {
  std::ostringstream out;
  const auto line=[&](const char *key,const auto &value){out<<key<<": "<<value<<'\n';};
@@ -114,7 +142,9 @@ std::string xeenDiagnostics(const Path &root,const std::optional<Path> &explicit
    const auto path=selected?*selected:installation->configuration->physicalPath;
    const auto bytes=readCfg(path);const auto cfg=XeenAudioConfig::parse(bytes);
    line("sound.speech",xeenSoundCaption(cfg.digital,false)+"; "+xeenSoundStatus(cfg,false));
-   line("sound.music",xeenSoundCaption(cfg.music,true)+"; "+xeenSoundStatus(cfg,true));
+   const auto active=explicitCfg?cfg:activeMusic(cfg);
+   line("sound.music",xeenSoundCaption(active.music,true)+"; "+xeenSoundStatus(active,true));
+   line("sound.configured-music",xeenSoundCaption(cfg.music,true));
    line("sound.digital-port",hex(cfg.digitalPort));line("sound.music-port",hex(cfg.musicPort));
    line("sound.irq",cfg.irq);line("sound.dma",cfg.dma);line("sound.automatic-volume",cfg.mixer?"yes":"no");
   }catch(const std::exception &e){line("sound.error",e.what());}
@@ -131,7 +161,8 @@ std::string xeenDiagnostics(const Path &root,const std::optional<Path> &explicit
   line("saves.used-slots",used);
  }catch(const std::exception &e){line("game.status",std::string("unusable: ")+e.what());}
  try {
-  const auto roms=XeenMt32::identify(xeenEnvironment("MMODERN_MT32_ROM_DIR"));
+  const auto roms=XeenMt32::identify(reportRoms());
+  line("roms.sc55",XeenSc55::identify(xeenMusicRoms())?"identified (SC-55 v1.21)":"missing or incomplete");
   line("roms.folder",roms.directory.u8string());line("roms.control",roms.control);line("roms.pcm",roms.pcm);
  }catch(const std::exception &e){line("roms.error",e.what());}
  {
@@ -176,10 +207,18 @@ int xeenLanguageSetupCommand(const std::vector<std::string> &args) {
  std::cout<<"language.translation: "<<settings.translation.u8string()<<'\n';
  return 0;
 }
+void xeenSoundFallback(unsigned id) {
+ SdlWindow::showMusicDevice(id,"kept "+xeenSoundCaption(id,true));
+}
+void xeenCycleSound(XeenAudio &audio) {
+ const auto previous=audio.selectedDevice();
+ const auto id=audio.cycleDevice();
+ if(id!=previous)SdlWindow::showMusicDevice(id,xeenSoundCaption(id,true));
+}
 int xeenSoundSetupCommand(const std::vector<std::string> &args) {
  if(args.size()<3)throw std::runtime_error("Usage: mmodern --sound-setup <game-dir> [--reset | --speech <key> --music <key> [--digital-port <n>] [--music-port <n>] [--irq <n>] [--dma <n>] [--volume 0|1]]");
  const auto owned=xeenPlayerDirectory()/"XEEN.CFG";
- if(args.size()==4 && args[3]=="--reset") {xeenResetOwnedCfg(owned);std::cout<<"cfg.source: installed\n";return 0;}
+ if(args.size()==4 && args[3]=="--reset") {xeenResetOwnedCfg(owned);clearMusic();std::cout<<"cfg.source: installed\n";return 0;}
  const auto selected=xeenPlayerCfg();auto installation=XeenInstallationDetector({},selected.value_or(Path{})).detect(std::filesystem::u8path(args[2]));
  if(!installation)throw std::runtime_error("No usable World of Xeen data found");
  const auto bytes=readCfg(installation->configuration->physicalPath);const auto cfg=XeenAudioConfig::parse(bytes);
@@ -196,14 +235,15 @@ int xeenSoundSetupCommand(const std::vector<std::string> &args) {
    else throw std::runtime_error("Unknown sound answer: "+args[n]);
   }
   if(!speech || !music)throw std::runtime_error("Both --speech and --music are required");
-  xeenWriteOwnedCfg(owned,xeenApplySoundSetup(bytes,a));std::cout<<"cfg.source: owned\n";return 0;
+  xeenWriteOwnedCfg(owned,xeenApplySoundSetup(bytes,a));clearMusic();std::cout<<"cfg.source: owned\n";return 0;
  }
  std::cout<<"cfg.source: "<<(selected?"owned":"installed")<<'\n';
+ std::cout<<"active.music: "<<xeenSoundCaption(activeMusic(cfg).music,true)<<'\n';
  const auto menu=[&](const char *name,const auto &rows,bool music) {
   for(unsigned n=0;n<rows.size();++n) {
    const auto key=n==9?0:n+1;const auto prefix=std::string(name)+"."+std::to_string(key);const auto &r=rows[n];
    auto c=cfg;if(music)c.music=r.id;else c.digital=r.id;
-   std::cout<<prefix<<".caption: "<<r.caption<<"; "<<xeenSoundStatus(c,music)<<'\n';
+   std::cout<<prefix<<".caption: "<<(music?xeenSoundCaption(r.id,true):r.caption)<<"; "<<xeenSoundStatus(c,music)<<'\n';
    std::cout<<prefix<<".id: "<<r.id<<'\n';
    const auto values=[&](const char *q,const auto &v,bool port=false){if(v.empty())return;std::cout<<prefix<<'.'<<q<<": ";bool first=true;for(auto x:v){if(!first)std::cout<<',';first=false;std::cout<<(port?hex(x):std::to_string(x));}std::cout<<'\n';};
    values(music?"music-port":"digital-port",r.ports,true);values("irq",r.irqs);values("dma",r.dmas);

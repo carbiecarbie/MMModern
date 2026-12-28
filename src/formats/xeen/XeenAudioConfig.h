@@ -37,7 +37,8 @@ struct XeenAudioConfig {
   return digital<11?(program==XeenAudioProgram::Dat?dat[digital]:exe[digital]):dat[0];
  }
  bool unavailableExeDigital() const {return digital==3 || digital==4 || digital==9;}
- bool deferredMusic() const {return music==5 || music==7 || music==8 || music==9;}
+ unsigned monoDevice() const {return music==1 || music==6?music:2;}
+ bool deferredMusic() const {return music==8 || music==9;}
  bool deferredDigital() const {return digital==1 || digital==2 || digital==5 || digital==8 || digital==9;}
  bool dmaDigital() const {return digital==6 || digital==7 || digital==10;}
  unsigned digitalDma() const {return digital==6?1:dma;}

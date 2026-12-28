@@ -33,37 +33,12 @@ extern "C" std::uint32_t wrappedQueueSize(MT32Emu::Synth *synth,std::uint32_t si
 }
 #endif
 static PromusDriver::Bytes data(Bytes value){return std::make_shared<const Bytes>(std::move(value));}
-struct Captured {std::uint64_t ms;Bytes bytes;};
+#include "XeenMidiCapture.h"
+using namespace xeen_capture;
 struct CapturedEffect {std::uint64_t ms;unsigned id;};
 static constexpr std::array<CapturedEffect,22> townEffects{{{73988,8},{74217,7},{74505,26},{74630,26},{75274,100},{75604,65},{75713,4},
  {83604,8},{83933,7},{104693,8},{105021,47},{107332,8},{107661,7},{107875,8},{109487,39},
  {111070,7},{111399,8},{111841,7},{112055,8},{112497,7},{112712,8},{112940,7}}};
-static std::uint32_t be32(const Bytes &b,std::size_t at) {
- if(at>b.size() || b.size()-at<4)throw std::runtime_error("Truncated MIDI header");
- return unsigned(b[at])<<24|unsigned(b[at+1])<<16|unsigned(b[at+2])<<8|b[at+3];
-}
-static unsigned vlq(const Bytes &b,std::size_t &at) {
- unsigned result=0;
- for(unsigned i=0;i<4;++i){if(at>=b.size())throw std::runtime_error("Truncated MIDI quantity");const auto c=b[at++];result=(result<<7)|(c&127);if(!(c&128))return result;}
- throw std::runtime_error("Invalid MIDI quantity");
-}
-static std::vector<Captured> midi(const std::filesystem::path &path) {
- std::ifstream in(path,std::ios::binary);Bytes b((std::istreambuf_iterator<char>(in)),{});
- if(b.size()<22 || std::string(b.begin(),b.begin()+4)!="MThd" || be32(b,4)!=6 || b[8] || b[9] || b[10] || b[11]!=1 || b[12]!=1 || b[13]!=0xf4 ||
-    std::string(b.begin()+14,b.begin()+18)!="MTrk" || be32(b,18)!=b.size()-22)throw std::runtime_error("Invalid M94 MIDI capture");
- std::size_t at=22;std::uint64_t ms=0;unsigned running=0;std::vector<Captured> out;
- while(at<b.size()) {
-  ms+=vlq(b,at);if(at>=b.size())throw std::runtime_error("Truncated MIDI event");
-  unsigned status=b[at];if(status&128){++at;if(status<0xf0)running=status;}else status=running;
-  if(status==0xff){if(at>=b.size())throw std::runtime_error("Truncated MIDI meta event");++at;const auto n=vlq(b,at);if(n>b.size()-at)throw std::runtime_error("Truncated MIDI meta data");at+=n;continue;}
-  if(status==0xf0 || status==0xf7){const auto n=vlq(b,at);if(n>b.size()-at)throw std::runtime_error("Truncated MIDI SysEx");Bytes e{std::uint8_t(status)};e.insert(e.end(),b.begin()+at,b.begin()+at+n);at+=n;out.push_back({ms,std::move(e)});continue;}
-  if(status<0x80 || status>=0xf0)throw std::runtime_error("Unsupported MIDI status");
-  const unsigned n=(status&0xe0)==0xc0?1:2;if(n>b.size()-at)throw std::runtime_error("Truncated MIDI channel event");
-  Bytes e{std::uint8_t(status)};e.insert(e.end(),b.begin()+at,b.begin()+at+n);at+=n;out.push_back({ms,std::move(e)});
- }
- return out;
-}
-static Bytes message(const PromusDriver::MidiWrite &m){return Bytes(m.bytes.begin(),m.bytes.begin()+m.size);}
 #ifdef MMODERN_ROLMUS_ORACLE
 namespace mmodern {
 extern unsigned rolmusOracleBX;

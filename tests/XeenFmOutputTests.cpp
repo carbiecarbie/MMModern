@@ -148,8 +148,8 @@ int main(int argc,char **argv) {try {
     if(name=="boundary.voc") {Bytes b(32+512,160);b[27]=std::uint8_t(521);b[28]=521>>8;return b;}
     return loader(name,archive);
    };
-   auto selected=pair.first==3?resource:pair.first==1 || pair.first==2 || pair.first==4 || pair.first==6?
-    std::make_shared<const Bytes>(assets.readArchiveResource(pair.first==1?"admus":pair.first==2?"blastmus":pair.first==4?"rolmus":"specmus",XeenSceneArchive::IntroOnly)):PromusDriver::Bytes{};
+   auto selected=pair.first==3?resource:pair.first==1 || pair.first==2 || pair.first==4 || pair.first==5 || pair.first==6?
+    std::make_shared<const Bytes>(assets.readArchiveResource(pair.first==1?"admus":pair.first==2?"blastmus":pair.first==4?"rolmus":pair.first==5?"canmus":"specmus",XeenSceneArchive::IntroOnly)):PromusDriver::Bytes{};
    XeenAudio route(config,selected,mixedLoader,module,0,false,{},ahead==2?nullptr:source,decodeXeenCdCue,testRoms);
    if(pair.first==1 || pair.first==2 || pair.first==6) {
     const auto gains=route.mixerGains();route.mixer(0,0);
@@ -207,7 +207,7 @@ int main(int argc,char **argv) {try {
   std::fill(pcm.begin(),pcm.end(),1);broken.pull(pcm.data(),block);
   check(std::all_of(pcm.begin(),pcm.end(),[](auto v){return v==0;}),"Failed source resumed rendering");
  }
- for(unsigned id:{0,5,10}) {
+ for(unsigned id:{0,8,10}) {
   unsigned writes=0;auto output=std::make_shared<XeenFmSource>([&](const auto &){++writes;});
   XeenAudio silent(id,{},loader,module,0,false,{},output);silent.enterTitle(0);silent.effect(20,0);output->pull(pcm.data(),block);
   check(writes==0 && std::all_of(pcm.begin(),pcm.end(),[](auto v){return v==0;}),"Silent device created a render driver");

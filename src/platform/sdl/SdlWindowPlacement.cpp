@@ -63,6 +63,7 @@ WindowPlacement parseWindowPlacement(std::string_view text) {
         else if (key == "aspect") placement.aspect = value == "square" ? PictureAspect::Square : PictureAspect::FourThree;
         else if (key == "controller") placement.controller = value == "on";
         else if (key == "filter") placement.filter = parsePictureFilter(value);
+		else if (key == "music_device") placement.musicDevice = number(value, 1, 7);
 		else if (key == "interface") placement.interfaceMode = value == "enhanced" ? InterfaceMode::Enhanced : InterfaceMode::Original;
 		else if (key == "damage_numbers") placement.damageNumbers = value != "off";
 		else if (key == "mouse_hints") placement.mouseHints = value != "off";
@@ -87,6 +88,7 @@ std::string formatWindowPlacement(const WindowPlacement &placement) {
 		<< "damage_numbers=" << (placement.damageNumbers ? "on" : "off") << '\n'
 		<< "mouse_hints=" << (placement.mouseHints ? "on" : "off") << '\n'
 		<< "fullscreen=" << (placement.fullscreen ? 1 : 0) << '\n';
+	if (placement.musicDevice) text << "music_device=" << *placement.musicDevice << '\n';
 	if (placement.width > 0 && placement.height > 0)
 		text << "width=" << placement.width << "\nheight=" << placement.height << '\n';
 	return text.str();
@@ -125,8 +127,12 @@ bool writeWindowPlacement(const std::filesystem::path &file, const WindowPlaceme
 }
 
 std::optional<std::filesystem::path> windowPlacementFile() {
- try{return xeenUserFolder()/"window.ini";}catch(...){return {};}
-
+ try {
+  const auto file=xeenEnvironment("MMODERN_WINDOW_FILE");
+  if(file.empty())return xeenUserFolder()/"window.ini";
+  if(file.is_absolute())return file;
+ }catch(...){}
+ return {};
 }
 
 int initialWindowScale(int usableWidth, int usableHeight, int frameWidth, int frameHeight) {

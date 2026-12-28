@@ -43,6 +43,7 @@ std::vector<std::uint8_t> xeenApplySoundSetup(const std::vector<std::uint8_t> &b
  return bytes;
 }
 std::string xeenSoundCaption(unsigned id,bool music) {
+ if(music && id==7)return "PC Speaker (effects only)";
  const auto &rows=music?xeenMusicMenu():xeenSpeechMenu();
  for(const auto &row:rows)if(row.id==id)return row.caption;
  return "Unknown ("+std::to_string(id)+")";

@@ -767,7 +767,7 @@ original post-dream poll.
   `0x1d5..0x20b`), unlike nullmus's music-port ordinary transaction.
   The [driver and clock tables](rules/audio.md#other-original-sound-devices)
   retain those original semantics and their unresolved physical oracles.
-  **Maintainer decision, 2026-10-27:** music 5/7/8/9 and digital 1/2/5/8/9
+  **Maintainer decision, 2026-10-27:** music 8/9 (also 5/7 before M125) and digital 1/2/5/8/9
   behave exactly as nullmus/nullsnd: silence, no driver busy/fade/load waits
   of their own, fixed BIOS rate and one standard "not supported yet" notice.
   Deferred music uses nullmus's own flag/port-gated mixer init; deferred
@@ -784,6 +784,19 @@ original post-dream poll.
 Deliberate differences from the original that the maintainer approved; each
 stays documented here and in the plan that implements it.
 
+- <a id="dev-live-sound"></a> **Switch sound devices during play**
+  (maintainer, 2026-12-27 and 2026-12-28). DOS initializes a music driver
+  at program start (EXE `0x79f1`, DAT `0xb646`). Ctrl+F11 and the Sound
+  button are host controls. `XeenAudio` and `XeenFmSource` keep separate
+  positions and continue the song without replaying earlier effects.
+  A held note may sound its attack again. `XeenSpeaker` follows the
+  [PIT writes](rules/audio.md#sound-canvas-and-pc-speaker) without the
+  slowdown or frozen game clock of `ibmmus` (IRQ `0x12b9`). Configured
+  Canvas uses the ordinary digital-port mixer initialization for voices.
+  DOS skips it, a measured 24 dB jump with the CD's Sound Blaster 16.
+  **ScummVM:** the pin selects MT-32 or AdLib at startup in
+  `engines/mm/shared/xeen/sound.cpp`. It has neither this live switch nor
+  these speaker and Canvas profiles. Master not rechecked.
 - <a id="dev-russian-layer"></a> **Russian text over the CD edition**
   (maintainer, 2026-11-03; [M110](milestone-110-plan.md) decisions 1-5 and 10).
   No Russian CD edition exists. With `language=russian` in `settings.ini` (or

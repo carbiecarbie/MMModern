@@ -38,7 +38,8 @@ void PromusDriver::monoInit() {
  monoStop();monoResetEffects();
 }
 void PromusDriver::restartProgram() {
- if(_profile==4){rolStop();rolShort(0xb8,123,0);rolInit();}
+ if(_profile==5){canvasSilence();rolShort(0xb9,123,0);rolShort(0xb8,123,0);rolInit();}
+ else if(_profile==4){rolStop();rolShort(0xb8,123,0);rolInit();}
  else if(_profile!=3)monoInit();
 }
 unsigned PromusDriver::monoFreq(unsigned v) const {return word(_image,0xfd+monoBase()+v*2);}

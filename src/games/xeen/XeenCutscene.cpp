@@ -49,7 +49,9 @@ XeenCutscene XeenCutscene::clouds(const XeenCutsceneData &data,std::string capti
   },80,2);
  auto &logoHold=add("logo final hold",{},[](const Context &)->Frame{return {Restore{"logo"}};},1,30,Reset::AfterFlip);
  logoHold.pollAfterHold=true; // 0x7e84..0x7e96: no inner key poll.
- fade("JVC fade out",8,false,{Audio{Audio::Song,resource(R::Song)},Raw{resource(R::Jvc)},Store{"jvc"},Restore{"logo"}});
+ fade("JVC fade out",8,false,{Audio{Audio::Song,resource(R::Song),0,[d](unsigned id) {
+   return id==4 || id==5?d->darkside.theme(id):d->resources[R::Song];
+  }},Raw{resource(R::Jvc)},Store{"jvc"},Restore{"logo"}});
  add("JVC publication",{Palette{resource(R::JvcPalette)}},[](const Context &)->Frame{return {Restore{"jvc"},Level{0}};});
  fade("JVC fade in",4,true);
  Frame panLoads;

@@ -10,6 +10,7 @@ struct SdlAudioStream::Impl {
  int sourceRate,outputRate;float gain;
  std::array<std::int16_t,1024> refill{};
  unsigned resetRefills=0;
+ std::uint64_t fraction=0;
  SDL_AudioStream *stream;
  static bool drain(SDL_AudioStream *stream,std::int16_t *buffer) {
   int available;
@@ -41,7 +42,20 @@ bool SdlAudioStream::valid() const {return _impl->stream!=nullptr;}
 bool SdlAudioStream::reconfigure(int rate) {
  auto &s=*_impl;if(rate==s.outputRate)return valid();
  unsigned refills=0;auto *next=Impl::create(s.sourceRate,rate,refills);if(!next)return false;
- SDL_FreeAudioStream(s.stream);s.stream=next;s.outputRate=rate;s.resetRefills=refills;return true;
+ SDL_FreeAudioStream(s.stream);s.stream=next;s.outputRate=rate;s.resetRefills=refills;s.fraction=0;return true;
+}
+std::uint64_t SdlAudioStream::advanceTime(std::size_t frames) {
+ auto &s=*_impl;
+ // SDL 2.32 SDL_audiocvt.c: ResamplerPadding, SDL_AudioStreamPut and
+ // SDL_ResampleAudio. Downsampling stages one padding packet at a time.
+ // Upsampling processes a whole refill. SDL truncates *each* packet.
+ // Do not count the padding or the queued output ahead of the mixer.
+ const std::uint64_t src=s.sourceRate,dst=s.outputRate;
+ const auto native=std::max<std::uint64_t>(512,(512*src+dst-1)/dst);
+ const auto converted=native*dst/src;
+ const auto total=s.fraction+frames*native*1000000000ULL;
+ s.fraction=total%(converted*src);
+ return total/(converted*src);
 }
 void SdlAudioStream::clear() {
  if(!valid())return;

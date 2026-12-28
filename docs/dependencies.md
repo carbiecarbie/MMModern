@@ -7,6 +7,30 @@ Common, Graphics, and Image libraries from a separately configured ScummVM
 build. Audio does not instantiate ScummVM's mixer or OSystem; `g_system`
 remains null.
 
+## Sound Canvas backend
+
+The first CMake configure downloads the [Nuked-SC55 library fork at
+786a47b](https://github.com/jcmoyer/Nuked-SC55/tree/786a47b42311baa62a2dbd1631dfdcfb9920e1f8).
+`cmake/NukedSc55.cmake` checks the source archive's SHA-256. For an offline
+build, extract that archive first and set
+`-DFETCHCONTENT_SOURCE_DIR_NUKED_SC55=/absolute/path/to/extracted/source`.
+The directory must contain `src/backend` and `LICENSE`. Use the pinned
+revision as the override bypasses the download and hash check.
+
+Only the backend and the adapter build as `mmodern_sc55`. They use C and
+C++23. With GCC 11 or 12 the target uses C++20 and replaces two missing
+library functions in a build copy with equivalent compiler intrinsics.
+The rest of MMModern keeps C++17. Both CI jobs build without ROMs. The
+ZIP and AppImage include the GPL text, the source reference and the IETF
+Trust notice for the backend's SHA-256 implementation.
+
+The original-data `xeen_sound_switch` test runs with FM and the PC speaker.
+For all 20 ordered pairs and the MIDI comparison, set `MMODERN_M125_DIR`
+to a private directory containing `roms/` with both
+[Roland sets](player-guide.md#sound) and `canmus.mid` from the
+[reference capture](rules/audio.md#sound-canvas-and-pc-speaker).
+Developer entries and `--xeen-cfg` ignore and preserve the quick choice.
+
 ## Pinned ScummVM revision
 
 The validated known-good ScummVM dependency is:

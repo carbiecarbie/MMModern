@@ -1,8 +1,8 @@
 # Milestone 125 plan - Sound
 
-**Tier A. Status: final plan, not implemented.** The maintainer approved the direction and
+**Tier A. Status: approved plan.** The maintainer approved the direction and
 the decisions below (2026-12-27); the plan was then corrected after two independent reviews.
-Implementation starts on the maintainer's word. Step 1.3 of the
+Step 1.3 of the
 [road to 1.5](roadmap.md#15-sound). Save v26, Journey schema and content stay unchanged.
 
 ## Goal
@@ -117,7 +117,8 @@ not change, except the Clouds introduction with the MT-32 (Part A, item 6).
 5. **Voice level.** `canmus` does not initialize the card mixer, so with the Canvas set in
    `XEEN.CFG` voices may be 24 dB louder than with other devices. MIDI cannot show this:
    capture the audio of a known voice, or the mixer's writes and initial state, in DOSBox.
-   Bring it to the maintainer if fidelity and consistency disagree.
+   The maintainer chose consistent voice levels (2026-12-28). Use the ordinary
+   digital-port mixer initialization even with the Canvas configured.
 
 Without the ROMs only step 1 is done; Part C goes ahead and the maintainer decides whether
 1.3 waits for the Canvas.
@@ -151,7 +152,7 @@ Wave Blaster upload does. Report before implementing anything.
 - For each ordered pair of devices, a switch in mid-song keeps the position on both clocks
   and leaves no hanging note. The old device plays until the new one is ready; the join is
   at most 20 ms. FM and MT-32 take over within one second on the development PC, apart from
-  a fade in progress. Part B sets the Canvas limit from its trial.
+  a fade in progress. The Canvas limit is three seconds on the development PC, based on the single-core trial and measured handovers.
 - The same holds during a fade, both World ending waits, an effect, a voice and CD speech;
   with Music off in both ways; with a song change or Music On during preparation; after a
   long song history; and on the title, in an introduction and in an entrance scene.
@@ -170,8 +171,11 @@ Wave Blaster upload does. Report before implementing anything.
   diagnostics, setup and launcher show the device really in use.
 - `canmus` messages match the DOSBox capture; `ibmmus` timer writes match its analysis.
 - The deviations are recorded in `original-quirks.md` and `scummvm-differences.md`.
-- Both complete suites pass. One play-test at the end covers what only listening settles:
-  the joins, the balance between devices and the Steam Deck's load.
+- Listen to private renders of the joins, effects and speech over music. Compare them
+  with available DOS recordings and measure gaps, levels and clipping separately.
+- Both complete suites pass. One maintainer play-test at the end checks the controls
+  and playback on the PC. The maintainer deferred the physical Steam Deck load
+  check to another occasion (2026-12-28).
 
 ## Out of scope
 

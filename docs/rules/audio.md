@@ -808,9 +808,14 @@ until the old callback has joined. A 48 kHz real-converter witness sweeps
 ### SDL resampler rate limitation
 
 **Known limitation retained by maintainer decision, 2026-10-22:** SDL 2.32's
-resampler makes FM about 0.066% fast at 48 kHz (0.036% at 44.1 kHz) and CD
-about 0.050% fast at 48 kHz. This is unchanged since M82 and inaudible.
-The 512-frame refills remain; a bounded converter is a possible later fix.
+resampler advances in whole packets. With 512-frame refills, the measured
+FM rate is about 0.131% fast at 48 kHz and 0.138% fast at 44.1 kHz. CD is
+about 0.050% fast at 48 kHz. The earlier FM estimates assumed one refill
+per packet. When downsampling, [SDL 2.32.10](https://github.com/libsdl-org/SDL/blob/release-2.32.10/src/audio/SDL_audiocvt.c#L1293)
+stages a larger input before rounding the output frame count down.
+For example 531 native FM frames yield 512 frames at 48 kHz.
+`SdlAudioStream::advanceTime` counts that native time at handover.
+The converter and the speed of uninterrupted playback remain unchanged.
 Logical deadlines, gameplay timing, RNG and saves remain independent of output.
 
 ## CD disc addressing and boundary failures
@@ -1333,10 +1338,8 @@ the mono OPL drivers; Part B implements rolmus using mt32emu and the player's
 ROMs. Deferred devices use the approved null-driver restriction. Calibrated original
 program evidence is **DOS static, high**; captures and the matching emulator
 source are explicitly **DOSBox reference evidence**, not measurements of
-physical cards. Detailed offsets, hashes, captures and analysis are retained
-under `D:/Projetos/MModern/MModern-re/m94/` in `findings-0a.md`,
-`findings-0b.md`, `findings-0c.md` and `analysis-0c/`. The ScummVM pin remains
-the revision in [dependencies](../dependencies.md).
+physical cards. The M94 captures remain private. The ScummVM pin is in
+[dependencies](../dependencies.md).
 
 ### Configuration, resources and program boundaries
 
@@ -1473,7 +1476,7 @@ model stays unchanged. These are playback and
 logical-busy durations, separate from waveform equivalence; the capture
 publication bound cannot establish allocation-specific continuation.
 
-**Approved temporary restriction, 2026-10-27:** deferred music 5/7/8/9 and
+**Approved temporary restriction, 2026-10-27:** deferred music 8/9 (also 5/7 before M125) and
 digital 1/2/5/8/9 behave exactly as nullmus/nullsnd, except EXE digital 9's
 notice/title return. They are silent, have no driver busy/fade/load waits of
 their own, retain the fixed BIOS rate and issue one standard "not supported
@@ -1487,6 +1490,60 @@ Efx gates sample starts, stops and queries. Entrance captions test Efx off
 or digital id<2, not whether speech is actually audible. Speech controls
 CD cue starts independently of the digital driver; nullsnd does not remove
 CD narration or its waits. Text controls NPC body/face presentation separately.
+
+### Sound Canvas and PC speaker
+
+**DOS static, high.** INTRO `canmus` uses the MPU command and data routines
+at `0x4fe/0x55d`. The IRQ at `0x5b6` dispatches music and effects through
+`0x17b/0x19b`. As in `rolmus`, music due on this tick takes precedence
+over effects and postprocessing. Unlike `rolmus`, it uses the final patch
+byte, sends CC7 (selector 1), forwards controller pairs and resets banks at
+a song loop. A start sends a model-16 reset (`0x352`), while in-stream
+uploads use model 42 (`0x785`). Init sends CC7 to channels 12 down through
+2, then repeats channel 8 because BL is FF at `0x47d`. Effects start at
+`0x244` (table `0x9ed`). The fade at `0x929` skips index 8 and stops
+when every other cached volume is below two or the counter runs out.
+
+**DOSBox Staging 0.83.0, 80,000 cycles/ms, intelligent MPU, raw MIDI.**
+The private `canmus.mid` contains Darkside startup, the NWC effects, volume
+95, the alternate JVC theme, Escape, shutdown and the DAT title. The
+comparison covers 1,069 messages including SysEx, in order. This checks
+the commands, not physical hardware timing. The adapter runs a single
+[SC-55 Mk I v1.21](../dependencies.md#sound-canvas-backend) at 64 kHz.
+With the installed SB16, mixer flag on and MIDI output disabled, the first
+digital dragon sound peaked at 18,043 for Canvas and 1,138 for MT-32 and
+speaker. MMModern [equalizes the voice setting](../original-quirks.md#dev-live-sound).
+
+**DOS static, high.** `ibmmus` returns zero at `0x11` for music queries.
+Effects 0 through 70 index the table at `0x14b5`. The byte before the
+target selects the type. IDs 7 through 10 cannot interrupt an active effect.
+Types 0 and 1 program one-shot pulses with variable IRQ intervals
+(`0x1301..0x13be`). Type 2 computes pairs of PIT divisors and delays.
+Type 3 copies pairs. Both run at divisor 1193 with optional 16-step
+modulation (`0x13bf..0x14b4`). The idle PIT divisor is 16390.
+`XeenSpeaker` integrates the gate over each sample and removes DC. This
+models timer behavior. Loudness and the cabinet response are estimates.
+The [fixed clock exception](../original-quirks.md#dev-live-sound) keeps
+speaker interrupts off the game clock.
+
+**Quick switch.** The logical driver follows presentation time. The worker
+reconstructs the current composition with no prior effects. The callback
+accepts it between blocks at elapsed output time, excluding the previous
+converter's queued tail. A changed rate or music operation invalidates the
+preparation. A fade has to finish first. A held note can repeat its attack.
+The card, ports, CD and voice levels always come from the configuration.
+Only the new music driver applies the last volume command.
+
+**Other boards.** `wavemus` sends 33,920 bytes from `mt32.cbk` when
+the program supplies the extra segment (`0x258..0x272`). All 128 packets
+captured at startup matched the resource and the checksums in the
+[E-MU SoundEngine specification](https://www.hermannseib.com/english/soundeng.htm).
+Each is a 265-byte preset write, with 128 parameter words. The upload
+does not supply the board's samples. `tapmus` sends model 56 at `0x3a3`,
+also observed with the MPU in UART mode. A
+[contemporary report](https://www.worldradiohistory.com/Archive-All-Music/Electronic-Musician/1993/Electronic-Musician-1993-03.pdf#page=19)
+links the TAP-10 to the SC-7. Neither board has a verified matching
+synthesizer here. Both remain deferred.
 
 ### Clocks and the bounded MT-32 reference
 

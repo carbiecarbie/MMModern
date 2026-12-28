@@ -252,14 +252,30 @@ follows the system's default output, including a change while you play. If
 the output fails, the game shows one notice and goes on silently; if the
 device is removed, MMModern reopens the default one.
 
+Press **Ctrl+F11** or click **Sound** below **Interface** in the control
+panel to change how the music and effects sound. The name appears briefly
+over the picture. The current song continues, though a held note can sound
+its attack again. Digital effects, voices and CD speech keep playing.
+
+The order is stereo FM (Sound Blaster Pro), mono FM, MT-32, Sound Canvas
+and PC Speaker. Mono uses the AdLib, Sound Blaster or Pro Audio Spectrum
+you selected in setup, otherwise Sound Blaster. The switch skips devices
+without ROMs. The Canvas can take a couple of seconds to start. The last
+choice wins, even if you press again while it starts. **PC Speaker plays
+effects only.** Switch back to hear the song at its current position.
+
+MMModern remembers this choice in `window.ini`. Sound setup shows what is
+in use and lets you edit the underlying card settings. Saving or resetting
+them clears the quick choice. If a remembered device is unavailable at
+startup, the card settings apply.
+
 Use **Sound setup** in the launcher or the Linux setup screen to choose the
 music and speech devices from the original installer's lists. The devices
 MMModern can play come first, with Sound Blaster Pro music and Sound Blaster 16
 speech recommended, as the CD installs them. The others are listed under "No
 sound in MMModern yet": you can still choose one, but MMModern
 shows a notice and that device plays nothing. Avoid **Covox Sound Master 2** for
-speech: it also keeps the intros and endings from playing. AdLib, Sound Blaster, Pro Audio Spectrum and
-MT-32 music play.
+speech: it also keeps the intros and endings from playing.
 
 **Advanced** holds the original sound card settings (port, IRQ, DMA and volume).
 Most players can leave them alone. The volume setting and some port choices can
@@ -277,7 +293,12 @@ Version 0.20.1 and earlier expect 29 or 30 bytes. If your copy has a
 For MT-32 music, put your MT-32 1.07 control ROM and MT-32 PCM ROM, under
 any file names, in the `roms` folder of
 [MMModern's user folder](#where-mmmodern-keeps-its-files). MMModern includes
-no ROMs. The launcher reports whether it identified them.
+no ROMs. For **Sound Canvas**, put the five uncompressed **SC-55 Mk I
+v1.21** ROMs in that same folder. The two program chips are R15199778 and
+R15209363. The three wave chips are R15209276, R15209277 and R15209281.
+File names do not matter. Leave them directly in `roms/`, outside any ZIP
+or subfolder. Setup reports missing ROMs. Choosing a Roland device in
+setup without its ROMs leaves its music and effects silent.
 
 ## Saves
 
@@ -342,10 +363,10 @@ for your platform.
 | Inside it | Holds |
 | --- | --- |
 | `Saves/` | One subfolder for each different version of the game data, with its ten slots, `slot-0.mmsave` to `slot-9.mmsave`. Identical copies of the game share the same slots |
-| `window.ini` | Window mode and size, `aspect`, `controller`, `filter`, and the interface: `interface`, `damage_numbers` and `mouse_hints` |
+| `window.ini` | Quick sound choice (`music_device`), window mode and size, `aspect`, `controller`, `filter`, and the interface: `interface`, `damage_numbers` and `mouse_hints` |
 | `settings.ini` | The language choice, whether the Darkside intro was watched, and the wins |
 | `XEEN.CFG` | Your **Sound setup** choice |
-| `roms/` | Your MT-32 ROMs |
+| `roms/` | Your MT-32 and SC-55 ROMs |
 | `logs/` | `mmodern.log`, the log of the latest run, and `mmodern-previous.log`, the run before it |
 | `game-folder.txt` | The game folder the launcher or setup screen remembered |
 

@@ -277,6 +277,7 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           $env:PATH = $env:MMODERN_CI_PATH
           cmake --build build-rel
+          if (-not (Test-Path build-rel/sc55/SC55-NOTICE.txt)) { throw 'Missing SC-55 source and license notice' }
           # The EXCLUDE_FROM_ALL targets, so every documented target compiles;
           # CMakeLists.txt points here where it defines them.
           cmake --build build-rel --target mmodern_test_save mmodern_dos_export mmodern_m44_baseline_witness mmodern_m44_baseline_restart
@@ -499,6 +500,7 @@ jobs:
         run: |
           runuser -u builder -- bash -euo pipefail -c '
             cmake --build build-linux-rel
+            test -s build-linux-rel/sc55/SC55-NOTICE.txt
             # The EXCLUDE_FROM_ALL targets, so every documented target compiles;
             # CMakeLists.txt points here where it defines them.
             cmake --build build-linux-rel --target mmodern_test_save mmodern_dos_export mmodern_m44_baseline_witness mmodern_m44_baseline_restart'

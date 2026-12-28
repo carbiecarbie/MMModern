@@ -30,8 +30,9 @@ struct WindowPlacement {
 	InterfaceMode interfaceMode = InterfaceMode::Original;
 	// Options of the Enhanced interface; they do nothing in Original.
 	bool damageNumbers = true, mouseHints = true;
+	std::optional<unsigned> musicDevice{};
 	bool operator==(const WindowPlacement &other) const {
-		return fullscreen == other.fullscreen && width == other.width && height == other.height && aspect == other.aspect &&
+		return musicDevice == other.musicDevice && fullscreen == other.fullscreen && width == other.width && height == other.height && aspect == other.aspect &&
 			controller == other.controller && filter == other.filter && interfaceMode == other.interfaceMode &&
 			damageNumbers == other.damageNumbers && mouseHints == other.mouseHints;
 	}

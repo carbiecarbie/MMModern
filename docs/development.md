@@ -133,6 +133,9 @@ mmodern --inspect-events <game-directory> <map-id> [<x> <y> [north|east|south|we
   `MMODERN_PLAYER_DIR` is an absolute test override for the owned CFG and
   remembered launcher folder; `MMODERN_MT32_ROM_DIR` overrides report ROM
   inspection for tests, without selecting the game's ROM directory.
+  For an isolated play-test use absolute paths in `MMODERN_MUSIC_ROM_DIR`
+  for both Roland sets and `MMODERN_WINDOW_FILE` for the window settings.
+  These overrides do not redirect save slots.
 - `--language-setup` prints the language setting; with `--language` it writes
   it, keeping the folder when `--translation` is omitted. Russian is written
   only for a folder the translation check accepts.

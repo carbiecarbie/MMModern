@@ -201,7 +201,7 @@ void toggleKeys() {
 
 // Real production loop on the dummy video driver (display 1024x768).
 struct WindowRun {
-	unsigned stage = 0, acknowledgments = 0, actions = 0;
+	unsigned stage = 0, acknowledgments = 0, actions = 0, switches = 0;
 	SDL_Window *window = nullptr;
 	static void key(SDL_Keycode code, Uint16 modifiers = 0, Uint32 type = SDL_KEYDOWN, Uint8 repeat = 0) {
 		SDL_Event event{};
@@ -225,6 +225,7 @@ struct WindowRun {
 			if (std::holds_alternative<AcknowledgeAction>(action)) ++acknowledgments;
 			return std::nullopt;
 		};
+		handler.cycleSound = [&]{ ++switches; SdlWindow::showMusicDevice(2, "Sound Blaster"); };
 		const bool ok = SdlWindow().showInteractive(frame, title, handler, {}, [&]() -> std::optional<IndexedFrame> {
 			if (!window) {
 				for (Uint32 id = 1; id < 256 && !window; ++id)
@@ -586,6 +587,12 @@ void interfaceSwitch() {
 			expected.interfaceMode = InterfaceMode::Original;
 			check(SdlWindow::interfaceMode() == InterfaceMode::Original && readWindowPlacement(file) == expected, "the right Shift returns");
 			check(r.actions == 0, "Shift+F11 reached the game");
+			WindowRun::key(SDLK_F11, KMOD_LCTRL); WindowRun::key(SDLK_F11, KMOD_LCTRL, SDL_KEYDOWN, 1);
+			WindowRun::key(SDLK_F11, KMOD_LCTRL, SDL_KEYUP);
+			break;
+		case 3:
+			expected.musicDevice = 2;
+			check(!r.actions && r.switches == 1 && readWindowPlacement(file) == expected, "Ctrl+F11 changes sound only once");
 			WindowRun::quit();
 			break;
 		}
@@ -596,6 +603,13 @@ void interfaceSwitch() {
 	check(readWindowPlacement(file) == expected, "damage numbers alone");
 	SdlWindow::useMouseHints(false); expected.mouseHints = false;
 	check(readWindowPlacement(file) == expected, "mouse hints alone");
+	SdlWindow::rememberPlacement(file);
+	check(SdlWindow::musicDevice() == 2, "music preference lost after reload");
+	SdlWindow::rememberPlacement(file, false);
+	check(!SdlWindow::musicDevice(), "explicit CFG read the music override");
+	SdlWindow::showMusicDevice(3,"Sound Blaster Pro");
+	SdlWindow::useMouseHints(true);
+	check(readWindowPlacement(file).musicDevice == 2, "explicit CFG overwrote music preference");
 	SdlWindow::rememberPlacement(std::nullopt);
 	removeScratch(directory);
 	std::cout << "Interface key passed\n";

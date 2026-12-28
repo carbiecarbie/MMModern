@@ -25,6 +25,12 @@ public:
  ~XeenAudio();
  static std::shared_ptr<XeenAudio> installed(const GameInstallation &,XeenAssetSource &,std::uint64_t now,bool device=true,std::filesystem::path romDirectory={});
  unsigned deviceId() const;
+ unsigned selectedDevice() const;
+ unsigned cycleDevice();
+ // False if this choice cannot override the installed device.
+ bool selectDevice(unsigned);
+ void onDeviceFailure(std::function<void(unsigned)>);
+
  unsigned digitalDeviceId() const;
  bool hasDmaDigital() const;
  unsigned digitalDma() const;

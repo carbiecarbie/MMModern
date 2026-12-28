@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <vector>
 namespace mmodern {
 // DOS INTRO.CC promus, behavioral specification: docs/rules/audio.md.
@@ -30,6 +31,17 @@ public:
  void restartProgram();
  void midiTime(std::uint64_t now) noexcept {_midiNow=now;}
  void tick();
+ // Transfer only music. The receiving driver has just been constructed.
+ struct Position {
+  Bytes song;
+  std::uint64_t start=0;
+  bool playing=false;
+  std::optional<unsigned> volume;
+  std::uint64_t volumeTick=0;
+ };
+ void resume(const Position &,std::uint64_t tick);
+ void rebaseMidi(std::uint64_t ns) {_midiNow=_midiCursor=ns;}
+
  unsigned fadeSpeed() const {return _fadeSpeed;}
  unsigned fadePhase() const {return _fadePhase;}
  std::uint8_t mixerLevel() const {return _mixerLevel;}
@@ -85,7 +97,8 @@ private:
  void rolInit();void rolCommand(unsigned,unsigned);void rolEffect(unsigned);
  bool rolExecute(Stream &,bool);void rolPostprocess();void rolStop();
  void rolShort(unsigned,unsigned,unsigned,unsigned=3);
- void rolSysEx(const std::vector<std::uint8_t> &,std::size_t &,bool);
+ void rolSysEx(const std::vector<std::uint8_t> &,std::size_t &,bool,unsigned model=0x16);
+ void canvasVolume();void canvasBanks();void canvasSilence();
  void rolMpuUpdate();void rolMpuCommand(unsigned);void rolMpuData();
  void rolMpuReply(std::uint8_t);void rolMpuPoll(unsigned);
  unsigned rolNote(unsigned) const;void rolNoteOff(unsigned,unsigned);

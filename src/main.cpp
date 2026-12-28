@@ -157,6 +157,7 @@ static int runWithArguments(std::vector<std::string> arguments) {
   if(argc!=3)throw std::runtime_error("Usage: mmodern --diagnostics <game-dir>");
   std::cout<<mmodern::xeenDiagnostics(std::filesystem::u8path(arguments[2]),cfg,uiData.value_or(std::filesystem::path{}));return 0;
  }
+ const bool rememberMusic=playerTitle && !cfg;
  if(playerTitle) {
   std::cout<<mmodern::xeenDiagnostics(std::filesystem::u8path(arguments[1]),cfg,uiData.value_or(std::filesystem::path{}));
   cfg=mmodern::xeenPlayerCfg(cfg);
@@ -176,7 +177,7 @@ static int runWithArguments(std::vector<std::string> arguments) {
 		if(path==1) {
 			if(argc!=2 || std::string(argv[1]).empty()){newGameUsage();return 1;}
 			// Only normal play remembers the window mode and size between runs.
-			mmodern::SdlWindow::rememberPlacement(mmodern::windowPlacementFile());
+			mmodern::SdlWindow::rememberPlacement(mmodern::windowPlacementFile(),rememberMusic);
 			return application.run(std::filesystem::u8path(argv[1]));
 		}
 		bool valid = path < argc && std::string(argv[path]).size() &&

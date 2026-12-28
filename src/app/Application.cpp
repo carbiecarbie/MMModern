@@ -1,3 +1,4 @@
+#include "app/XeenPlayerSupport.h"
 #include "app/Application.h"
 #include "app/XeenAudio.h"
 #include "app/XeenTitleFlow.h"
@@ -408,7 +409,8 @@ int Application::gameplay(const std::filesystem::path &gameDirectory, XeenCamera
         if(!_program.audio) {
             // Developer entries start the DAT program here; a later title or
             // ending EXE start must reinitialize the driver.
-            _program.audio=XeenAudio::installed(*installation,assets,SdlWindow::presentationNanoseconds());
+            _program.audio=XeenAudio::installed(*installation,assets,SdlWindow::presentationNanoseconds(),true,xeenMusicRoms());
+            _program.audio->onDeviceFailure(xeenSoundFallback);
             _program.audio->constructionStartedProgram();
         }
         const XeenMapLoader maps;
@@ -603,6 +605,10 @@ int Application::gameplay(const std::filesystem::path &gameDirectory, XeenCamera
             presentation.switchInterface=[]{
                 SdlWindow::useInterfaceMode(SdlWindow::interfaceMode()==InterfaceMode::Enhanced?InterfaceMode::Original:InterfaceMode::Enhanced);
             };
+            if(_program.audio) {
+                presentation.soundDevice=[audio=_program.audio]{return audio->selectedDevice();};
+                presentation.switchSound=[audio=_program.audio]{xeenCycleSound(*audio);};
+            }
             presentation.panel=true;presentation.combat=combat;presentation.saveRestricted=restricted;
             presentation.saveable=saveable;presentation.currentSlot=current;presentation.currentName=name;
             if(services.saveUnavailable)presentation.saveUnavailable=services.saveUnavailable;

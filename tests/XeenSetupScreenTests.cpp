@@ -35,7 +35,7 @@ struct XeenSetupScreenTestAccess {
                     {"language", "English"},
                     {"saves.used-slots", "0"},
                     {"saves.folder", "/saves/world"}};
-        s._sound = {{"music.3.caption", "Sound Blaster Pro; played"},
+        s._sound = {{"active.music","Sound Blaster Pro"},{"music.3.caption", "Sound Blaster Pro; played"},
                     {"speech.1.caption", "Sound Blaster 16; played"},
                     {"music.3.music-port", "0x220,0x240"},
                     {"speech.1.digital-port", "0x220,0x240"},
@@ -56,7 +56,7 @@ struct XeenSetupScreenTestAccess {
                 else
                     cfg.digital = menu[i].id;
                 s._sound[prefix + ".caption"] =
-                    std::string(menu[i].caption) + "; " + xeenSoundStatus(cfg, music);
+                    (music?xeenSoundCaption(menu[i].id,true):menu[i].caption) + "; " + xeenSoundStatus(cfg, music);
                 s._sound[prefix + ".id"] = std::to_string(menu[i].id);
             }
         }
@@ -541,7 +541,7 @@ int main(int argc, char **argv) {
 #endif
         const std::uint64_t expected[] = {mainDigest, 16505137804929558265ULL,
             8930215273459613646ULL, 12098287078506398707ULL,
-            12020560654480869145ULL, 7128448451130753193ULL};
+            12020560654480869145ULL, 16168635389306908311ULL};
         for (std::size_t i = 0; i < pages.size(); ++i) {
             XeenSetupScreenTestAccess::fixture(s, pages[i].second);
             check(pageDigest(s.frame(), pages[i].second) == expected[i],

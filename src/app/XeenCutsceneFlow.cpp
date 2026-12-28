@@ -22,7 +22,7 @@ XeenCutsceneFlow::Services XeenCutsceneFlow::original(XeenAssetSource &assets,co
  s.audio=[&audio,retained,digital,selected](const auto &a,auto now) {
   using A=XeenCutscene::Audio;
   switch(a.kind) {
-   case A::Song:audio.requestSong(a.resource,*selected,0,now);audio.advance(now);break;
+   case A::Song:audio.requestSong(a.song(audio.deviceId()),*selected,0,now);audio.advance(now);break;
    case A::FadeSong:audio.fadeSong(a.value,now);break;
    case A::Fm:audio.effect(a.value,now);break;
    case A::RetainDigital:if(digital)(*retained)[a.resource]=audio.retainDigital(a.resource,*selected);break;

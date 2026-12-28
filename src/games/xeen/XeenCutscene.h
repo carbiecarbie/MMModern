@@ -30,6 +30,9 @@ struct XeenCutscene {
  struct Audio {
   enum Kind {Song,FadeSong,Fm,RetainDigital,Digital,StopDigital,Mixer} kind;
   std::string resource;unsigned value=0;
+  // Resolve the device at playback, even if it changed during the logo.
+  std::function<std::string(unsigned)> theme{};
+  std::string song(unsigned device) const {return theme?theme(device):resource;}
  };
  using Operation=std::variant<Raw,Compressed,PrepareCompressed,Palette,Restore,Store,Sprite,Merge,HorizontalMerge,Rotate,Scroll,Text,Level,Prepare,Load,Archive,Audio>;
  using Frame=std::vector<Operation>;

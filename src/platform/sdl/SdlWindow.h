@@ -24,7 +24,10 @@ public:
 	// Fullscreen and the windowed size carry over to every later window of this
 	// process. Normal play also loads and saves them in this file; without one
 	// (tests, developer entries) they are kept in memory only.
-	static void rememberPlacement(std::optional<std::filesystem::path> file);
+	static void rememberPlacement(std::optional<std::filesystem::path> file,bool music=true);
+    static std::optional<unsigned> musicDevice();
+    static void showMusicDevice(unsigned,const std::string &);
+    static void forgetMusicDevice(const std::filesystem::path &);
     // Developer entries use the host picture shape without persisting placement.
     static void useAspectSetting(const std::optional<std::filesystem::path> &file);
     // M115: turns the game controller option on or off for the next loop
@@ -50,6 +53,7 @@ public:
 		FrameUpdateHandler(Function function) : Function(std::move(function)) {}
 		// One identity per event batch/idle iteration, independent of elapsed time.
 		std::function<void(std::uint64_t)> beginCycle;
+        std::function<void()> cycleSound;
         std::function<std::optional<std::uint64_t>()> nextPresentationDeadline;
         std::function<std::uint64_t()> presentationClock;
 		std::function<bool()> frameCurrent;

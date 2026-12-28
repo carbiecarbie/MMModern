@@ -8,6 +8,7 @@ Check ((Get-MMGameWindowHandle ([pscustomobject]@{ HasExited=$true; MainWindowHa
 Check ((Get-MMGameWindowHandle ([pscustomobject]@{ HasExited=$false; MainWindowHandle=$null })) -eq [IntPtr]::Zero) 'Missing window is never passed to native activation'
 Check ((Get-MMGameWindowHandle ([pscustomobject]@{ HasExited=$false; MainWindowHandle=[IntPtr]123 })) -eq [IntPtr]123) 'Live game window handle'
 $env:MMODERN_PLAYER_DIR=Join-Path $TestRoot 'player files'
+$env:MMODERN_WINDOW_FILE=Join-Path $env:MMODERN_PLAYER_DIR 'window.ini'
 $env:MMODERN_LOG_FILE=Join-Path $TestRoot 'logs\mmodern.log'
 $env:MMODERN_MT32_ROM_DIR=$RomDir
 $env:MMODERN_SETTINGS_FILE=Join-Path $TestRoot 'settings.ini'
@@ -78,8 +79,8 @@ Check ($kept['language'] -eq 'English' -and $kept['language.translation'] -eq $m
 $rules=ConvertFrom-MMReport (Invoke-MMCommand $Exe @('--sound-setup',$GameDir))
 Check ($rules['speech.0.id'] -eq '6') 'PAS Alt writes digital 6'
 $music=@(Get-MMDeviceChoices $rules 'music')
-Check (($music | ForEach-Object Name) -join '|' -eq 'Adlib|Sound Blaster|Sound Blaster Pro|Pro-Audio Spectrum|Roland LAPC-1 / MT-32|None|PC Speaker|Roland Canvas / GS|Wave Blaster|Roland TAP-10') 'Music rows: played, None, then silent'
-Check ($music.Count -eq 10 -and @($music | Where-Object Silent).Count -eq 4) 'Every installer music row stays selectable'
+Check (($music | ForEach-Object Name) -join '|' -eq 'Adlib|PC Speaker (effects only)|Sound Blaster|Sound Blaster Pro|Pro-Audio Spectrum|Roland Canvas / GS|Roland LAPC-1 / MT-32|None|Wave Blaster|Roland TAP-10') 'Music rows: played, None, then silent'
+Check ($music.Count -eq 10 -and @($music | Where-Object Silent).Count -eq 2) 'Every installer music row stays selectable'
 Check (($music | Where-Object Recommended).Label -eq 'Sound Blaster Pro (recommended)') 'Recommended music'
 Check (($music | Where-Object Id -eq '4').Label -eq 'Roland LAPC-1 / MT-32 (needs MT-32 ROMs)') 'MT-32 names its ROMs'
 $speech=@(Get-MMDeviceChoices $rules 'speech')
@@ -93,6 +94,15 @@ Check ($silentSpeech -like 'MMModern does not play*not hear its voices and digit
 Check ((Get-MMDeviceHint ($speech | Where-Object Name -eq 'Covox Sound Master 2') 'speech' $true) -eq "$silentSpeech The intros and endings do not play either.") 'Covox hint names the intros and endings'
 Check ($rules['music.0.music-port'] -eq '0x220,0x230,0x240,0x250,0x320,0x330,0x340,0x350') 'TAP-10 port list'
 [void](Invoke-MMCommand $Exe @('--sound-setup',$GameDir,'--speech','9','--music','8','--digital-port','0x220','--irq','7','--dma','1','--volume','1'))
+$windowFile=Join-Path $env:MMODERN_PLAYER_DIR 'window.ini'
+[IO.File]::WriteAllText($windowFile,"music_device=2`ninterface=enhanced`n")
+$quick=ConvertFrom-MMReport (Invoke-MMCommand $Exe @('--diagnostics',$GameDir))
+$quickSetup=ConvertFrom-MMReport (Invoke-MMCommand $Exe @('--sound-setup',$GameDir))
+Check ($quick['sound.music'] -eq 'Sound Blaster; played' -and $quickSetup['active.music'] -eq 'Sound Blaster' -and $quickSetup['current.music'] -eq '8') 'Quick switch hides configured device'
+$explicitMusic=ConvertFrom-MMReport (Invoke-MMCommand $Exe @('--diagnostics',$GameDir,'--xeen-cfg',(Join-Path $GameDir 'WORLD\XEEN.CFG')))
+Check ($explicitMusic['sound.music'] -eq 'Sound Blaster Pro; played') 'Explicit configuration used quick switch'
+[void](Invoke-MMCommand $Exe @('--sound-setup',$GameDir,'--speech','9','--music','8','--digital-port','0x220','--irq','7','--dma','1','--volume','1'))
+Check ((Get-Content $windowFile -Raw) -notmatch 'music_device=' -and (Get-Content $windowFile -Raw) -match 'interface=enhanced') 'Sound setup clears only the music choice'
 $mt32=ConvertFrom-MMReport (Invoke-MMCommand $Exe @('--diagnostics',$GameDir))
 Check ($mt32['cfg.source'] -eq 'owned' -and $mt32['sound.music'] -eq 'Roland LAPC-1 / MT-32; played') 'Owned MT-32'
 $override=ConvertFrom-MMReport (Invoke-MMCommand $Exe @('--diagnostics',$GameDir,'--xeen-cfg',(Join-Path $GameDir 'WORLD\XEEN.CFG')))
@@ -117,10 +127,10 @@ function Run-Player([string]$Folder,[string[]]$Overrides=@(),[string]$Program=$P
 $started=Run-Player $GameDir -Program $StartupExe
 Check ($started.Code -eq 0 -and $started.Text.Contains('Player entry reached Vertigo (17,4) West')) ("Player entry failed: " + $started.Text)
 $player=Run-Player $GameDir
-Check ($player.Text -match 'Music device 7: not supported yet') 'Player audio read owned CFG'
+Check ($player.Text.Contains('sound.music: PC Speaker (effects only); played') -and $player.Text -notmatch 'Music device 7: not supported yet') 'Player audio read owned CFG'
 $log=Get-Content -LiteralPath $env:MMODERN_LOG_FILE -Raw
 Check ($log -match 'date: ' -and $log -match 'version: MMModern ' -and $log -match 'cfg.source: owned') 'Log header'
-Check ($log -match 'Music device 7: not supported yet') 'Diagnostic also logged'
+Check ($log.Contains('sound.music: PC Speaker (effects only); played')) 'Diagnostic also logged'
 Check (-not $log.Contains($env:USERPROFILE)) 'Log profile redaction'
 $failure=Run-Player (Join-Path $TestRoot 'missing game')
 Check ($failure.Code -ne 0) 'Missing player folder fails'

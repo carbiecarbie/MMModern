@@ -57,7 +57,8 @@ constexpr Uint32 lostClickSource = SDL_TOUCH_MOUSEID - 1;
 struct PlacementMemory {
 	WindowPlacement placement, saved;
 	std::optional<std::filesystem::path> file;
-	bool loaded = false;
+	bool loaded = false, rememberMusic = false;
+	std::string soundLabel;
 };
 PlacementMemory &placementMemory() {
 	static PlacementMemory memory;
@@ -370,6 +371,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
 	} resources;
 	SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
 	auto &placement = placementMemory();
+    placement.soundLabel.clear();
 	if (placement.file && !placement.loaded) placement.placement = placement.saved = readWindowPlacement(*placement.file);
 	placement.loaded = true;
 	// M115: SDL's game controller subsystem only while the option is on.
@@ -635,6 +637,12 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         } catch (const std::exception &error) {
             closeHint();
             std::cerr << "Hint ended: " << error.what() << '\n';
+        }
+        if (!placement.soundLabel.empty()) {
+            labelImage=pictureFilterLabelImage(placement.soundLabel);
+            placement.soundLabel.clear();
+            createLabelTexture();
+            labelUntil=PresentationClock::checkedAdd(hostNow(),labelDuration);
         }
         if (labelUntil && hostNow() >= *labelUntil) labelUntil.reset();
         if (labelUntil && resources.label)
@@ -1215,6 +1223,10 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
                 labelUntil=PresentationClock::checkedAdd(hostNow(),labelDuration);
                 publishContext(contextFor(presentedFrame));
             }
+            return;
+        }
+        if(event.type==SDL_KEYDOWN && event.key.keysym.sym==SDLK_F11 && (event.key.keysym.mod & KMOD_CTRL)) {
+            if(!event.key.repeat && handler.cycleSound)handler.cycleSound();
             return;
         }
         // M116 opt-in picture filter (approved deviation dev-picture-filter):
@@ -1887,7 +1899,28 @@ std::uint64_t SdlWindow::presentationNanoseconds() {
     return seconds*1000000000+(remainder*1000000000)/frequency;
 }
 
-void SdlWindow::rememberPlacement(std::optional<std::filesystem::path> file) {
+std::optional<unsigned> SdlWindow::musicDevice() {
+    return placementMemory().rememberMusic ? loadedPlacement().musicDevice : std::nullopt;
+}
+void SdlWindow::showMusicDevice(unsigned id,const std::string &name) {
+    auto &memory=placementMemory();
+    memory.soundLabel="Sound: "+name;
+    if(memory.rememberMusic){
+        auto &choice=loadedPlacement().musicDevice;
+        if(id>=1 && id<=7)choice=id;else choice.reset();
+        savePlacement();
+    }
+}
+void SdlWindow::forgetMusicDevice(const std::filesystem::path &path) {
+    auto &memory=placementMemory();
+    if(memory.file==path && memory.loaded) {
+        memory.placement.musicDevice.reset();
+        memory.saved.musicDevice.reset();
+    }
+}
+void SdlWindow::rememberPlacement(std::optional<std::filesystem::path> file,bool music) {
+    placementMemory().soundLabel.clear();
+    placementMemory().rememberMusic=music && file.has_value();
 	auto &memory = placementMemory();
 	memory.file = std::move(file);
 	memory.loaded = false;

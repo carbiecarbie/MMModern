@@ -63,7 +63,7 @@ XeenCutscene XeenCutscene::darkside(const XeenCutsceneData &data,const XeenCutsc
  auto &nwcHold=add("NWC final hold",{},[](const Context &)->Frame{return {};},1,10);nwcHold.reset=R::Previous;nwcHold.pollAfterHold=true;
  fade("JVC fade out",false,8,{A{A::Mixer,{},95},Store{"nwc-final"},Raw{name(D::Jvc)},Store{"jvc"},Restore{"nwc-final"}});
  add("JVC",{},[](const Context &)->Frame{return {Restore{"jvc"},Level{0}};});
- fade("JVC fade in",true,4,{path==DarksidePath::Full?A{A::Song,d->darkside.theme(d->musicDevice)}:A{A::FadeSong,{},0}});
+ fade("JVC fade in",true,4,{path==DarksidePath::Full?A{A::Song,d->darkside.theme(d->musicDevice),0,[d](unsigned id){return d->darkside.theme(id);}}:A{A::FadeSong,{},0}});
  Frame loading{Raw{name(D::PyramidRaw2)},Store{"pyr0"},Raw{name(D::PyramidRaw3)},Store{"pyr1"}};
  for(auto r:{D::Title,D::PyramidTop,D::Pyramid})loading.push_back(Prepare{name(r)});
  for(auto r:{D::Pharaoh1a,D::Pharaoh1b})loading.push_back(A{A::RetainDigital,name(r)});

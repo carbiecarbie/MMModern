@@ -188,7 +188,8 @@ void whole(const GameInstallation &installation,XeenAssetSource &assets,const Xe
  std::vector<unsigned> effects;unsigned songs=0;bool fade50=false,fade0=false;
  for(const auto &r:run.requests) {
   if(r.kind==XeenCutscene::Audio::Fm)effects.push_back(r.value);
-  if(r.kind==XeenCutscene::Audio::Song){++songs;check(r.resource==data.resources[XeenCutsceneData::Song],"CD promus song choice");}
+  if(r.kind==XeenCutscene::Audio::Song){++songs;check(r.resource==data.resources[XeenCutsceneData::Song],"CD promus song choice");
+   check(r.song(4)=="bigtheme.m" && r.song(5)=="cantheme.m" && r.song(9)=="mm4theme.m" && r.song(3)==r.resource,"Clouds live device selection");}
   if(r.kind==XeenCutscene::Audio::FadeSong){fade50|=r.value==50;fade0|=r.value==0;}
  }
  check(effects==std::vector<unsigned>{1,0,3,3,2,52,0} && songs==1 && fade50 && fade0,"FM/song request order");
@@ -245,7 +246,7 @@ int main(int argc,char **argv) {try {
  std::vector<unsigned> levels;for(const auto &a:dark.requests)if(a.kind==XeenCutscene::Audio::Mixer)levels.push_back(a.value);
  check(levels==std::vector<unsigned>{95,48,95},"Darkside mixer sequence");
  std::vector<unsigned> effects,commands;std::vector<std::string> songs;
- for(const auto &a:dark.requests){if(a.kind==XeenCutscene::Audio::Fm)effects.push_back(a.value);if(a.kind==XeenCutscene::Audio::FadeSong)commands.push_back(a.value);if(a.kind==XeenCutscene::Audio::Song)songs.push_back(a.resource);}
+ for(const auto &a:dark.requests){if(a.kind==XeenCutscene::Audio::Fm)effects.push_back(a.value);if(a.kind==XeenCutscene::Audio::FadeSong)commands.push_back(a.value);if(a.kind==XeenCutscene::Audio::Song){songs.push_back(a.song(data.musicDevice));check(a.song(5)=="cantheme.m" && a.song(9)=="cantheme.m" && a.song(4)=="bigtheme.m","Darkside live device selection");}}
  check(effects==std::vector<unsigned>{1,40,0,3,3,2,8,7,8,7,8,7,8,7,8,7,8,42,0,42,0,42,0,42,0,42,0,42,0,43,43,0,43,43,43,0,60,60,0},"Darkside FM request order");
  check(commands==std::vector<unsigned>{16,0} && songs==std::vector<std::string>{data.darkside.theme(data.musicDevice)},"Darkside song request order");
  check(std::count_if(dark.trace.begin(),dark.trace.end(),[](const auto &e){return e.segment=="fall fade out" && e.event=="flip";})==7,"Darkside fade step 24 endpoints");

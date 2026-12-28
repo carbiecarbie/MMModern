@@ -10,7 +10,7 @@ namespace mmodern {
 // the audio callback. An empty override uses the roms folder of the player's user folder.
 class XeenMt32 {
 public:
- struct RomStatus {std::filesystem::path directory;std::string control,pcm;};
+ struct RomStatus {std::filesystem::path directory;std::string control,pcm;bool available() const {return control.find("identified")==0 && pcm.find("identified")==0;}};
  static RomStatus identify(const std::filesystem::path &romDirectory={});
  explicit XeenMt32(const std::filesystem::path &romDirectory={});
  ~XeenMt32();

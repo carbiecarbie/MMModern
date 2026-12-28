@@ -17,6 +17,8 @@ public:
  // Callback must be stopped. Recreate conversion; discard its small queued tail.
  bool reconfigure(int outputRate);
  void clear();
+ // Native playback time of the converted frames actually delivered.
+ std::uint64_t advanceTime(std::size_t outputFrames);
  void pull(const Source &,std::int16_t *stereo,std::size_t frames);
 private:
  struct Impl;std::unique_ptr<Impl> _impl;
