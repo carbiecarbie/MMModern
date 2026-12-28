@@ -280,6 +280,12 @@ void nativeControllerRow(XeenSetupScreen &screen, const fs::path &scratch) {
             SDL_PushEvent(&key);
             key.type = SDL_KEYUP;
             SDL_PushEvent(&key);
+            // M127: so does Alt+F11 with smooth turning.
+            key.key.keysym.mod = KMOD_LALT;
+            key.type = SDL_KEYDOWN;
+            SDL_PushEvent(&key);
+            key.type = SDL_KEYUP;
+            SDL_PushEvent(&key);
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(300));
         while (window && step.waiting()) {
@@ -300,11 +306,13 @@ void nativeControllerRow(XeenSetupScreen &screen, const fs::path &scratch) {
     expected.controller = true;
     expected.filter = PictureFilter::CrtVga;
     expected.interfaceMode = InterfaceMode::Enhanced;
+    expected.smoothTurning = true;
     const auto after = readWindowPlacement(file);
     check(after == expected, ("the controller row changed more than the controller key: " + formatWindowPlacement(after)).c_str());
     SdlWindow::useControllerSetting(false);
     SdlWindow::usePictureFilter(PictureFilter::Off);
     SdlWindow::rememberPlacement(std::nullopt);
+    SdlWindow::useSmoothTurning(false);
     std::cout << "Setup screen controller row passed" << std::endl;
 }
 #endif

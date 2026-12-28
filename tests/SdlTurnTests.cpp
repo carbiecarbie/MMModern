@@ -178,15 +178,26 @@ void filtered() {
     SDL_DestroyTexture(texture);
 }
 
+void altF11() {
+    SDL_Event e{};
+    e.type = SDL_KEYDOWN; e.key.keysym.sym = SDLK_F11; e.key.keysym.mod = KMOD_LALT; SDL_PushEvent(&e);
+    e.type = SDL_KEYUP; SDL_PushEvent(&e);
+}
+
 // The window in real time: a turn's pictures are not cycles of the game, and the
 // original picture is on the screen before the window waits for the next one.
-void window(bool smooth, bool filtered) {
+// Every frame carries its view; only the setting decides. Alt+F11 can change it
+// right before the turn, and stop a turn halfway. Returns whether the picture was
+// looked at in time, which a busy computer can prevent.
+bool window(bool smooth, bool filtered, bool switched = false, bool stopped = false) {
+    SdlWindow::useSmoothTurning(smooth != switched);
     const auto now = [] { return SdlWindow::presentationNanoseconds(); };
     constexpr std::uint64_t rest = 400 * ms;
     unsigned presented = 0, cycles = 0, actions = 0, moving = 0;
     std::uint64_t turned = 0, deadline = now() + 200 * ms;
     bool pressed = false, ended = false;
-    const auto picture = [&](const IndexedFrame &f) { auto out = f; if (!smooth) out.scene.reset(); return out; };
+    unsigned still = 0, off = 0;
+    const auto picture = [](const IndexedFrame &f) { return f; };
     const auto shown = [](int x) {
         SDL_Renderer *renderer = nullptr;
         for (Uint32 id = 1; id < 64 && !renderer; ++id) if (SDL_Window *found = SDL_GetWindowFromID(id)) renderer = SDL_GetRenderer(found);
@@ -210,13 +221,23 @@ void window(bool smooth, bool filtered) {
         SDL_Event e{};
         if (!pressed && now() >= deadline) {
             pressed = true;
+            if (switched) altF11();
             e.type = SDL_KEYDOWN; e.key.keysym.sym = SDLK_RIGHT; SDL_PushEvent(&e); e.type = SDL_KEYUP; SDL_PushEvent(&e);
             // One event halfway wakes the window, as moving the mouse would.
             deadline = now() + 1000 * ms;
-            timer = SDL_AddTimer(55, [](Uint32, void *) -> Uint32 { SDL_Event wake{}; wake.type = SDL_USEREVENT; SDL_PushEvent(&wake); return 0; }, nullptr);
+            timer = stopped ? SDL_AddTimer(45, [](Uint32 interval, void *) -> Uint32 {
+                    if (interval == 45) { altF11(); return 25; }
+                    SDL_Event wake{}; wake.type = SDL_USEREVENT; SDL_PushEvent(&wake); return 0;
+                }, nullptr) :
+                SDL_AddTimer(55, [](Uint32, void *) -> Uint32 { SDL_Event wake{}; wake.type = SDL_USEREVENT; SDL_PushEvent(&wake); return 0; }, nullptr);
         } else if (turned && !ended) {
             const auto passed = now() - turned;
-            if (passed > 30 * ms && passed < 80 * ms && !filtered) {
+            // The first cycle after the switch still has the picture before it.
+            if (stopped && !SdlWindow::smoothTurning() && ++off > 1 && passed < 100 * ms) {
+                ++still;
+                check(shown(40) == 1 && shown(190) == 1, "switching it off ends the turn");
+            }
+            if (!stopped && passed > 30 * ms && passed < 80 * ms && !filtered) {
                 ++moving;
                 check(shown(40) == (smooth ? 0 : 1) && shown(190) == 1, "halfway the window shows both views");
             }
@@ -230,10 +251,16 @@ void window(bool smooth, bool filtered) {
     });
     SDL_RemoveTimer(timer);
     check(ok && actions == 1 && ended, "the window turns once");
+    check(SdlWindow::smoothTurning() == (smooth && !stopped), "Alt+F11 changes the setting");
     // The turn, the key's release, the event halfway and the deadline.
-    check(cycles <= 8 && presented <= 8, "a turn's pictures run no cycle of the game: " + std::to_string(cycles));
+    check(cycles <= 8u + 2 * stopped && presented <= 8u + 2 * stopped, "a turn's pictures run no cycle of the game: " + std::to_string(cycles));
     std::cout << (smooth ? "smooth" : "original") << (filtered ? ", filtered" : "") << ": " << cycles << " cycles, " << presented
-        << " presented, " << moving << " looked at halfway\n";
+        << " presented, " << moving << " looked at halfway, " << still << " after stopping\n";
+    return filtered || (stopped ? still : moving);
+}
+void seen(bool smooth, bool switched, bool stopped) {
+    for (int attempt = 0; attempt < 5; ++attempt) if (window(smooth, false, switched, stopped)) return;
+    throw std::runtime_error("the turn was never looked at in time");
 }
 }
 int main(int, char **) {
@@ -244,8 +271,14 @@ int main(int, char **) {
         pictures(); changes(); heldTurns(); filtered();
         for (const auto filter : {PictureFilter::Off, PictureFilter::CrtVga}) {
             SdlWindow::usePictureFilter(filter);
-            for (const bool smooth : {false, true}) window(smooth, filter != PictureFilter::Off);
+            for (const bool smooth : {false, true}) {
+                if (filter == PictureFilter::Off) seen(smooth, false, false);
+                else window(smooth, true);
+            }
         }
+        SdlWindow::usePictureFilter(PictureFilter::Off);
+        for (const bool smooth : {false, true}) seen(smooth, true, false);
+        seen(true, false, true);
         SDL_Quit();
         std::cout << "Smooth turning passed\n";
         return 0;

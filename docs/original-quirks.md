@@ -1084,6 +1084,9 @@ stays documented here and in the plan that implements it.
   pictures in which both views rotate like the corner of a room (`SdlTurn`). The game
   draws the same frames at the same times and accepts input as before; at rest only the
   original picture is shown. Walking, strafing, monsters and spells are not smoothed.
+  Alt+F11 and the Turning line of the control panel switch it during play, with no
+  gameplay pass. The composer keeps the view without the interface in either state, so
+  the first turn after the switch already rotates; the picture is the same.
   **ScummVM:** the pin also changes the view in one step and has no such option.
 - <a id="dev-controller"></a> **Game controllers are an opt-in input**
   (maintainer, 2026-11-09). The original has no joystick or gamepad support,

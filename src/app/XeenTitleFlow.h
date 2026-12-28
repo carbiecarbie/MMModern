@@ -38,6 +38,8 @@ public:
   std::function<void()> switchInterface;
   std::function<unsigned()> soundDevice;
   std::function<void()> switchSound;
+  std::function<bool()> smoothTurning; // M127 (dev-smooth-turning).
+  std::function<void()> switchTurning;
  };
  enum class Screen { Menu, Background, Other, Credits, NewSlots, LoadSlots, Overwrite, Name, Difficulty, Notice, PublicationFailure, Panel, SaveSlots, Quit, Wizard, SavedNotice };
  explicit XeenTitleFlow(Services services);
@@ -110,9 +112,9 @@ private:
  std::shared_ptr<const EnhancedControls> _controls; // Of this screen and palette.
  std::optional<Screen> _controlsScreen;
  std::array<std::uint8_t,768> _controlsPalette{};
- bool _interfaceLine=false; // The panel on screen has the Interface line,
- unsigned _panelDevice=0;
- bool _panelEnhanced=false; // and it says Enhanced.
+ bool _interfaceLine=false; // The panel on screen has the Interface, Sound and
+ unsigned _panelDevice=0;   // Turning lines, and what they say.
+ bool _panelEnhanced=false,_panelSmooth=false;
  IndexedFrame _frame;
  IndexedFrame::Presentation _inputFrame;
  std::vector<XeenSessionEntry::Kind> endingRows() const;

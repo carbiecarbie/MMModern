@@ -53,7 +53,7 @@ A few extras are there if you want them:
 - Play with a [game controller][pad].
 - Give the picture the look of an old monitor with two [monitor filters][display].
   Press **F11** while playing to switch them.
-- Turn on [smooth turning][turning] to see the view rotate when the party turns.
+- Turn on [smooth turning][turning] to see the view rotate when the party turns. Press **Alt+F11** while playing to switch it.
 - Press **Ctrl+F11** to change [sound devices][sound] during play. The MT-32 and Sound Canvas use your own ROMs.
 - Play in Russian with a separate [fan translation][russian].
 

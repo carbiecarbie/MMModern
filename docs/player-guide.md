@@ -253,8 +253,10 @@ room. Only the picture changes: the game keeps its speed, and walking, monsters
 and spells move as in the original. It works in both interfaces and with the
 picture filters.
 
-It is off by default. Turn it on in the Windows launcher or in the Linux setup
-screen, or set `smooth_turning=on` in `window.ini`.
+It is off by default. While playing, press **Alt+F11** or click **Turning** below
+**Sound** in the control panel to switch between Smooth and Original. You can also
+choose it in the Windows launcher or in the Linux setup screen, or set
+`smooth_turning=on` in `window.ini`. The choice is kept for the next time.
 
 ## Sound
 

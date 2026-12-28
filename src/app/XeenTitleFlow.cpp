@@ -159,10 +159,10 @@ std::vector<XeenSessionEntry::Kind> XeenTitleFlow::endingRows() const {
  }
  return rows;
 }
-// Open the panel just above the name of the game for the two host options.
+// Open the panel just above the name of the game for the three host options.
 namespace {
-constexpr unsigned kInterfaceKey=1100,kSoundKey=1101; // No keyboard sends these.
-constexpr int kPanelUp=24,kPanelDown=15,kPanelBottom=22,kInterfaceLeft=94,kInterfaceRight=238,kInterfaceGap=4;
+constexpr unsigned kInterfaceKey=1100,kSoundKey=1101,kTurningKey=1102; // No keyboard sends these.
+constexpr int kPanelUp=24,kPanelDown=28,kPanelBottom=28,kPanelRow=15,kInterfaceLeft=94,kInterfaceRight=238,kInterfaceGap=4;
 std::string panelDevice(XeenLanguage language,unsigned id) {
  using T=XeenEnhancedText;
  if(id==4)return "MT-32";
@@ -213,8 +213,10 @@ DialogInput XeenTitleFlow::dialog() const {
    for(auto &hit:input.hits){hit.top-=kPanelUp;hit.bottom-=kPanelUp;hit.button->y-=kPanelUp;}
    const int top=panelOpening(_services.text)-kPanelUp+3;
    const auto line=interfaceLine(_services.text,_services.font);
-   input.hits.push_back({line.left,top,line.right,top+12,kInterfaceKey,std::nullopt});
-   input.hits.push_back({line.left,top+18,line.right,top+30,kSoundKey,std::nullopt});
+   int row=top;
+   for(const unsigned key:{kInterfaceKey,kSoundKey,kTurningKey}) {
+    input.hits.push_back({line.left,row,line.right,row+12,key,std::nullopt});row+=kPanelRow;
+   }
   }
  } else if(_screen==Screen::NewSlots || _screen==Screen::LoadSlots || _screen==Screen::SaveSlots) {
   const auto &buttons=_services.text.buttons("CHOOSER");
@@ -261,16 +263,20 @@ IndexedFrame XeenTitleFlow::drawInterfacePanel(const IndexedFrame &base,const In
   "\x03" "c"+place((hit.left+hit.right)/2-inner.left,hit.top+2-inner.top)+(lit?color==std::string_view::npos?"":std::string(on.substr(color,3)):"\f11")+
   value,outer,inner,false,false);
  };
- row(hits[hits.size()-2],XeenEnhancedText::Interface,
+ row(hits[hits.size()-3],XeenEnhancedText::Interface,
   xeenEnhancedText(dos.language(),_panelEnhanced?XeenEnhancedText::Enhanced:XeenEnhancedText::Original),_panelEnhanced);
- row(hits.back(),XeenEnhancedText::Sound,panelDevice(dos.language(),_panelDevice),true);
+ row(hits[hits.size()-2],XeenEnhancedText::Sound,panelDevice(dos.language(),_panelDevice),true);
+ row(hits.back(),XeenEnhancedText::Turning,
+  xeenEnhancedText(dos.language(),_panelSmooth?XeenEnhancedText::Smooth:XeenEnhancedText::Original),_panelSmooth);
  return frame;
 }
 void XeenTitleFlow::render(bool semantic) {
  if(semantic){++_context;_inputFrame.reset();}
- _interfaceLine=_screen==Screen::Panel && _services.enhanced && _services.switchInterface && _services.soundDevice && _services.switchSound;
+ _interfaceLine=_screen==Screen::Panel && _services.enhanced && _services.switchInterface && _services.soundDevice && _services.switchSound &&
+  _services.smoothTurning && _services.switchTurning;
  _panelDevice=_interfaceLine?_services.soundDevice():0;
  _panelEnhanced=_interfaceLine && _services.enhanced();
+ _panelSmooth=_interfaceLine && _services.smoothTurning();
  // DOS 0x0bf15..0x0bf23: phase 0 restores the background and draws no world0 frame.
  auto frame=_services.panel?_services.background:_screen==Screen::Credits?_services.credits.at(_page):_firstTitle || _phase==0?_services.background:_services.animation.at(_phase);
  const auto &dos=_services.text;const auto &font=_services.font;
@@ -459,6 +465,7 @@ std::optional<IndexedFrame> XeenTitleFlow::handle(const PlayerAction &action,con
   // default at 0x1f2d7 stores Escape for every other key or click.
   if(key==kSoundKey && _interfaceLine){_services.switchSound();render();break;}
   if(key==kInterfaceKey && _interfaceLine){_services.switchInterface();render();break;}
+  if(key==kTurningKey && _interfaceLine){_services.switchTurning();render();break;}
   if(escape || (!button && key!='g' && key!='o' && key!='b' && key!='r')){close();return {};}
   // DAT 0x1f2d7 stores Escape when O or B lacks its preceding stages.
   if((key=='o' && !(_clockGate&1)) || (key=='b' && (_clockGate&3)!=3)){close();return {};}
@@ -542,8 +549,9 @@ std::optional<IndexedFrame> XeenTitleFlow::animateAt(std::uint64_t nanoseconds) 
   render(false);return _frame;
  }
  if(_services.panel) {
-  // M124: Shift+F11 while the panel is open.
-  if(!_closed && !_entry && _screen==Screen::Panel && _interfaceLine && (_services.enhanced()!=_panelEnhanced || _services.soundDevice()!=_panelDevice)){render();return _frame;}
+  // Shift+F11, Ctrl+F11 or Alt+F11 while the panel is open.
+  if(!_closed && !_entry && _screen==Screen::Panel && _interfaceLine &&
+   (_services.enhanced()!=_panelEnhanced || _services.soundDevice()!=_panelDevice || _services.smoothTurning()!=_panelSmooth)){render();return _frame;}
   if(!clocksVisible() || _entry)return {};
   if(!_panelClockDeadline){_panelClockDeadline=PresentationClock::after(nanoseconds,1);return {};}
   if(nanoseconds<_panelClockDeadline)return {};

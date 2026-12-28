@@ -239,6 +239,10 @@ bool interfaceKey(std::int32_t keycode, std::uint16_t modifiers) {
 	return keycode == SDLK_F11 && (modifiers & KMOD_SHIFT);
 }
 
+bool smoothTurningKey(std::int32_t keycode, std::uint16_t modifiers) {
+	return keycode == SDLK_F11 && (modifiers & KMOD_ALT) && !(modifiers & (KMOD_SHIFT | KMOD_CTRL));
+}
+
 std::string_view interfaceLabel(InterfaceMode mode) {
 	return mode == InterfaceMode::Enhanced ? "Enhanced" : "Original";
 }

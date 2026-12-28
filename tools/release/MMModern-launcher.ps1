@@ -398,7 +398,7 @@ $script:MMMainXaml = @'
       <TextBlock Text="Picture filter (off by default; F11 switches it while playing):" VerticalAlignment="Center" Margin="0,0,8,0"/>
       <ComboBox x:Name="PictureFilter" MinWidth="150" Padding="8,4"/>
     </StackPanel>
-    <CheckBox x:Name="SmoothTurning" Content="Smooth turning (off by default)" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+    <CheckBox x:Name="SmoothTurning" Content="Smooth turning (off by default; Alt+F11 switches it while playing)" HorizontalAlignment="Center" Margin="0,10,0,0"/>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,14,0,0">
       <Button x:Name="CopyDiagnostics" Style="{StaticResource Link}" Content="Copy diagnostics"/>
       <TextBlock Text="&#x00B7;" Foreground="#8A8A8A" VerticalAlignment="Center"/>
@@ -685,7 +685,8 @@ function Set-MMRunning([bool]$Running) {
     if (-not $Running -and $filterBox.Items.Count) {
         $filterBox.SelectedIndex = [Array]::FindIndex($script:MMPictureFilters,[Predicate[object]]{ param($c) $c[0] -ceq (Get-MMFilter $script:MMState.WindowSettings) })
     }
-    # M124: so may Shift+F11 and the Control Panel have changed the interface.
+    # So may Alt+F11, Shift+F11 and the Control Panel have changed these.
+    if (-not $Running) { $w.FindName('SmoothTurning').IsChecked = (Get-MMInterfaceSetting $script:MMState.WindowSettings 'smooth_turning') -ceq 'on' }
     if (-not $Running -and $w.FindName('Interface').Items.Count) { Update-MMInterface $w $script:MMState.WindowSettings }
 }
 function Start-MMLauncher {

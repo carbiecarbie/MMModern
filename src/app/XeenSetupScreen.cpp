@@ -18,6 +18,7 @@
 #include <iostream>
 #include <iterator>
 #include <sstream>
+#include <tuple>
 #include <stdexcept>
 #include <thread>
 #ifndef _WIN32
@@ -1146,6 +1147,12 @@ std::optional<XeenSetupScreen::Path> XeenSetupScreen::run(const std::optional<Pa
     SdlWindow::rememberPlacement(placement);
     if (_page == Page::Main)
         refresh(); // The controller row reads the remembered window settings.
+    // F11, Shift+F11 and Alt+F11 change a row's setting without an action: what
+    // the last picture showed tells when the rows are out of date.
+    const auto settings = [] {
+        return std::make_tuple(SdlWindow::pictureFilterSetting(), SdlWindow::interfaceMode(), SdlWindow::smoothTurning());
+    };
+    auto shown = settings();
     SdlWindow::FrameUpdateHandler handler =
         [&](const PlayerAction &a) -> std::optional<IndexedFrame> {
         std::string clipboard;
@@ -1157,6 +1164,9 @@ std::optional<XeenSetupScreen::Path> XeenSetupScreen::run(const std::optional<Pa
             }
         }
         dispatch(a, clipboard);
+        if (_page == Page::Main && settings() != shown)
+            refresh();
+        shown = settings();
         return frame();
     };
     handler.inputContext = [&](const auto &) {
@@ -1167,10 +1177,8 @@ std::optional<XeenSetupScreen::Path> XeenSetupScreen::run(const std::optional<Pa
         return c;
     };
     handler.finished = [&] { return _play || _quit; };
-    // F11 and Shift+F11 change a row's setting without an action.
-    auto shown = std::make_pair(SdlWindow::pictureFilterSetting(), SdlWindow::interfaceMode());
     const auto idle = [&]() -> std::optional<IndexedFrame> {
-        const auto now = std::make_pair(SdlWindow::pictureFilterSetting(), SdlWindow::interfaceMode());
+        const auto now = settings();
         if (now == shown)
             return {};
         shown = now;

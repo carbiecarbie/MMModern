@@ -458,7 +458,9 @@ int Application::gameplay(const std::filesystem::path &gameDirectory, XeenCamera
         if (!assets.hasArchiveResource("fnt")) throw std::runtime_error("Missing Xeen font resource 'fnt'");
         const XeenFontFormat font(assets.readArchiveResource("fnt"),assets.language());
         CloudsMapComposer composer;
-        composer.captureScene=[] {return SdlWindow::smoothTurning();};
+        // Also with smooth turning off: the first turn after it is switched on
+        // needs the view already on the screen.
+        composer.captureScene=[] {return true;};
         const XeenCamera *publishedCamera=&camera;
         bool journeyControls = entry == XeenEncounterEntry::Journey;
         const auto catalog = loadXeenItemCatalog(assets);
@@ -606,6 +608,8 @@ int Application::gameplay(const std::filesystem::path &gameDirectory, XeenCamera
             presentation.switchInterface=[]{
                 SdlWindow::useInterfaceMode(SdlWindow::interfaceMode()==InterfaceMode::Enhanced?InterfaceMode::Original:InterfaceMode::Enhanced);
             };
+            presentation.smoothTurning=[]{return SdlWindow::smoothTurning();};
+            presentation.switchTurning=[]{SdlWindow::useSmoothTurning(!SdlWindow::smoothTurning());};
             if(_program.audio) {
                 presentation.soundDevice=[audio=_program.audio]{return audio->selectedDevice();};
                 presentation.switchSound=[audio=_program.audio]{xeenCycleSound(*audio);};

@@ -244,7 +244,8 @@ setup screen. Their cost on the Steam Deck has not been measured.
 
 With Smooth turning on, the old and the new view rotate together when the party
 turns to a side. Game speed, walking, monsters and spells stay as in the original.
-It is off by default and turns on in the Windows launcher or the Linux setup screen.
+It is off by default. **Alt+F11**, **Turning** in the control panel, the Windows launcher
+and the Linux setup screen switch it.
 [Player guide](player-guide.md#smooth-turning) and
 [approved deviation](original-quirks.md#dev-smooth-turning).
 

@@ -7,7 +7,7 @@ namespace mmodern {
 // do not have them: both languages are the project's own. Item, class, element
 // and attribute names still come from the program.
 enum class XeenEnhancedText {
-    Interface, Enhanced, Original, Sound, Stereo, Mono, Speaker, Silent,
+    Interface, Enhanced, Original, Sound, Stereo, Mono, Speaker, Silent, Turning, Smooth,
     Equip, Give, WrongClass, Cursed, TwoRings, TwoMedals, PackFull, NotNow, NotWearable, AlreadyWorn,
     ThisOne, Equipped, Change, ToHit, Damage, Elemental, Resistance, ArmorClass, Attributes, Special,
     Classes, EquippedNow,

@@ -15,6 +15,8 @@ constexpr Words kWords[]{
     {T::Mono,"FM Mono","FM моно"},
     {T::Speaker,"PC FX","ПК эфф."},
     {T::Silent,"Silent","Без звука"},
+    {T::Turning,"Turning:","Поворот:"},
+    {T::Smooth,"Smooth","Плавный"},
     {T::Equip,"Equip","Надеть"},
     {T::Give,"Give","Отдать"},
     {T::WrongClass,"Wrong class","Не тот класс"},

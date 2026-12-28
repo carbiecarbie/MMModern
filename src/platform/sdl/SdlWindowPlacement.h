@@ -77,11 +77,12 @@ std::string_view pictureFilterName(PictureFilter filter);
 // The readable name the setup screen and the F11 label show ("off", "VGA Monitor" ...).
 std::string_view pictureFilterLabel(PictureFilter filter);
 PictureFilter nextPictureFilter(PictureFilter filter);
-// F11, with any modifiers but Shift, selects the next picture filter. Shift+F11
-// (either Shift) switches between the Original and Enhanced interfaces. The
-// game never receives F11.
+// F11 selects the next picture filter. Shift+F11 (either Shift) switches between
+// the Original and Enhanced interfaces, Ctrl+F11 the sound device and Alt+F11
+// smooth turning, in that order when several are held. The game never receives F11.
 bool pictureFilterKey(std::int32_t keycode);
 bool interfaceKey(std::int32_t keycode, std::uint16_t modifiers);
+bool smoothTurningKey(std::int32_t keycode, std::uint16_t modifiers);
 // "Original" or "Enhanced", as every screen shows it.
 std::string_view interfaceLabel(InterfaceMode mode);
 

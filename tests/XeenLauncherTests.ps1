@@ -256,12 +256,14 @@ $script:MMState=@{Window=$interfaceWindow;WindowSettings=$interfaceIni}
 [IO.File]::WriteAllText($interfaceIni,"interface=original`n")
 Set-MMRunning $true
 Check (-not $interfaceWindow.FindName('Interface').IsEnabled -and -not $interfaceWindow.FindName('SmoothTurning').IsEnabled) 'The interface and smooth turning cannot change while the game runs'
-[IO.File]::WriteAllText($interfaceIni,"interface=enhanced`nmouse_hints=off`n")
+[IO.File]::WriteAllText($interfaceIni,"interface=enhanced`nmouse_hints=off`nsmooth_turning=on`n")
 Set-MMRunning $false
+Check ($interfaceWindow.FindName('SmoothTurning').IsChecked) 'The launcher rereads smooth turning after the game'
 Check ($interfaceWindow.FindName('Interface').SelectedIndex -eq 1 -and $interfaceWindow.FindName('InterfaceOptions').IsEnabled -and $interfaceWindow.FindName('DamageNumbers').IsChecked -and -not $interfaceWindow.FindName('MouseHints').IsChecked) 'The launcher rereads the interface after the game'
 [IO.File]::WriteAllText($interfaceIni,"interface=original`n")
 Set-MMRunning $false
 Check ($interfaceWindow.FindName('Interface').SelectedIndex -eq 0 -and -not $interfaceWindow.FindName('InterfaceOptions').IsEnabled) 'The options belong to Enhanced'
+Check (-not $interfaceWindow.FindName('SmoothTurning').IsChecked) 'A missing smooth turning line is off'
 $script:MMState=@{Exe=$Exe}
 Check (Test-GameFolder $GameDir) 'Launcher validation delegates to diagnostics'
 Check (-not (Test-GameFolder (Join-Path $TestRoot 'missing'))) 'Launcher rejects unusable folder'

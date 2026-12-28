@@ -53,6 +53,7 @@ On this page: [keyboard](#keyboard), [Enhanced interface](#enhanced-interface),
 | Alt+Enter | Switch between window and fullscreen; no gameplay pass |
 | Ctrl+F11 | Cycle [sound devices](player-guide.md#sound) without restarting the song. You can also click Sound below Interface in the control panel |
 | Shift+F11 | Switch between the Original and [Enhanced](#enhanced-interface) interfaces; no gameplay pass, never reaches the game |
+| Alt+F11 | Turn [smooth turning](player-guide.md#smooth-turning) on or off. You can also click Turning below Sound in the control panel |
 | F11 | Next picture filter, or off after the last ([player guide](player-guide.md#picture-filters)); no gameplay pass, never reaches the game |
 
 ### Control panel
@@ -299,7 +300,8 @@ keypad 0/1/3/7/9 are Insert/End/Page Down/Home/Page Up, and keypad 5 is 5.
 F10 makes no pass; Ctrl+F10 is unmatched and does. F12 and Delete (including
 keypad decimal) produce no code anywhere, and neither does F11 in the original:
 MMModern uses F11 to change the picture filter, Shift+F11 to switch the
-interface and Ctrl+F11 to switch sound devices. None reaches the game.
+interface, Ctrl+F11 to switch sound devices and Alt+F11 to switch smooth
+turning. None reaches the game.
 Shift, Ctrl, Alt and Windows keys alone make no pass. Caps/Num/Scroll Lock produce unmatched passes;
 releasing NumLock clears pending keys. Ordinary releases add no pass. Held keys
 repeat after 500 ms at the existing nominal 10.9 Hz model; movement retains the

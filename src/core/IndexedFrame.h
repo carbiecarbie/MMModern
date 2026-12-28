@@ -24,7 +24,8 @@ struct IndexedFrame {
 	int height = 0;
 	std::vector<std::uint8_t> pixels;
 	std::array<std::uint8_t, kPaletteSize> palette{};
-	// Only while smooth turning is on; what is drawn over the frame keeps it.
+	// Of a composed map view, whether or not smooth turning is on; what is drawn
+	// over the frame keeps it.
 	std::shared_ptr<const SceneView> scene;
 	// Original six-bit VGA palette scaling; level is in 0..128.
 	void scaleVgaPalette(unsigned level) {

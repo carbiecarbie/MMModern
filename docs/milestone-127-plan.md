@@ -21,7 +21,8 @@ spells move as in the original, by the maintainer's decision.
 - **The view without the interface.** The rotation needs the scene behind the gargoyles
   and gems of the border. With the option on, `CloudsMapComposer` attaches that picture,
   and which pixels the interface covers, to its frame (`SceneView`). With it off, nothing
-  is captured.
+  was captured. Since Alt+F11 can switch it during play, the view is always attached and
+  the window decides.
 - **What stays still.** Border, messages and everything drawn over the view come from the
   new frame. A dialog that waits for the player ends the rotation at once.
 - **Any turn counts**, including combat turns and events that turn the party one side. A

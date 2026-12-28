@@ -537,14 +537,24 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         SDL_SetTextureScaleMode(resources.label, SDL_ScaleModeNearest);
         SDL_SetTextureBlendMode(resources.label, SDL_BLENDMODE_BLEND);
     };
+    // An interface or turning label is true only of the settings it named: a
+    // click on the control panel's line can change them before it expires.
+    const auto labelSettings = [&] {
+        return std::make_pair(placement.placement.interfaceMode, placement.placement.smoothTurning);
+    };
+    std::optional<std::pair<InterfaceMode, bool>> labelOf;
+    const auto showLabel = [&](const std::string &text, bool ofSettings = false) {
+        labelImage=pictureFilterLabelImage(text);
+        createLabelTexture();
+        labelUntil=PresentationClock::checkedAdd(hostNow(),labelDuration);
+        if (ofSettings) labelOf=labelSettings(); else labelOf.reset();
+    };
     // A sound device's name waits for the next picture, or for the next label:
     // whichever was asked for last stays.
     const auto takeSoundLabel = [&] {
         if (placement.soundLabel.empty()) return;
-        labelImage=pictureFilterLabelImage(placement.soundLabel);
+        showLabel(placement.soundLabel);
         placement.soundLabel.clear();
-        createLabelTexture();
-        labelUntil=PresentationClock::checkedAdd(hostNow(),labelDuration);
     };
     // M124 Enhanced item gestures (dev-enhanced). A left press on a draggable
     // row is held back until its release tells a click from a drop. The drag
@@ -672,7 +682,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             closeHint();
             std::cerr << "Hint ended: " << error.what() << '\n';
         }
-        if (labelUntil && hostNow() >= *labelUntil) labelUntil.reset();
+        if (labelUntil && (hostNow() >= *labelUntil || (labelOf && *labelOf != labelSettings()))) labelUntil.reset();
         if (labelUntil && resources.label)
             draw(resources.label, labelInset, labelInset, labelImage.width, labelImage.height);
         if (mouse && resources.cursor) draw(resources.cursor, mouse->first, mouse->second, cursorWidth, cursorHeight);
@@ -715,9 +725,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         }
         if (filter != PictureFilter::Off && fallbackNotice != filter && !crt.error().empty()) {
             std::cerr << "CRT unavailable: " << crt.error() << ". Showing the unfiltered picture.\n";
-            labelImage = pictureFilterLabelImage("CRT unavailable: filter off");
-            createLabelTexture();
-            labelUntil = PresentationClock::checkedAdd(hostNow(), labelDuration);
+            showLabel("CRT unavailable: filter off");
         }
         fallbackNotice = filter;
         if (!corrected) {
@@ -771,7 +779,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
 		if (!accepts(bound)) return true;
 		const auto &content = bound ? *bound : supplied;
 		if (!uploadFrame(texture, content, initialFrame.width, initialFrame.height, pixels, controls.get(), pressedControl)) return false;
-		if (uploaded) turn.show(displayContent, content, hostNow());
+		if (uploaded && placement.placement.smoothTurning) turn.show(displayContent, content, hostNow());
 		displayContent=content;
 		turn.cover(displayContent, pixels);
 		uploadedFrame = bound;
@@ -1266,15 +1274,24 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
                 };
                 if(strictMouse && enhanced(*strictMouse))strictMouse.reset();
                 pendingActions.erase(std::remove_if(pendingActions.begin(),pendingActions.end(),enhanced),pendingActions.end());
-                labelImage=pictureFilterLabelImage("Interface: "+std::string(interfaceLabel(mode)));
-                createLabelTexture();
-                labelUntil=PresentationClock::checkedAdd(hostNow(),labelDuration);
+                showLabel("Interface: "+std::string(interfaceLabel(mode)),true);
                 publishContext(contextFor(presentedFrame));
             }
             return;
         }
         if(event.type==SDL_KEYDOWN && event.key.keysym.sym==SDLK_F11 && (event.key.keysym.mod & KMOD_CTRL)) {
             if(!event.key.repeat && handler.cycleSound){handler.cycleSound();takeSoundLabel();}
+            return;
+        }
+        // M127 opt-in smooth turning (approved deviation dev-smooth-turning):
+        // Alt+F11 switches it and makes no gameplay pass; the player entry saves it.
+        if(event.type==SDL_KEYDOWN && smoothTurningKey(event.key.keysym.sym,event.key.keysym.mod)) {
+            if(!event.key.repeat) {
+                auto &smooth=placementMemory().placement.smoothTurning;
+                smooth=!smooth;savePlacement();
+                if(!smooth)turn.end();
+                showLabel(std::string("Turning: ")+(smooth?"Smooth":"Original"),true);
+            }
             return;
         }
         // M116 opt-in picture filter (approved deviation dev-picture-filter):
@@ -1284,9 +1301,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             if(!event.key.repeat) {
                 auto &memory=placementMemory();
                 memory.placement.filter=nextPictureFilter(memory.placement.filter);savePlacement();
-                labelImage=pictureFilterLabelImage("Filter: "+std::string(pictureFilterLabel(memory.placement.filter)));
-                createLabelTexture();
-                labelUntil=PresentationClock::checkedAdd(hostNow(),labelDuration);
+                showLabel("Filter: "+std::string(pictureFilterLabel(memory.placement.filter)));
             }
             return;
         }

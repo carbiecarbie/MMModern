@@ -562,6 +562,11 @@ void interfaceText() {
 	for (const int mod : std::initializer_list<int>{KMOD_NONE, KMOD_NUM, KMOD_LCTRL, KMOD_RALT})
 		check(!interfaceKey(SDLK_F11, Uint16(mod)), "F11 without Shift");
 	check(!interfaceKey(SDLK_F12, KMOD_LSHIFT), "another key");
+	for (const int mod : std::initializer_list<int>{KMOD_LALT, KMOD_RALT, KMOD_LALT | KMOD_NUM | KMOD_CAPS})
+		check(smoothTurningKey(SDLK_F11, Uint16(mod)), "Alt+F11");
+	for (const int mod : std::initializer_list<int>{KMOD_NONE, KMOD_LCTRL, KMOD_LSHIFT, KMOD_LCTRL | KMOD_RALT, KMOD_LALT | KMOD_LSHIFT})
+		check(!smoothTurningKey(SDLK_F11, Uint16(mod)), "F11 without Alt alone");
+	check(!smoothTurningKey(SDLK_RETURN, KMOD_LALT), "Alt and another key");
 }
 
 void interfaceSwitch() {
@@ -595,6 +600,17 @@ void interfaceSwitch() {
 		case 3:
 			expected.musicDevice = 2;
 			check(!r.actions && r.switches == 1 && readWindowPlacement(file) == expected, "Ctrl+F11 changes sound only once");
+			WindowRun::key(SDLK_F11, KMOD_LALT); WindowRun::key(SDLK_F11, KMOD_LALT, SDL_KEYDOWN, 1);
+			WindowRun::key(SDLK_F11, KMOD_LALT, SDL_KEYUP);
+			break;
+		case 4:
+			expected.smoothTurning = true;
+			check(!r.actions && SdlWindow::smoothTurning() && readWindowPlacement(file) == expected, "Alt+F11 saves only smooth turning, once for a held key");
+			WindowRun::key(SDLK_F11, KMOD_RALT); WindowRun::key(SDLK_F11, KMOD_RALT, SDL_KEYUP);
+			break;
+		case 5:
+			expected.smoothTurning = false;
+			check(!r.actions && !SdlWindow::smoothTurning() && readWindowPlacement(file) == expected, "the right Alt turns it off");
 			WindowRun::quit();
 			break;
 		}
@@ -704,7 +720,7 @@ void labelOrder() {
 	const auto file = directory / "window.ini";
 	const auto frame = filterFrameIndexed();
 	using Keys = std::vector<std::pair<SDL_Keycode, Uint16>>;
-	const auto shown = [&](const Keys &keys) {
+	const auto shown = [&](const Keys &keys, const std::function<void()> &after = {}) {
 		WindowPlacement settings{false, 1000, 700, PictureAspect::FourThree};
 		check(writeWindowPlacement(file, settings), "label order settings");
 		SdlWindow::rememberPlacement(file);
@@ -718,11 +734,12 @@ void labelOrder() {
 				WindowRun::key(code, modifiers);
 				WindowRun::key(code, modifiers, SDL_KEYUP);
 			}
-			return step < 1;
+			if (step == 1 && after) after();
+			return step < (after ? 2 : 1);
 		}, handler);
 		return output;
 	};
-	const std::pair<SDL_Keycode, Uint16> filter{SDLK_F11, 0}, sound{SDLK_F11, KMOD_LCTRL}, interface{SDLK_F11, KMOD_LSHIFT};
+	const std::pair<SDL_Keycode, Uint16> filter{SDLK_F11, 0}, sound{SDLK_F11, KMOD_LCTRL}, interface{SDLK_F11, KMOD_LSHIFT}, turning{SDLK_F11, KMOD_LALT};
 	const auto switched = shown({interface}), device = shown({sound}), unavailable = shown({filter});
 	check(switched != device && device != unavailable && switched != unavailable, "three labels");
 	// The notice is the longest text: only it reaches this pixel of its box.
@@ -734,6 +751,13 @@ void labelOrder() {
 	check(switched[edge] == device[edge] && unavailable[edge] != device[edge], "the notice is about the filter");
 	check(shown({sound, interface}) == switched, "the interface label comes after the sound label");
 	check(shown({interface, sound}) == device, "the sound label comes after the interface label");
+	const auto smooth = shown({turning});
+	check(smooth != switched && smooth != device && shown({sound, turning}) == smooth && shown({turning, sound}) == device, "the turning label");
+	// The control panel's line changes the setting while its label is up.
+	const auto plain = shown({});
+	check(plain != smooth && shown({turning}, [] { SdlWindow::useSmoothTurning(false); }) == plain &&
+		shown({interface}, [] { SdlWindow::useInterfaceMode(InterfaceMode::Original); }) == plain, "a label the panel contradicts goes away");
+	check(shown({turning}, [] {}) == smooth, "any other label stays");
 	check(shown({filter, sound}) == unavailable && shown({sound, filter}) == unavailable, "the unavailable filter stays explained");
 	SdlWindow::rememberPlacement(std::nullopt); removeScratch(directory);
 	std::cout << "Label order passed\n";

@@ -196,18 +196,19 @@ void layouts(XeenAssetSource &assets,const XeenLearnedSpellNames &names,const st
     }
     std::cout<<language<<": "<<shown<<" item windows fit\n";
 }
-// The game's Control Panel is the original one with the Interface line.
+// The game's Control Panel is the original one with the Interface, Sound and Turning lines.
 void panel(XeenAssetSource &assets,const std::string &language) {
     assets.loadPalette("mm4.pal",XeenSceneArchive::Clouds);
     const XeenFontFormat font(assets.readArchiveResource("fnt",XeenSceneArchive::DarksideOnly),assets.language());
-    bool enhanced=false;unsigned switched=0,device=3;
+    bool enhanced=false,smooth=false;unsigned switched=0,device=3;
     const auto services=[&](bool hooks) {
         XeenTitleFlow::Services s{assets.uiText(),font,assets.snapshot(),{}, {},
             [&](auto &frame,const char *name,unsigned index,int x,int y){assets.drawDialogSprite(frame,name,index,x,y);},
             []{return std::array<XeenSaveFile::Slot,10>{};},[](unsigned slot){return fs::path("panel-test")/std::to_string(slot);}};
         s.panel=true;s.currentSlot=0;s.currentName="Test";
         s.clocks=[]{return std::make_pair(std::uint32_t(0),std::uint32_t(100));};
-        if(hooks){s.soundDevice=[&]{return device;};s.switchSound=[&]{device=2;};s.enhanced=[&]{return enhanced;};s.switchInterface=[&]{enhanced=!enhanced;++switched;};}
+        if(hooks){s.soundDevice=[&]{return device;};s.switchSound=[&]{device=2;};s.enhanced=[&]{return enhanced;};s.switchInterface=[&]{enhanced=!enhanced;++switched;};
+            s.smoothTurning=[&]{return smooth;};s.switchTurning=[&]{smooth=!smooth;};}
         return s;
     };
     const auto present=[](XeenTitleFlow &flow){flow.presented(flow.frame().presentation());flow.completeInput(flow.frame().presentation());};
@@ -219,14 +220,14 @@ void panel(XeenAssetSource &assets,const std::string &language) {
     check(flow.animateAt(2000000000).has_value(),"panel ignores the switch");present(flow);
     picture(flow.frame(),language+"-panel");
     const auto was=dialog(original)->hits,now=dialog(flow)->hits;
-    check(now.size()==was.size()+2 && !now.back().button,"Interface and Sound lines");
+    check(now.size()==was.size()+3 && !now.back().button,"Interface, Sound and Turning lines");
     for(std::size_t n=0;n<was.size();++n)
         check(now[n].key==was[n].key && now[n].top==was[n].top-24 && now[n].bottom==was[n].bottom-24 && now[n].left==was[n].left &&
             now[n].button->y==was[n].button->y-24,"moved panel button");
     // Every original pixel of the panel's inside is still there, moved.
     const auto &w=assets.uiText().window(23);const int top=int(w.y)+8,bottom=int(w.y+w.height)-8,split=now[was.size()].top+21;
     for(int y=top;y<bottom;++y) {
-        const int at=y<split?y-24:y+15;
+        const int at=y<split?y-24:y+28;
         for(int x=int(w.x)+8;x<int(w.x+w.width)-8;++x)
             check(flow.frame().pixels[at*320+x]==original.frame().pixels[y*320+x],"panel content changed");
     }
@@ -241,11 +242,25 @@ void panel(XeenAssetSource &assets,const std::string &language) {
         const auto sound=flow.soundOptions();flow.handle(*dialog(flow)->key(key),flow.frame().presentation());present(flow);
         check(!(flow.soundOptions()==sound) && flow.screen()==XeenTitleFlow::Screen::Panel,"panel key in Enhanced");
     }
-    const auto sound=dialog(flow)->hits.back();
+    const auto sound=dialog(flow)->hits[was.size()+1];
     flow.handle(*dialog(flow)->click(sound.left+2,sound.top+2),flow.frame().presentation());present(flow);
     check(device==2 && enhanced && flow.current(),"Sound click");
     for(unsigned id:{0,1,3,4,5,6,7,8,9}) {
         device=id;check(flow.animateAt(3000000000).has_value(),"panel ignores device change");present(flow);
+    }
+    // The Turning line changes only its own word, by click and by Alt+F11.
+    const auto turning=dialog(flow)->hits.back();
+    for(const bool click:{true,false}) {
+        const auto before=flow.frame();const bool to=!smooth;
+        if(click)flow.handle(*dialog(flow)->click(turning.left+2,turning.top+2),flow.frame().presentation());
+        else {smooth=to;check(flow.animateAt(4000000000).has_value(),"panel ignores Alt+F11");}
+        present(flow);check(smooth==to && enhanced && flow.current(),"Turning line");
+        if(to)picture(flow.frame(),language+"-panel-smooth");
+        bool said=false;
+        for(int y=0;y<200;++y)for(int x=0;x<320;++x)if(before.pixels[y*320+x]!=flow.frame().pixels[y*320+x]) {
+            said=true;check(x>=turning.left && x<turning.right && y>=turning.top && y<turning.bottom,"Turning changes only its button");
+        }
+        check(said,"the line does not say how the view turns");
     }
     const auto line=dialog(flow)->hits[was.size()];
     flow.handle(*dialog(flow)->click(line.left+2,line.top+2),flow.frame().presentation());present(flow);
