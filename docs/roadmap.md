@@ -1,6 +1,6 @@
 # MMModern - Roadmap
 
-**[M123 — Fidelity sweep](milestone-123-plan.md) is the latest completed and
+**[M124 — Enhanced mode](milestone-124-plan.md) is the latest completed and
 accepted milestone.** No milestone is active.
 [Project status](project-status.md) describes what is playable now;
 [project history](project-history.md) records each completed milestone.
@@ -63,7 +63,7 @@ Points marked **(proposed)** are the planner's and stay open to change.
 | --- | --- |
 | First | [Lighter working rules](#15-rules), no release. Done |
 | 1.1 | [Fidelity sweep](#15-fidelity). Done, released in 1.1.0 |
-| 1.2 | [Enhanced mode](#15-enhanced) |
+| 1.2 | [Enhanced mode](#15-enhanced). Done, not released yet |
 | 1.3 | [Sound](#15-sound) |
 | 1.4 | [Picture and motion](#15-picture) |
 | 1.5 | [3D study](#15-closing) and a general review of the whole |
@@ -131,6 +131,10 @@ offered to the maintainer as an accepted difference instead.
 <a id="15-enhanced"></a>
 
 ### 1.2 - Enhanced mode
+
+**Done (2026-12-27)** in [M124](milestone-124-plan.md), which has the final decisions
+and what was added after the play-tests: healing and critical numbers, casting with
+fewer clicks, spell amounts and a button in Original. The direction was:
 
 The interface depends on keyboard shortcuts and on selecting before acting. The
 Enhanced mode keeps the look the maintainer likes, makes the whole game playable

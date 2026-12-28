@@ -1,8 +1,8 @@
 # MMModern - Project Status
 
-The latest completed milestone is [M123 — Fidelity sweep](milestone-123-plan.md),
-accepted on 2026-12-27 and released in
-[1.1.0](https://github.com/carbiecarbie/MMModern/releases/tag/v1.1.0), the latest release.
+The latest completed milestone is [M124 — Enhanced mode](milestone-124-plan.md),
+accepted on 2026-12-27. It is on `main`, after the latest release,
+[1.1.0](https://github.com/carbiecarbie/MMModern/releases/tag/v1.1.0).
 In [M120](milestone-120-plan.md) Windows and Fedora both resumed one named v26
 save from each of the six Windows releases from 0.16.0 through 0.20.1.
 Current saves also worked in both directions after a quest payment, a
@@ -221,6 +221,16 @@ the D-pad types in text entry ([controls](controls.md#game-controller)). The
 original has no controller support, so this is an
 [approved deviation](original-quirks.md#dev-controller), off by default.
 
+The optional Enhanced interface makes everything except typed names and words
+playable with the mouse. Items are dragged by name to equip or give, and a right
+click compares them with what is worn. Damage and healing appear as numbers.
+Spells are cast from the list with fewer clicks, and their descriptions show the
+amounts for the caster. Wait, Map and the automap get buttons, and Info adds the
+five active effects that the original leaves out. It turns on in the launcher, the
+Linux setup screen or the Control Panel, or with Shift+F11 at any time. Both
+interfaces use the same saves, rules and timing. Original is the default
+([approved deviation](original-quirks.md#dev-enhanced)).
+
 F11 cycles through Off (the default), CRT VGA and CRT Phosphor. CRT VGA
 keeps small letters crisp with subtle scanlines. CRT Phosphor shows more
 texture in flat colours. Both work with either picture shape and can be
@@ -363,6 +373,7 @@ integration](dependencies.md#continuous-integration)).
   native AppImage replaces that route on a Steam Deck.
 - Game controller: buttons cannot be remapped inside MMModern (Steam Input
   or the system does that), and there is no rumble, gyro or focus highlight.
-  Under Proton the option is set by editing `window.ini`.
+  Under Proton the option is set by editing `window.ini`. The Enhanced interface
+  has not been tried with a physical controller.
 
 Next steps are in the [roadmap](roadmap.md).
