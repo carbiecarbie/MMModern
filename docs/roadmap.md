@@ -66,7 +66,7 @@ Points marked **(proposed)** are the planner's and stay open to change.
 | 1.2 | [Enhanced mode](#15-enhanced). Done, ships in 1.5 |
 | 1.3 | [Sound](#15-sound). Done, ships in 1.5 |
 | 1.4 | [Picture and motion](#15-picture). Done, ships in 1.5 |
-| 1.5 | [3D study](#15-closing) and a general review of the whole |
+| 1.5 | [General review](#15-closing) of the whole |
 
 The maintainer decided on 2026-12-28 that the steps after 1.1 have no release of their
 own: they ship together in 1.5.
@@ -206,12 +206,10 @@ art cannot be distributed.
 
 <a id="15-closing"></a>
 
-### 1.5 - 3D study and review
+### 1.5 - General review
 
-The 3D view is a study only ([M128](milestone-128-plan.md), planned): a short
-demonstration and a recommendation, with no promise of a feature. It starts from the
-[community experiment](https://github.com/carbiecarbie/MMModern/issues/5), whose author stopped at floors and ceilings drawn in perspective and at sprites
-that repeat. The step closes with a review of 1.1 to 1.4 working together.
+A review of 1.1 to 1.4 working together closes the arc and leads to the 1.5 release.
+The 3D view study was dropped by the maintainer (2026-12-28).
 
 ## Completed arcs
 
@@ -339,7 +337,6 @@ These ideas carry no release commitment and are outside [1.5](#towards-15).
   and other language editions.
 - Studying the community [MM3 conversion](https://github.com/hooby3dfx/mm345-conversion),
   [mod support](https://github.com/carbiecarbie/MMModern/issues/6) and tools.
-  A 3D view is only [a study in 1.5](#15-closing).
 - Swords of Xeen, a standalone game with its own data and rules. Support
   would need a separate game profile, DOS evidence and a Tier A save decision.
 - DOS save import, support for older save formats and further test speed
