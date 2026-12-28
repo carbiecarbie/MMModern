@@ -500,3 +500,10 @@ steps were played in DOSBox and MMModern. Ten differences from DOS and two defec
 of MMModern were fixed, among them keys lost in Darkside services. An automatic
 player took one party from New Game to all three endings and nothing blocked it.
 Released in 1.1.0. Save v26 unchanged. [Plan](milestone-123-plan.md).
+
+**M124 - Enhanced mode** (Tier A, accepted 2026-12-27, `35d355f` to `fa26f05`). An
+opt-in interface for playing with the mouse: items are dragged by name and compared,
+damage and healing appear as numbers, spells are cast with fewer clicks and their
+descriptions show amounts calculated for the caster. Original stays the default, with a
+button in the Control Panel that turns Enhanced on. Both complete suites passed. Not
+released yet. Save v26 unchanged. [Plan](milestone-124-plan.md).
