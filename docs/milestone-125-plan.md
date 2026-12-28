@@ -1,8 +1,9 @@
 # Milestone 125 - Sound
 
 **Tier A. Status: completed and accepted by the maintainer (2026-12-28).**
-Implemented in `f3bec00`. Step 1.3 of the [road to 1.5](roadmap.md#15-sound).
-Unreleased. Save v26, Journey schema 9 and content 14 are unchanged.
+Implemented in `f3bec00` and released in
+[1.5.0](https://github.com/carbiecarbie/MMModern/releases/tag/v1.5.0).
+Step 1.3 of the [road to 1.5](roadmap.md#15-sound). Save v26, Journey schema 9 and content 14 are unchanged.
 
 ## Switching during play
 

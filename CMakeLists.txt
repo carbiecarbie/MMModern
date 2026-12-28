@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(MMModern VERSION 1.1.0 LANGUAGES C CXX)
+project(MMModern VERSION 1.5.0 LANGUAGES C CXX)
 
 # The SC-55 ROM reader adds the first C source. Keep assertions in the
 # validation build, just as in the project's C++ configuration.

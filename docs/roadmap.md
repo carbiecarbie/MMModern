@@ -14,10 +14,10 @@ Approved quality-of-life options are off unless the player enables them.
 
 <a id="current-planning-state"></a><a id="m28---durable-bounded-encounter-completion-and-revisit"></a><a id="approved-m33-m35-arc"></a>
 
-The latest public release is [1.1.0](https://github.com/carbiecarbie/MMModern/releases/tag/v1.1.0).
+The latest public release is [1.5.0](https://github.com/carbiecarbie/MMModern/releases/tag/v1.5.0).
 The English World of Xeen CD edition runs on Windows, Linux and Steam Deck.
 Players can opt into the old-games.ru Russian translation, a game controller
-or either CRT profile. All three endings work. The [campaign pilot](milestone-118-plan.md)
+or either picture filter. All three endings work. The [campaign pilot](milestone-118-plan.md)
 follows a new party from Vertigo to Castleview and back. Jethro's quest
 survives a restart. Separate tests carry a party through the three endings
 with travel and some prerequisites supplied. [M122](milestone-122-plan.md)
@@ -63,13 +63,13 @@ Points marked **(proposed)** are the planner's and stay open to change.
 | --- | --- |
 | First | [Lighter working rules](#15-rules), no release. Done |
 | 1.1 | [Fidelity sweep](#15-fidelity). Done, released in 1.1.0 |
-| 1.2 | [Enhanced mode](#15-enhanced). Done, ships in 1.5 |
-| 1.3 | [Sound](#15-sound). Done, ships in 1.5 |
-| 1.4 | [Picture and motion](#15-picture). Done, ships in 1.5 |
-| 1.5 | [General review](#15-closing) of the whole. Done; the release waits for the maintainer |
+| 1.2 | [Enhanced mode](#15-enhanced). Done, released in 1.5.0 |
+| 1.3 | [Sound](#15-sound). Done, released in 1.5.0 |
+| 1.4 | [Picture and motion](#15-picture). Done, released in 1.5.0 |
+| 1.5 | [General review](#15-closing) of the whole. Done, released in 1.5.0 |
 
 The maintainer decided on 2026-12-28 that the steps after 1.1 have no release of their
-own: they ship together in 1.5.
+own: they shipped together in 1.5.0.
 
 **For every step:**
 
@@ -209,7 +209,7 @@ art cannot be distributed.
 ### 1.5 - General review
 
 **Done (2026-12-28)** in [M128](milestone-128-plan.md), a review of 1.1 to 1.4 working
-together. What remains is the 1.5 release, on the maintainer's word.
+together, released in [1.5.0](https://github.com/carbiecarbie/MMModern/releases/tag/v1.5.0).
 The 3D view study was dropped by the maintainer (2026-12-28).
 
 ## Completed arcs

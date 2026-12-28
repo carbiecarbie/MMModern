@@ -2,8 +2,9 @@
 
 **Tier A. Status: completed and accepted by the maintainer (2026-12-27).**
 Implemented in `35d355f` (Part A), `cad8c90` (B), `837aa5b` (C), `b61cc0c` (D) and
-`fa26f05` (E). Not released yet. Step 1.2 of the [road to 1.5](roadmap.md#15-enhanced).
-Save v26, Journey schema and content are unchanged.
+`fa26f05` (E), and released in
+[1.5.0](https://github.com/carbiecarbie/MMModern/releases/tag/v1.5.0).
+Step 1.2 of the [road to 1.5](roadmap.md#15-enhanced). Save v26, Journey schema and content are unchanged.
 
 ## Scope
 

@@ -1,8 +1,10 @@
 # Milestone 127 - Smooth turning
 
 **Tier B. Status: completed and accepted by the maintainer (2026-12-28).**
-Implemented in `6733545`. The motion half of step 1.4 of the
-[road to 1.5](roadmap.md#15-picture). Unreleased. Save v26, Journey schema 9 and
+Implemented in `6733545` and released in
+[1.5.0](https://github.com/carbiecarbie/MMModern/releases/tag/v1.5.0).
+The motion half of step 1.4 of the
+[road to 1.5](roadmap.md#15-picture). Save v26, Journey schema 9 and
 content 14 are unchanged.
 
 ## Result

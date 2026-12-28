@@ -1,8 +1,9 @@
 # Milestone 128 - General review for 1.5
 
 **Tier B. Status: completed and accepted by the maintainer (2026-12-28).**
-Implemented in `2f70ce8`, `a2937f1`, `cf42e96`, `aa30f83` and `56c3f8f`. The last step of
-the [road to 1.5](roadmap.md#15-closing). It releases nothing. Save v26, Journey schema 9
+Implemented in `2f70ce8`, `a2937f1`, `cf42e96`, `aa30f83` and `56c3f8f`, and
+released in [1.5.0](https://github.com/carbiecarbie/MMModern/releases/tag/v1.5.0).
+The last step of the [road to 1.5](roadmap.md#15-closing). Save v26, Journey schema 9
 and content 14 are unchanged.
 
 ## Scope

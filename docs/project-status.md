@@ -1,8 +1,8 @@
 # MMModern - Project Status
 
 The latest completed milestone is [M128 — General review for 1.5](milestone-128-plan.md),
-accepted on 2026-12-28. It is on `main`, after the latest release,
-[1.1.0](https://github.com/carbiecarbie/MMModern/releases/tag/v1.1.0).
+accepted on 2026-12-28 and released in
+[1.5.0](https://github.com/carbiecarbie/MMModern/releases/tag/v1.5.0), the latest release.
 In [M120](milestone-120-plan.md) Windows and Fedora both resumed one named v26
 save from each of the six Windows releases from 0.16.0 through 0.20.1.
 Current saves also worked in both directions after a quest payment, a

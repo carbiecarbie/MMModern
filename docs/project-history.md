@@ -505,30 +505,30 @@ Released in 1.1.0. Save v26 unchanged. [Plan](milestone-123-plan.md).
 opt-in interface for playing with the mouse: items are dragged by name and compared,
 damage and healing appear as numbers, spells are cast with fewer clicks and their
 descriptions show amounts calculated for the caster. Original stays the default, with a
-button in the Control Panel that turns Enhanced on. Both complete suites passed. Not
-released yet. Save v26 unchanged. [Plan](milestone-124-plan.md).
+button in the Control Panel that turns Enhanced on. Both complete suites passed. Released
+in 1.5.0. Save v26 unchanged. [Plan](milestone-124-plan.md).
 
 **M125 - Sound** (Tier A, accepted 2026-12-28, `f3bec00`). Ctrl+F11 and the
 control panel switch devices without restarting the song or interrupting
 speech. Sound Canvas uses the player's SC-55 ROMs. The PC speaker plays
 effects only. Both complete suites and both Windows play-test items passed.
-Unreleased. Save v26 unchanged. [Plan](milestone-125-plan.md).
+Released in 1.5.0. Save v26 unchanged. [Plan](milestone-125-plan.md).
 
 **M126 - Picture filters** (Tier B, accepted 2026-12-28, `5f062ac`). VGA Monitor
 and Stylized CRT, chosen by the maintainer from pictures of the game, replaced CRT
 VGA and CRT Phosphor on F11. A graphics driver that cannot draw to a texture no longer
-stops the game. Both complete suites passed. Unreleased. Save v26 unchanged.
+stops the game. Both complete suites passed. Released in 1.5.0. Save v26 unchanged.
 [Plan](milestone-126-plan.md).
 
 **M127 - Smooth turning** (Tier B, accepted 2026-12-28, `6733545`). An option, off by
 default, rotates both views when the party turns to a side. Only the window's picture
 changes; game time, input and saves do not. Walking, strafing, monsters and spells
 move as in the original. Both complete suites and the maintainer's play-test passed.
-Unreleased. Save v26 unchanged. [Plan](milestone-127-plan.md).
+Released in 1.5.0. Save v26 unchanged. [Plan](milestone-127-plan.md).
 
 **M128 - General review for 1.5** (Tier B, accepted 2026-12-28, `56c3f8f`). Everything
 added after 1.1.0 was checked together, and Original still plays as in 1.1.0. Fixed a
 freeze when some chests opened, a crash when leaving a Darkside shop on a restocking day,
 keys lost on waiting notices, and smaller window, setup and package defects. Both complete
-suites and the maintainer's play-test passed. Unreleased. Save v26 unchanged.
+suites and the maintainer's play-test passed. Released in 1.5.0. Save v26 unchanged.
 [Plan](milestone-128-plan.md).
