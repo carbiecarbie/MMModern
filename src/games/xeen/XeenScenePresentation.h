@@ -74,7 +74,12 @@ struct XeenObjectFrameView {int sprite=-1;unsigned start=0,end=0;};
 // it shows its sprite's ordinary frame. Leaving the map and Load drop it, and
 // it is not saved, as in DOS.
 struct XeenObjectFrames {
- std::map<XeenObjectIdentity,unsigned> frames;
+ // `sprite` is the one the last update counted for, -1 before the first.
+ struct Entry {
+  unsigned frame=0;int sprite=-1;
+  Entry(unsigned value=0,int of=-1):frame(value),sprite(of) {}
+ };
+ std::map<XeenObjectIdentity,Entry> frames;
  // The selection while a picked lock's counter is positive (0x9755, 0x98d9).
  std::optional<XeenObjectIdentity> locked;
  // One update is owed before the next composition: each draw3d's, and the
@@ -99,9 +104,13 @@ public:
  std::map<XeenObjectIdentity,bool> objectFlips;
  XeenObjectFrames objectFrames;
  // The frame byte a composition draws: the retained one in a reconstruction.
- std::optional<unsigned> drawnObjectFrame(XeenObjectIdentity id) const {
+ // One counted for another sprite does not apply: a reconstruction between the
+ // chest rule and the next draw3d would give the open chest the closed lid's
+ // frame, which its picture need not have.
+ std::optional<unsigned> drawnObjectFrame(XeenObjectIdentity id,int sprite) const {
   const auto &frames=drawingState().objectFrames.frames;const auto found=frames.find(id);
-  return found==frames.end()?std::nullopt:std::optional<unsigned>(found->second);
+  if(found==frames.end() || (found->second.sprite>=0 && found->second.sprite!=sprite))return std::nullopt;
+  return found->second.frame;
  }
  // draw3d's object update (DOS 0x10c32..0x10dc7) for the framed objects of
  // `map`, when one is owed, before the composition and never in a
@@ -120,13 +129,13 @@ public:
    if(i->first.mapId!=map) {++i;continue;}
    const auto v=view(i->first);
    if(!v) {i=frames.erase(i);continue;}
-   auto frame=static_cast<std::uint8_t>(i->second+1); // 0x10c83 increments the byte.
+   auto frame=static_cast<std::uint8_t>(i->second.frame+1); // 0x10c83 increments the byte.
    // 0x10c8a..0x10cf6: the selected 15/16 (by side), 58 or 73 cycles 1..4; 58 holds 1.
    const bool cycles=locked && *locked==i->first && (v->sprite==closed || v->sprite==58 || v->sprite==73);
    if(cycles) {if(frame>4 || v->sprite==58)frame=1;}
    else if(frame>v->end)frame=static_cast<std::uint8_t>(v->start); // 0x10cf9..0x10d55
    if(!cycles && frame==v->start) {i=frames.erase(i);continue;}
-   i->second=frame;++i;
+   i->second={frame,v->sprite};++i;
   }
  }
  struct PortraitEffect {unsigned spellFrame=4, damageFrame=0, damageTicks=0;std::uint64_t spellDeadline=0,damageDeadline=0;std::optional<unsigned> spellCue;};

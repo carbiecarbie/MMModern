@@ -677,6 +677,8 @@ void ScummVmXeenBridge::drawObjectSprite(const std::string &resourceName,
 	Impl::CachedSprite *entry;
 	try {
 		entry = &_impl->spriteEntry(resourceName, frame, 0, options.archive);
+	} catch (const XeenSpritePreflightError &error) {
+		throw XeenSpritePreflightError(resourceName + ": " + error.what()); // The Event flow does not retry these.
 	} catch (const std::runtime_error &error) {
 		throw std::runtime_error(resourceName + ": " + error.what());
 	}

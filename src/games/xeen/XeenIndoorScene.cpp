@@ -527,7 +527,7 @@ std::vector<XeenIndoorDrawCommand> XeenIndoorScene::build(
 							world.isObjectDisabled({camera.mapId, recordIndex}))
 						continue;
 					auto visual = resolver->resolve(file, recordIndex, camera.direction,ordinaryPhase,object.tableIndex);
-					if (const auto frame = world.scenePresentation().drawnObjectFrame({camera.mapId, recordIndex})) visual.frame = *frame;
+					if (const auto frame = world.scenePresentation().drawnObjectFrame({camera.mapId, recordIndex},visual.resourceId)) visual.frame = *frame;
 					if (visual.status == XeenObjectVisualStatus::SupportedStatic ||
 						visual.status == XeenObjectVisualStatus::SupportedAnimated) {
 						const std::size_t anchorRow = object.resourceId == (camera.mapId.side==XeenSide::Clouds?113:47) ? 1 : 0;

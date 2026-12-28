@@ -100,7 +100,7 @@ void objectFrameUpdates() {
 	};
 	const auto frame=[&]()->std::optional<unsigned> {
 		const auto found=scene.objectFrames.frames.find(id);
-		return found==scene.objectFrames.frames.end()?std::nullopt:std::optional<unsigned>(found->second);
+		return found==scene.objectFrames.frames.end()?std::nullopt:std::optional<unsigned>(found->second.frame);
 	};
 	// While the picked lock's counter is positive the lid cycles 1..4 (sprite 16, view start/end 6).
 	scene.objectFrames.frames[id]=1;scene.objectFrames.locked=id;
@@ -137,6 +137,8 @@ void objectFrameUpdates() {
 	scene.retainDrawingState();scene.composeFromRetained(true);scene.beginDraw();
 	scene.advanceObjectFrames(47,[](XeenObjectIdentity) {return std::optional<XeenObjectFrameView>(XeenObjectFrameView{16,6,6});});
 	check(frame()==2u,"A reconstruction updated a frame");
+	// The chest rule before the next draw3d: the lid's frame is not the open sprite's.
+	check(scene.drawnObjectFrame(id,16)==2u && !scene.drawnObjectFrame(id,62),"A frame was drawn for another sprite");
 }
 int main() {try {
 	archiveResolution();

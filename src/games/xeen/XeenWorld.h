@@ -213,7 +213,7 @@ public:
 	std::optional<unsigned> objectFrame(XeenObjectIdentity id) const {
 		const auto &frames=_scenePresentation.objectFrames.frames;
 		const auto found=frames.find(id);
-		return found==frames.end()?std::nullopt:std::optional<unsigned>(found->second);
+		return found==frames.end()?std::nullopt:std::optional<unsigned>(found->second.frame);
 	}
 	XeenHeadIndicators headIndicators(const XeenCamera &);
 	void alterHeads(const XeenCamera &,XeenHeadIndicators);

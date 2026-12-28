@@ -12,7 +12,9 @@
 #include "games/xeen/CloudsMapComposer.h"
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iostream>
+#include <set>
 using namespace training_test;
 namespace mmodern {
 struct XeenMonsterTestAccess {
@@ -47,6 +49,16 @@ struct XeenMonsterTestAccess {
   f.flow->_transitionCompose=draw;
   f.flow->_encounterCompose=[&f,draw](auto phase,auto appearance){return draw(f.w,f.p,f.c,phase,appearance);};
  }
+ // Whole pictures through the game's composer; `drawn` sees each world it drew.
+ static void pictures(Fixture &f,Inputs &in,std::function<void(XeenWorld &)> drawn) {
+  auto draw=[&in,drawn](XeenWorld &w,const XeenPartyState &p,const XeenCamera &c,std::uint64_t phase,XeenMonsterAppearance) {
+   bool animated=false;
+   auto image=CloudsMapComposer().compose(in.assets,w,p,c,{std::uint32_t(p.encounterContext->year)},nullptr,phase,&animated);
+   drawn(w);return XeenEventFlow::Composition{std::move(image),animated};
+  };
+  f.flow->_transitionCompose=draw;
+  f.flow->_encounterCompose=[&f,draw](auto phase,auto appearance){return draw(f.w,f.p,f.c,phase,appearance);};
+ }
 };
 }
 namespace {
@@ -71,6 +83,8 @@ struct Visit:Fixture {
   XeenMonsterTestAccess::scenes(*this,resolver);
  }
  void pulse(){now+=25;flow->beginCycle(++cycle);if(auto image=flow->updatePresentation())present(*image);}
+ // Draws passed before each notice is acknowledged, to reach every lid frame.
+ unsigned hold=0;
  // Each distinct request the route meets: kind, response and text.
  std::vector<std::string> *log=nullptr;
  // Acknowledges every notice, answers Yes and names member 0 in WhoWill.
@@ -91,7 +105,7 @@ struct Visit:Fixture {
    if(input.readyForAction && input.dialog) {
     if(request && request->response==XeenPresentationResponseRequirement::CharacterSelection)act(SelectMemberAction{0});
     else if(request && request->response==XeenPresentationResponseRequirement::YesNo)act(YesAction{});
-    else if(input.dialog->anyKey)act(AcknowledgeAction{});
+    else if(input.dialog->anyKey) {for(unsigned i=0;i<hold;++i)pulse();act(AcknowledgeAction{});}
    }
    pulse();
   }
@@ -313,6 +327,45 @@ void playTestRoute(Inputs &in) {
  }
  throw std::runtime_error("No seed opens the play-test chest");
 }
+// The picked lid cycles frames 1..4 (0x10c8a..0x10cf6) while its notice waits,
+// and the end-of-run rule can meet any of them. With the real pictures, which
+// 062.obj has fewer of, the Event ends whichever lid frame was on screen.
+void everyLidFrame(Inputs &in) {
+ const auto visuals=XeenObjectVisualResolver::load(in.assets);
+ const XeenObjectIdentity chest{9,1};std::set<unsigned> lids;
+ for(unsigned hold=0;hold<24;++hold)for(std::uint32_t seed=1;seed<40;++seed) {
+  Visit v(in,source(in,{9,15,11,XeenDirection::North},seed),visuals);v.hold=hold;
+  std::optional<unsigned> lid;
+  XeenMonsterTestAccess::pictures(v,in,[&](XeenWorld &w) {
+   if(const auto frame=w.objectFrame(chest);frame && w.effectiveObject(chest).resourceId==16)lid=frame;
+  });
+  if(v.interact()!="quiet")throw std::runtime_error("The chest Event did not finish after lid frame "+std::to_string(lid.value_or(0)));
+  if(v.w.effectiveObject(chest).resourceId!=62)continue;
+  if(lid)lids.insert(*lid);
+  break;
+ }
+ check(lids==std::set<unsigned>{1,2,3,4},"The holds did not reach the four lid frames");
+}
+// A picture the drawer always rejects ends the Event with a notice and leaves
+// the live game as it was, instead of being tried forever.
+void rejectedPicture(Inputs &in) {
+ const auto visuals=XeenObjectVisualResolver::load(in.assets);const XeenObjectIdentity chest{9,1};
+ for(std::uint32_t seed=1;seed<40;++seed) {
+  Visit v(in,source(in,{9,15,11,XeenDirection::North},seed),visuals);bool rejected=false;
+  XeenMonsterTestAccess::pictures(v,in,[&](XeenWorld &w) {
+   if(w.effectiveObject(chest).resourceId!=62)return;
+   auto visual=visuals.resolve(w.objectFile(9),chest.recordIndex,XeenDirection::North,std::nullopt,w.effectiveObject(chest).tableIndex);
+   visual.frame=4;rejected=true;in.assets.drawObjectVisual(visual,0,0,{});
+  });
+  const auto before=XeenSaveFormat::encode(v.snapshot());const auto staged=v.w.treasureStaging().value();
+  check(v.interact()=="quiet","A rejected picture blocked the game");
+  if(!rejected)continue;
+  check(v.flow->encounter()->journeyRefusal()=="Unable to display this Event: not supported yet" &&
+   XeenSaveFormat::encode(v.snapshot())==before && v.w.treasureStaging().value()==staged,"A rejected picture did not end the Event cleanly");
+  return;
+ }
+ throw std::runtime_error("No seed opens the chest");
+}
 // Volcano Cave Level 2 (map 47): record 0 stands on (8,0) and every slot of
 // the map's picture table is FF; no Event record lies on the cell. DOS selects
 // it anyway (indoor 0x156f0..0x15836), so a search there shows "Nothing here"
@@ -342,6 +395,7 @@ int main(int argc,char **argv)try {
  else if(mode=="map9")pickLeaveReturnSave(in,{{9,15,11,XeenDirection::North},1,3,4,16,62},frames);
  else if(mode=="map44")movedInPlace(in);
  else if(mode=="route")playTestRoute(in);
+ else if(mode=="lids") {everyLidFrame(in);rejectedPicture(in);}
  else if(mode=="map47")pictureLessSearch(in);
  else throw std::runtime_error("Unknown chest case");
  std::cout<<"Chest original "<<mode<<" passed\n";return 0;

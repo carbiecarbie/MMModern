@@ -162,7 +162,7 @@ std::vector<XeenOutdoorDrawCommand> XeenOutdoorScene::build(
 				if (object.x != rawX || object.y != rawY || !object.isActive() ||
 						object.resourceId >= 255 || world.isObjectDisabled({camera.mapId, i})) continue;
 				auto visual = resolver->resolve(file, i, camera.direction, ordinaryPhase, object.tableIndex);
-				if (const auto frame = world.scenePresentation().drawnObjectFrame({camera.mapId, i})) visual.frame = *frame;
+				if (const auto frame = world.scenePresentation().drawnObjectFrame({camera.mapId, i},visual.resourceId)) visual.frame = *frame;
 				if (visual.status == XeenObjectVisualStatus::SupportedStatic ||
 						visual.status == XeenObjectVisualStatus::SupportedAnimated) {
 					const unsigned row = object.resourceId == (camera.mapId.side==XeenSide::Clouds?113:47) ? 1 : 0;
