@@ -4,6 +4,7 @@
 #include "core/ItemGesture.h"
 #include "formats/xeen/XeenDosText.h"
 #include "formats/xeen/XeenFontFormat.h"
+#include "games/xeen/XeenCombatRules.h"
 #include "games/xeen/XeenDamageNumbers.h"
 #include "games/xeen/XeenEnhancedText.h"
 #include "games/xeen/XeenEquipment.h"
@@ -57,7 +58,16 @@ ItemDragView xeenItemDragView(const XeenItemPictures &,XeenInventoryCategory,con
     std::optional<XeenEnhancedText> label);
 ItemDetailsView xeenItemDetailsView(const XeenItemPictures &,const XeenLearnedSpellNames &,
     const XeenCharacter &member,XeenInventoryCategory,const XeenItem &,const XeenItemComparison &);
-// What the Guild says of a spell, and its cost to this caster.
-ItemDetailsView xeenSpellDetailsView(const XeenItemPictures &,const std::string &name,const std::string &description,XeenSpellCost);
+// What the Guild says of a spell, corrected, with its amounts and cost at a level.
+struct XeenSpellFacts {
+    std::string name,description;
+    XeenSpellAmounts amounts;
+    XeenSpellCost cost;
+};
+XeenSpellFacts xeenSpellFacts(XeenLanguage,const XeenLearnedSpellNames &,const std::vector<std::string> &descriptions,
+    std::uint8_t spell,unsigned level);
+// Damage, healing and cost, each on a line of its own, with the program's text codes.
+std::vector<std::string> xeenSpellFactLines(XeenLanguage,const XeenSpellFacts &);
+ItemDetailsView xeenSpellDetailsView(const XeenItemPictures &,const XeenSpellFacts &);
 }
 #endif

@@ -26,8 +26,13 @@ std::shared_ptr<const EnhancedControls> XeenEventFlow::enhancedControls(const In
     };
     // A refusal over the list of spells leaves the window as it was.
     auto spells=dialog && enhanced()?shownSpells(true):std::nullopt;
+    // The Guild's description of a spell, asked for or before buying it.
+    std::optional<std::uint8_t> guildSpell;
+    if(dialog && enhanced() && is("YESNO") && _smithUi && _smithUi->mode==SmithUi::Mode::Guild && _smithUi->phase==SmithUi::Phase::Confirm && _smithUi->feedback.empty())
+        guildSpell=XeenLearnedSpellRules::spellForSlot(*XeenLearnedSpellRules::categoryForClass(_party.party.member(_party.roster,_smithUi->member).characterClass),_smithUi->slot);
     if(context.hideCursor) {}
     else if(spells)screen=Screen::Spells;
+    else if(guildSpell)screen=Screen::GuildSpell;
     else if(dialog && _summary && *_summary==SummaryDialog::Info && dialog->anyClick)screen=Screen::Info;
     else if(dialog && !dialog->anyClick && dialog->waits()) {
         const bool escapes=std::find(dialog->keys.begin(),dialog->keys.end(),unsigned(InputKey::Escape))!=dialog->keys.end();
@@ -78,6 +83,10 @@ std::shared_ptr<const EnhancedControls> XeenEventFlow::enhancedControls(const In
     }
     if(screen==Screen::None) {state.controls.reset();state.screen=screen;return {};}
     if(screen==Screen::Info)detail=_infoDraws;
+    if(screen==Screen::GuildSpell) {
+        const auto &c=_party.party.member(_party.roster,_smithUi->member);
+        detail=std::uint64_t(c.currentLevel())<<16|std::uint64_t(unsigned(c.characterClass))<<9|std::uint64_t(_smithUi->spellInfo)<<8|*guildSpell;
+    }
     // Everything the panel shows, and the box.
     if(screen==Screen::Spells && !spells)spells=shownSpells();
     if(spells)detail=std::uint64_t(spells->marked().value_or(39))|std::uint64_t(spells->top)<<8|std::uint64_t(spells->rows.size())<<16|
@@ -110,6 +119,11 @@ std::shared_ptr<const EnhancedControls> XeenEventFlow::enhancedControls(const In
             controls=xeenSpellControls(art,&panel,xeenSpellScroll(spells->id(),spells->top,spells->rows.size()));
         }
         break;
+    case Screen::GuildSpell: {
+        const auto &c=_party.party.member(_party.roster,_smithUi->member);
+        controls=xeenGuildSpellControls(art,spellFacts(*guildSpell,c,_smithUi->descriptions),XeenLearnedSpellRules::purchasePrice(*guildSpell,c.characterClass),_smithUi->spellInfo);
+        break;
+    }
     case Screen::Guild:controls=xeenSpellControls(art,nullptr,*dialog->list);break;
     case Screen::None:break;
     }

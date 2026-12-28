@@ -92,11 +92,51 @@ void layouts(XeenAssetSource &assets,const std::string &language) {
         const auto names=XeenLearnedSpellNames::parse(*assets.readLearnedSpellNamesFromDarkArchive());
         const auto catalog=XeenItemCatalog::unavailable();
         for(unsigned id=0;id<76 && id<texts.size();++id) {
-            const auto view=xeenSpellDetailsView({assets.uiText(),font,catalog,frame.palette},names.names[id],texts[id],XeenLearnedSpellRules::cost(std::uint8_t(id),50));
+            const auto facts=xeenSpellFacts(assets.language(),names,texts,std::uint8_t(id),255);
+            // Only three descriptions change, and only in the wrong words.
+            const bool wrong=id==unsigned(S::DeadlySwarm) || id==unsigned(S::MoonRay) || id==unsigned(S::StarBurst);
+            expect((facts.description!=texts[id])==wrong,language+": corrected description "+std::to_string(id));
+            // Exactly the wrong words, in the words of each language (cp866).
+            const auto swapped=[&](std::string english,std::string right,std::string russian,std::string correct) {
+                const bool other=assets.language()==XeenLanguage::Russian;const auto &from=other?russian:english,&to=other?correct:right;
+                auto text=texts[id];const auto at=text.find(from);expect(at!=std::string::npos,language+": the wrong words are not there");return text.replace(at,from.size(),to);
+            };
+            if(id==unsigned(S::DeadlySwarm))expect(facts.description==swapped(" 25 "," 40 "," 25 "," 40 "),language+": Deadly Swarm");
+            if(id==unsigned(S::MoonRay))expect(facts.description==swapped("member of 30 ","member of 1 to 30 "," 30 \xa5\xa4\xa8\xad\xa8\xe6"," \xae\xe2 1 \xa4\xae 30 \xa5\xa4\xa8\xad\xa8\xe6"),language+": Moon Ray");
+            if(id==unsigned(S::StarBurst))expect(facts.description==swapped(" Physical "," Fire "," \x94\xa8\xa7\xa8\xe7\xa5\xe1\xaa\xae\xa3\xae "," \x8e\xa3\xad\xa5\xad\xad\xae\xa3\xae "),language+": Star Burst");
+            if(wrong)for(const std::string kept:{"another text","a 25 b 25 c member of 30 , member of 30 , Physical Physical"})
+                expect(xeenCorrectedSpellText(assets.language(),id,kept)==kept,language+": another text was corrected");
+            const auto view=xeenSpellDetailsView({assets.uiText(),font,catalog,frame.palette},facts);
             const EnhancedPicture window{view.window,view.x,view.y};
             expect(inside(window),language+": description window "+std::to_string(id));
             picture(frame,language+"-spell-"+std::to_string(id),{&window});
+            for(const bool info:{true,false}) {
+                const auto guild=xeenGuildSpellControls(art,facts,999999,info);
+                expect(guild->pictures.size()==1 && guild->buttons.empty() && inside(guild->pictures[0]),language+": Guild window "+std::to_string(id));
+                const auto &p=guild->pictures[0];
+                // It covers the original window, but for the buttons.
+                for(int y=23;y<163;++y)for(int x=65;x<250;++x) {
+                    const bool button=!info && y>=133 && y<153 && ((x>=120 && x<144) || (x>=176 && x<200));
+                    if(button==bool(p.image.pixels[std::size_t(y-p.y)*p.image.width+x-p.x]))
+                        expect(x<73 || x>=242 || y<31 || y>=155,language+": Guild window with a hole or without a button");
+                }
+                picture(frame,language+(info?"-guild-":"-buy-")+std::to_string(id),{&p});
+            }
         }
+    }
+    {
+        const auto names=XeenLearnedSpellNames::parse(*assets.readLearnedSpellNamesFromDarkArchive());const std::vector<std::string> texts(76,"text");
+        const auto lines=[&](S spell,unsigned level) {
+            std::string all;
+            for(const auto &line:xeenSpellFactLines(XeenLanguage::English,xeenSpellFacts(XeenLanguage::English,names,texts,std::uint8_t(spell),level)))
+                {for(std::size_t n=0;n<line.size();++n)if(line[n]=='\f')n+=2;else all+=line[n];all+='|';}
+            return all;
+        };
+        const auto same=[&](S spell,unsigned level,const std::string &wanted){const auto got=lines(spell,level);expect(got==wanted,"spell lines: "+got);};
+        same(S::ColdRay,30,"Damage  60-120|Cost  60 SP / 4 gems|");same(S::ColdRay,29,"Damage  58-116|Cost  58 SP / 4 gems|");
+        same(S::MoonRay,30,"Damage  30|Heals  1-30|Cost  60 SP / 10 gems|");same(S::FingerOfDeath,30,"Damage  up to 50|Cost  10 SP / 4 gems|");
+        same(S::FirstAid,30,"Heals  6|Cost  1 SP / 0 gems|");same(S::Light,30,"Cost  1 SP / 0 gems|");
+        same(S::HolyWord,30,"Cost  100 SP / 20 gems|");same(S::RaiseDead,30,"Cost  50 SP / 10 gems|");
     }
     layout(language+"-on-whom",frame,xeenOnWhomControls(art),"e");
     layout(language+"-element",frame,xeenElementControls(art),"e");
@@ -260,6 +300,52 @@ void mainScreen(Inputs &in) {
     expect(buttons.flow->mouseHint(246,85,buttons.flow->frame(),buttons.input())==std::nullopt,"hint under Info");
     buttons.act(AcknowledgeAction{});
     expect(XeenSaveFormat::encode(buttons.snapshot())==before,"the controls changed the game");
+}
+// The amounts of a description are the bounds of what the rules deal to a target
+// that resists nothing, and asking for them draws nothing.
+void spellAmounts(Inputs &in) {
+    Play f(in,in.base());XeenCombatRandom random(7);
+    const std::set<S> none{S::Sleep,S::BeastMaster,S::Hypnotize,S::DragonSleep,S::MassDistortion,S::HolyWord};
+    unsigned hurting=0,healing=0;
+    for(unsigned id=0;id<76;++id)for(const unsigned level:{0u,1u,7u,30u,200u,510u}) {
+        const auto spell=XeenLearnedSpellRules::supported(std::uint8_t(id));expect(spell.has_value(),"unknown spell");
+        const auto amounts=xeenSpellAmounts(*spell,level);const auto what="spell "+std::to_string(id)+" at level "+std::to_string(level);
+        const auto same=[&](const std::optional<XeenSpellAmount> &shown,const std::function<unsigned()> &roll,const char *kind) {
+            expect(shown.has_value(),what+": no "+kind);
+            unsigned low=~0u,high=0;for(unsigned n=0;n<300;++n){const auto value=roll();low=std::min(low,value);high=std::max(high,value);}
+            expect(shown->low==low && shown->high==high,what+": "+kind+" "+std::to_string(shown->low)+"-"+std::to_string(shown->high)+", dealt "+std::to_string(low)+"-"+std::to_string(high));
+        };
+        const auto draw=[&]{return XeenConsequenceDraw{random,1000};};
+        const bool contact=XeenLearnedSpellRules::target(std::uint8_t(id))==XeenSpellTarget::Contact;
+        expect(amounts.damage.has_value()==(contact && !none.count(*spell)),what+": damage shown or missing");
+        expect(amounts.upTo==(*spell==S::FingerOfDeath),what+": limit");
+        if(amounts.damage) {
+            ++hurting;
+            same(amounts.damage,[&]() -> unsigned {
+                XeenSpellDamagePreparation prepared(*spell,level);auto d=draw();while(!prepared.service(d));
+                if(*spell==S::PoisonVolley)return unsigned(prepared.damage);
+                const unsigned species=*spell==S::InsectSpray?2:*spell==S::TurnUndead?4:*spell==S::GolemStopper?5:1;
+                XeenSpellDamageCandidate hit(level,0,0,0,*spell,0,XeenActorStatus::Physical,species,&prepared,20000);
+                while(!hit.service(d));
+                return unsigned(hit.damage);
+            },"damage");
+        }
+        if(!amounts.healing)continue;
+        ++healing;
+        auto &target=f.p.roster.at(f.p.party.activeRosterIds()[0]);const auto before=target;target.currentHp=-20000;const auto year=f.p.encounterContext->year;
+        same(amounts.healing,[&]() -> unsigned {
+            auto d=draw();std::optional<XeenSpellPreparation> done;
+            if(*spell==S::PowerCure)while(!(done=XeenLearnedSpellRules::preparePowerCure(f.p,0,year,level,d)));
+            else if(*spell==S::MoonRay) {XeenMoonRayHealing moon;while(!moon.service(d,f.p,year));done=moon.result;}
+            else done=XeenLearnedSpellRules::prepareEffect(*spell,f.p,std::size_t(0),year);
+            return unsigned(done->effects.at(0).hp+20000);
+        },"healing");
+        target=before;
+    }
+    expect(hurting==6*30 && healing==6*5,"spells with amounts: "+std::to_string(hurting/6)+" and "+std::to_string(healing/6));
+    // The temporary level counts, as in the rules.
+    auto caster=f.p.roster.at(f.p.party.activeRosterIds()[0]);caster.permanentLevel=20;caster.temporaryLevel=10;
+    const auto cold=xeenSpellAmounts(S::ColdRay,caster.currentLevel());expect(cold.damage->low==60 && cold.damage->high==120,"temporary level");
 }
 // Part D: the casting window that stays on its list, against the Original's
 // keys. Both end in the same game, whatever the spell asks or answers.
@@ -554,11 +640,47 @@ void guildScroll(Inputs &in) {
             }
         } else expect(!play.dialog()->list,"a scroll box in the Original");
         if(!scroll || !enhanced)for(unsigned n=0;n<3;++n)play.key(InputKey::Down);
-        play.key('1');play.key('y');play.key(InputKey::Escape);
+        play.key('1');
+        // The question before a purchase carries the amounts and the cost.
+        {const auto shown=play.controls();expect(enhanced?shown && shown->pictures.size()==1 && shown->buttons.empty():!shown,"the Guild's description");
+            if(enhanced)picture(play.flow->frame(),"guild-buy",{&shown->pictures[0]});}
+        play.key('y');play.key(InputKey::Escape);
         for(unsigned n=0;n<100 && !play.flow->canSave();++n){if(const auto d=play.input().dialog;d && d->anyKey)play.act(AcknowledgeAction{});if(!play.flow->canSave())play.act(CancelInteractionAction{});if(!play.flow->canSave())play.pulse();}
         play.quiet("Guild");expect(std::count(play.member().learnedSpells->begin(),play.member().learnedSpells->end(),1)==1,"nothing was bought");
         const auto snapshot=play.snapshot();return snapshot.characters[s.activeRosterIds[0]].learnedSpells;
     };
+    {
+        // The window follows the spell, the member and the interface on screen.
+        auto two=s;auto &other=two.characters[two.activeRosterIds[1]];
+        {const auto &first=two.characters[two.activeRosterIds[0]];other.characterClass=first.characterClass;other.hasSpells=true;other.learnedSpells=first.learnedSpells;other.awards=first.awards;other.currentSpell=first.currentSpell;other.conditions.fill(0);other.currentHp=1000;}
+        other.weapons={};other.armor={};other.accessories={};other.miscellaneous={};
+        two.characters[two.activeRosterIds[0]].permanentLevel=30;two.characters[two.activeRosterIds[0]].temporaryLevel=0;other.permanentLevel=12;other.temporaryLevel=5;
+        two.journey->purse->gold=0;
+        Caster play(in,two,true);play.flow->drawGuildArt=[&in](auto &image){in.assets.drawGuild(image,XeenSceneArchive::DarksideOnly);};
+        unsigned reads=0;const auto load=play.flow->loadSpellDescriptions;play.flow->loadSpellDescriptions=[&,load]{++reads;return load();};
+        const auto names=XeenLearnedSpellNames::parse(*in.assets.readLearnedSpellNamesFromDarkArchive());
+        const auto texts=xeenSpellDescriptions(load(),in.assets.language());const XeenFontFormat font(in.assets.readArchiveResource("fnt",XeenSceneArchive::DarksideOnly),in.assets.language());
+        const auto open=[&](unsigned member,unsigned level,bool info) {
+            const auto rows=XeenLearnedSpellRules::rows(play.member(member),true,info,town);std::size_t row=0;
+            const auto spell=[&]{return *XeenLearnedSpellRules::spellForSlot(XeenSpellCategory::Wizardry,rows[row]);};
+            while(XeenLearnedSpellRules::cost(spell(),30).sp==XeenLearnedSpellRules::cost(spell(),17).sp)++row; // One that the level changes.
+            expect(row<10,"no such spell in sight");play.key(Caster::digit(row));
+            const auto shown=play.controls();const auto wanted=xeenGuildSpellControls({in.assets.uiText(),font,play.flow->frame(),{}},
+                xeenSpellFacts(in.assets.language(),names,texts,spell(),level),XeenLearnedSpellRules::purchasePrice(spell(),kSorcerer),info);
+            const auto what="the Guild's window of member "+std::to_string(member)+(info?", Info":", purchase");
+            expect(shown && shown->pictures.size()==1 && shown->pictures[0].y==wanted->pictures[0].y && shown->pictures[0].image.pixels==wanted->pictures[0].image.pixels,what);
+            play.enhanced=false;expect(!play.controls(),what+" in Original");play.enhanced=true;
+            const auto again=play.controls();expect(again && again->pictures[0].image.pixels==wanted->pictures[0].image.pixels,what+" after the switch");
+        };
+        const auto closed=[&](const std::string &what){const auto shown=play.controls();expect(!shown || shown->pictures.empty() || shown->pictures[0].image.width<100,what+": the window stayed");};
+        play.act(InteractionAction{});play.until("Guild",[&]{const auto d=play.dialog();return d && d->key('b');});
+        play.key('s');open(0,30,true);play.act(AcknowledgeAction{});closed("Info");
+        play.act(SelectMemberAction{1});open(1,17,true);play.act(AcknowledgeAction{});closed("Info of another member");
+        play.key(InputKey::Escape);play.key('b');open(1,17,false);play.key('n');closed("No");
+        play.act(SelectMemberAction{0});open(0,30,false);play.key('y');closed("refusal");
+        expect(play.dialog()->anyKey && !play.p.purse->gold,"the refusal without gold");
+        expect(reads==1,"the descriptions were read "+std::to_string(reads)+" times");
+    }
     const auto bought=visit(false,false);expect(bought==visit(true,false) && bought==visit(true,true),"the scrolled Guild sold another spell");
 }
 void title(XeenAssetSource &assets,const std::string &language) {
@@ -597,7 +719,7 @@ int main(int argc,char **argv) {
             Inputs in(*english);layouts(in.assets,"english");title(in.assets,"english");
             // The game's own status lines are not part of the result.
             std::ostringstream captured;auto *out=std::cout.rdbuf(captured.rdbuf());
-            try {mainScreen(in);screens(in);castingWindow(in);guildScroll(in);casting(in);} catch(...) {std::cout.rdbuf(out);throw;}
+            try {spellAmounts(in);mainScreen(in);screens(in);castingWindow(in);guildScroll(in);casting(in);} catch(...) {std::cout.rdbuf(out);throw;}
             std::cout.rdbuf(out);std::cout<<"Every new button equals its key\n";
         } else {
             auto russian=*english;russian.translation=XeenRussianTranslation::open(fs::u8path(argv[2]));

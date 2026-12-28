@@ -87,6 +87,8 @@ enum class XeenQuickSpellCheck { Supported, NoSpell, InsufficientSp, Insufficien
 enum class XeenSpellTarget { Party, Member, Element, Contact, Relocation, Unsupported, Item };
 enum class XeenSpellRange { Single, Group, All };
 struct XeenSpellCost { unsigned sp=0, gems=0; };
+// Bounds of one amount: equal when nothing is drawn.
+struct XeenSpellAmount { unsigned low=0, high=0; };
 // Disposable handler work; existing owners publish the item and currency delta.
 struct XeenItemSpellPreparation {
     XeenItemSpellPreparation(XeenLearnedSpell,unsigned casterLevel,XeenInventoryCategory,XeenItem);
@@ -134,6 +136,8 @@ public:
 	static XeenQuickSpellCheck quickSpellCheck(const XeenCharacter &,std::uint32_t gems) noexcept;
 	static bool known(const XeenCharacter &, std::size_t) noexcept;
 	static bool eligible(const XeenPartyState &, std::size_t activeIndex, std::size_t slot, bool combat=false) noexcept;
+	// Points a spell heals before the member's maximum; Power Cure's are per level.
+	static std::optional<XeenSpellAmount> healing(XeenLearnedSpell) noexcept;
 	static XeenSpellPreparation prepareFirstAid(const XeenPartyState &, std::size_t targetIndex,
 		std::uint32_t currentYear, unsigned healing = 6);
 	static XeenSpellPreparation prepareRevitalize(const XeenPartyState &, std::size_t targetIndex,

@@ -141,14 +141,15 @@ marked. A click marks another, and the panel beside it shows its cost:
 | --- | --- |
 | Double-click a spell | Cast it |
 | **Cast** or C | Cast the marked spell |
-| **Info** or I, or right-click a spell | What the spell does and costs; a click or Escape closes it |
+| **Info** or I, or right-click a spell | What the spell does and costs, with its damage or healing at the caster's level; a click or Escape closes it. The Guild shows the same |
 | **Select**, S or Enter | Make the marked spell the ready one, without casting |
 | N | Back to the top of the list, with nothing marked |
 | F1-F6 or a portrait, outside combat | Another member's list |
 | Star in the stone below the view | Cast the ready spell again: the last caster's, or the acting member's in combat |
 | Mouse wheel, or drag the box between the arrows | Move a list of more than ten spells, here and in the Guild. The track beside the box still turns a page |
 
-In the control panel, a click on the **Interface** line returns to Original.
+In the control panel, a click on the **Interface** line changes between Original and
+Enhanced. The line is there in both.
 
 Enhanced also has a button or a click for what the original leaves to the keyboard.
 Each does what its key does, with the same cost when a spell is cancelled:

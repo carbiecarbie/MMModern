@@ -30,6 +30,7 @@ namespace mmodern {
 // Presentation/composition boundary shared by Application and integration tests.
 // All gameplay state remains owned by the caller's existing session graph.
 // The caller's mutable party must outlive this flow and pending presentations.
+struct XeenSpellFacts;
 class XeenEventFlow {
 public:
 	struct Composition {
@@ -572,7 +573,7 @@ private:
 	mutable IndexedFrame _infoUnderlay;
 	mutable unsigned _infoDraws=0;
 	struct EnhancedState {
-		enum class Screen { None, Strip, OnWhom, Element, WhoWill, Beacon, TownPortal, Teleport, Bank,Arena, Notice, Info, Spells, Guild } screen=Screen::None;
+		enum class Screen { None, Strip, OnWhom, Element, WhoWill, Beacon, TownPortal, Teleport, Bank,Arena, Notice, Info, Spells, Guild, GuildSpell } screen=Screen::None;
 		std::uint64_t detail=0;
 		bool behind=false; // The strip still shows beside a window.
 		std::array<std::uint8_t,768> palette{};
@@ -675,6 +676,7 @@ private:
     std::optional<SpellList> shownSpells(bool refused=false) const;
     void declareSpells(DialogInput &) const;
     std::optional<ItemDetailsView> spellDetailsView(std::uint64_t spell) const;
+    XeenSpellFacts spellFacts(std::uint8_t spell,const XeenCharacter &caster,const std::vector<std::string> &descriptions) const;
     // The spell that the star casts again: the acting member's in combat, the
     // last caster's while exploring.
     struct ReadySpell {const XeenCharacter *member;std::uint64_t id;std::uint8_t spell;};

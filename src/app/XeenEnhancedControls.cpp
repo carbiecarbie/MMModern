@@ -42,6 +42,11 @@ public:
     }
     // The program's text codes work as in its own windows.
     void text(const std::string &value,XeenTextRect inner) {write(value,inner,{});}
+    // The row below the last line of `value`.
+    int below(const std::string &value,XeenTextRect inner,int height) const {
+        XeenTextRenderOptions options;options.originalControls=true;options.bounds=inner;options.x=inner.left;options.y=inner.top;
+        return _renderer.render(IndexedFrame{320,200,std::vector<std::uint8_t>(64000)},value,options).writeY+height;
+    }
     void sprite(const char *resource,unsigned frame,int x,int y) {
         if(!_art.draw)return;
         both([&](IndexedFrame &base){_art.draw(base,resource,frame,x,y);});
@@ -202,6 +207,37 @@ EnhancedPicture xeenListPicture(const XeenControlArt &art,const IndexedFrame &fr
     Layer layer(art);constexpr XeenTextRect rows{39,26,199,122};
     layer.copy(frame,rows);scrollBox(layer,list,first,true);
     return layer.picture(rows);
+}
+XeenControls xeenGuildSpellControls(const XeenControlArt &art,const XeenSpellFacts &facts,std::uint32_t price,bool info) {
+    constexpr XeenTextRect outer{65,23,250,163},inner{73,31,242,155};
+    const auto lines=xeenSpellFactLines(art.text.language(),facts);
+    const auto buttons=xeenSpellConfirmInput(false).hits;
+    for(const bool reduced:{false,true}) {
+        const auto description=reduced?"\x02"+facts.description+"\x01":facts.description;
+        auto text=info?xeenDialogFormat(art.text.scalar("SPELL_INFO"),{facts.name,description}):
+            xeenDialogFormat(art.text.scalar("SPELL_PURCHASE"),{description,facts.name,std::to_string(price)});
+        // "Press a Key!", at its own row, or the buttons stay where they are.
+        std::string closing;int limit=buttons.front().top-1;
+        if(info) {
+            const auto at=text.rfind('\v');
+            if(at==std::string::npos || at+4>=text.size())throw std::runtime_error("Unexpected spell information text");
+            closing=text.substr(at);limit=inner.top+std::stoi(text.substr(at+1,3));text.resize(at);
+        }
+        Builder b(art);
+        const int end=b.layer.below(text,{inner.left,inner.top,inner.right,200},reduced?9:10)+3;
+        const int up=std::max(0,end+10*int(lines.size())-limit);
+        if(up>outer.top)continue;
+        b.layer.window({outer.left,outer.top-up,outer.right,outer.bottom});
+        b.layer.text(text,{inner.left,inner.top-up,inner.right,inner.bottom});
+        for(std::size_t n=0;n<lines.size();++n) {
+            const int y=end-up+10*int(n);b.layer.text("\x02\x03l"+lines[n],{inner.left,y,inner.right,y+10});
+        }
+        if(!closing.empty())b.layer.text("\x03" "c\t000"+closing,inner);
+        // The buttons stay the game's, so that their press shows.
+        else for(const auto &hit:buttons)b.layer.fill(0,{hit.left,hit.top,hit.right,hit.bottom});
+        return b.done({outer.left,outer.top-up,outer.right,outer.bottom});
+    }
+    throw std::runtime_error("Spell description does not fit the Guild's window");
 }
 XeenControls xeenOnWhomControls(const XeenControlArt &art) {
     Builder b(art);constexpr XeenTextRect outer{228,106,319,146};

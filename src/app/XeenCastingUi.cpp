@@ -413,10 +413,13 @@ void XeenEventFlow::declareSpells(DialogInput &input) const {
 std::optional<ItemDetailsView> XeenEventFlow::spellDetailsView(std::uint64_t spell) const {
     const auto list=shownSpells();const auto row=list && !list->guild?list->find(spell,false):std::nullopt;
     if(!row)return {};
-    if(!loadSpellDescriptions)throw std::runtime_error("Missing spell descriptions provider");
     const auto id=*XeenLearnedSpellRules::spellForSlot(*XeenLearnedSpellRules::categoryForClass(list->member->characterClass),list->rows[*row]);
-    return xeenSpellDetailsView({dosText(),_inventoryFont,_catalog,_frame.palette},_encounter->journeySavePreimage().learnedNames->names[id],
-        xeenSpellDescriptions(loadSpellDescriptions(),_inventoryFont.language()).at(id),XeenLearnedSpellRules::cost(id,list->member->currentLevel()));
+    if(!loadSpellDescriptions)throw std::runtime_error("Missing spell descriptions provider");
+    return xeenSpellDetailsView({dosText(),_inventoryFont,_catalog,_frame.palette},
+        spellFacts(id,*list->member,xeenSpellDescriptions(loadSpellDescriptions(),_inventoryFont.language())));
+}
+XeenSpellFacts XeenEventFlow::spellFacts(std::uint8_t spell,const XeenCharacter &caster,const std::vector<std::string> &descriptions) const {
+    return xeenSpellFacts(dosText().language(),*_encounter->journeySavePreimage().learnedNames,descriptions,spell,caster.currentLevel());
 }
 std::optional<XeenEventFlow::ReadySpell> XeenEventFlow::readySpell() const {
     if(!journey())return {};

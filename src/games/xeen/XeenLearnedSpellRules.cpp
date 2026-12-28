@@ -384,10 +384,9 @@ XeenSpellPreparation XeenLearnedSpellRules::prepareEffect(XeenLearnedSpell spell
     switch(spell) {
     case XeenLearnedSpell::RaiseDead:return revive(party,*target,year,false);
     case XeenLearnedSpell::Resurrection:return revive(party,*target,year,true);
-    case XeenLearnedSpell::FirstAid:return prepareFirstAid(party,*target,year);
-    case XeenLearnedSpell::CureWounds:return prepareFirstAid(party,*target,year,15);
+    case XeenLearnedSpell::FirstAid:case XeenLearnedSpell::CureWounds:case XeenLearnedSpell::NaturesCure:
+        return prepareFirstAid(party,*target,year,healing(spell)->low);
     case XeenLearnedSpell::Revitalize:return prepareRevitalize(party,*target,year);
-    case XeenLearnedSpell::NaturesCure:return prepareFirstAid(party,*target,year,25);
     case XeenLearnedSpell::CurePoison:return cure(party,*target,year,3);
     case XeenLearnedSpell::CureDisease:return cure(party,*target,year,4);
     case XeenLearnedSpell::CureParalysis:return cure(party,*target,year,11);
@@ -519,6 +518,16 @@ XeenSpellPreparation cure(const XeenPartyState &party,std::size_t index,std::uin
     return result;
 }
 }
+std::optional<XeenSpellAmount> XeenLearnedSpellRules::healing(XeenLearnedSpell spell) noexcept {
+    switch(spell) {
+    case XeenLearnedSpell::FirstAid:return XeenSpellAmount{6,6};
+    case XeenLearnedSpell::CureWounds:return XeenSpellAmount{15,15};
+    case XeenLearnedSpell::NaturesCure:return XeenSpellAmount{25,25};
+    case XeenLearnedSpell::PowerCure:return XeenSpellAmount{2,12};
+    case XeenLearnedSpell::MoonRay:return XeenSpellAmount{1,30}; // for each member
+    default:return {};
+    }
+}
 XeenSpellPreparation XeenLearnedSpellRules::prepareFirstAid(const XeenPartyState &party,
         std::size_t index,std::uint32_t year,unsigned healing) {
     const auto owner=ownerFor(party,index);
@@ -533,7 +542,8 @@ std::optional<XeenSpellPreparation> XeenLearnedSpellRules::preparePowerCure(cons
     const auto guard=prepareFirstAid(party,index,year,0);
     if(guard.failed)return guard;
     if(fmRequested && !*fmRequested){*fmRequested=true;draw.effect(30);}
-    while(draw.remaining)if(const auto value=draw.draw(2,12))
+    const auto dice=*healing(XeenLearnedSpell::PowerCure);
+    while(draw.remaining)if(const auto value=draw.draw(dice.low,dice.high))
         return prepareFirstAid(party,index,year,*value*level);
     return {};
 }

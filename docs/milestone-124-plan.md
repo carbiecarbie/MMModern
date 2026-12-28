@@ -3,8 +3,9 @@
 **Tier A. Status: design and sketches approved by the maintainer on 2026-12-27.
 Parts A, B and C implemented and play-tested the same day; one defect fixed. Part D,
 asked for after the play-test, approved with its sketches, reviewed and implemented the
-same day; play-tested without defects. Part E, asked for after that, is designed; its
-sketches await approval. Acceptance pending.** Step 1.2 of the [road to 1.5](roadmap.md#15-enhanced). The
+same day; play-tested without defects. Part E, asked for after that, approved with its
+sketches, reviewed and implemented the same day. Play-test of Part E and acceptance
+pending.** Step 1.2 of the [road to 1.5](roadmap.md#15-enhanced). The
 design of Parts A to C comes from reading the code at `b5c9ed4`, before anything was
 built.
 
@@ -44,7 +45,7 @@ are kept outside Git.
 
 | # | Subject | Decision |
 | --- | --- | --- |
-| 1 | Switching while playing | Shift+F11 in either mode, plus an Interface line in the Control Panel shown only in Enhanced, so the Original panel stays identical. Also in the launcher and the Linux setup screen |
+| 1 | Switching while playing | Shift+F11 in either mode, plus an Interface line in the Control Panel, since Part E in both modes. Also in the launcher and the Linux setup screen |
 | 2 | Item gestures | Drop on the owner equips, on another member gives; double click equips or removes; dropping elsewhere cancels. In Miscellaneous a double click does nothing, so no charge is spent by accident |
 | 3 | An item in the way | Swap by itself when only one choice exists, including a two-handed weapon that displaces weapon and shield. With both rings or medals worn, keep the original message, because the game cannot know which to remove |
 | 4 | Right click on an item | Details and comparison in one window; with it open, a portrait compares against that member. Also on the smith's wares before buying |
@@ -72,14 +73,14 @@ The maintainer asked for these on 2026-12-27 and approved sketches 19 to 22 the 
 
 ### Part E, asked for after the second play-test
 
-The maintainer asked for these on 2026-12-27. Sketches 23 to 27 await approval, and with
-them the place of the button.
+The maintainer asked for these on 2026-12-27 and approved sketches 23 to 26 the same day,
+with the button in the Control Panel and the cost also in the Guild.
 
 | # | Subject | Decision |
 | --- | --- | --- |
-| 14 | Spell damage | The description of a spell shows its damage or healing already calculated for the caster |
+| 14 | Spell damage | The description of a spell shows its damage or healing already calculated for the caster, and in the Guild also the cost, for the member who would buy it |
 | 15 | Wrong descriptions | In Enhanced, three original descriptions say what the game really does. Original keeps its text |
-| 16 | A button for Enhanced | Original gets a button that turns Enhanced on, so that Shift+F11 is not the only way while playing. The second approved exception to Original staying identical. Proposed in the Control Panel (sketch 26); the alternative is the stone strip (27) |
+| 16 | A button for Enhanced | Original gets a button that turns Enhanced on, so that Shift+F11 is not the only way while playing. The second approved exception to Original staying identical. It is in the Control Panel, so the main screen of Original stays identical |
 
 ## What the mouse cannot reach today
 
@@ -301,19 +302,24 @@ buttons give it both.
 
 20. **Spell amounts** (Part E). A line above the cost, in the description window and, in
     Enhanced, in the Guild's Spell Info: `Damage 60-120`, `Heals 60-360`, or one number
-    when nothing is drawn. The level is the caster's `currentLevel()`, permanent plus
-    temporary, and in the Guild the selected member's. Nothing else changes a spell's
-    amount in the original: not attributes, items or Heroism.
+    when nothing is drawn. The Guild gets the cost line too, which only the spell window
+    has today, in Spell Info and in the question before a purchase. There it is a picture
+    over the original window, so the Guild's own input, frame and messages do not change.
+    The picture grows upwards when a long description needs the room. The level is the
+    caster's `currentLevel()`, permanent plus temporary, and in the Guild the selected
+    member's. Nothing else changes a spell's amount in the original: not attributes,
+    items or Heroism.
     - The amounts come from the rules that deal them, not from a second table: the
       fixed values and draw bounds of `XeenSpellDamagePreparation`, of the special
       dispatch in `XeenSpellDamageCandidate` and of the healing spells are read by both.
       Asking for them draws nothing.
-    - The value is the one before the target: resistance, a saving throw, physical
-      immunity and the member's maximum still apply. The guide says so, not the window.
+    - The value is the nominal one, before the target: resistance, a saving throw,
+      physical immunity and the member's maximum still apply. The guide says so, not the window.
     - Finger of Death shows its limit, 50. Poison Volley shows 10, the damage of one
       arrow; the missile weapon of each member can add to it. Moon Ray shows both lines.
-      Mass Distortion, Holy Word and Divine Intervention depend on the target and their
-      text says how, so they show no number, like every spell that neither hurts nor heals.
+      Mass Distortion, Holy Word, Divine Intervention and Raise Dead depend on the target
+      and their text says how, so they show no number, like every spell that neither hurts
+      nor heals.
 21. **Corrected descriptions** (Part E). All 76 were compared with the
     [magic rules](rules/magic.md). Three give a wrong amount or type of damage or healing:
 
@@ -326,13 +332,14 @@ buttons give it both.
     Only the wrong words are replaced, when the text is drawn, in English and Russian.
     The original sentence is not copied into the code; if the expected words are not
     there exactly once, the text stays as it is. Heroism, Hypnotize and Create Food are
-    also inexact, but not about damage; they stay unless the maintainer asks.
+    also inexact, but not about damage; they stay unless the maintainer asks. The
+    Russian translation also calls the damage of Sparks energy instead of electricity;
+    that waits for the maintainer too.
 22. **The button in Original** (Part E). In the panel, the Interface line of decision 1
-    also appears in Original, with the word Original, in the taller Enhanced panel. The
-    line keeps no letter key, and every other key and button of the panel acts as today.
-    On the strip, if chosen, it would be a button of the Enhanced strip shown in Original
-    while exploring and in combat. Tests that compare the Original panel, or screen, are
-    updated for this change alone.
+    also appears in Original, with the word Original, in the taller Enhanced panel.
+    Whether the line is there and which interface it names are separate, so that
+    Shift+F11 with the panel open still redraws it. The line keeps no letter key, and
+    every other key and button of the panel acts as today. Tests that compare the Original panel are updated for this change alone.
 
 ## Parts
 
@@ -359,7 +366,7 @@ setup screen. No part is released alone: Enhanced comes complete.
 
 | Risk | Guard |
 | --- | --- |
-| The input loop changes Original | Gestures sit behind the switch; the existing input, scheduling and frame tests pass unchanged, except the one that expects Shift+F11 to change the filter |
+| The input loop changes Original | Gestures sit behind the switch; the existing input, scheduling and frame tests pass unchanged, except the one that expects Shift+F11 to change the filter and, since Part E, the panel's |
 | A drag delivers a stale or duplicated action | Certificate checked at the drop; tests for dialog change, focus loss, second button, queued keys and controller disconnection |
 | A swap loses or duplicates an item | One prepared change; tests over every pair of slots, cursed items, full packs and a refusal after the first removal |
 | A number is wrong, doubled or invented | Identity per injury; tests per source for hit, miss, full resistance, no target and control spells, a critical that hurts twice and two shooters on one member |
@@ -407,17 +414,18 @@ and amend this plan first.
 - **Part E:** for all 76 spells, the shown bounds against the smallest and largest result
   of the real rule at several levels, with temporary level; no draw used; the three
   corrections and the longest windows in both languages, in the spell window and the
-  Guild; Original texts unchanged; the button in both directions, by mouse and
-  controller, with the rest of the panel unchanged.
+  Guild; Original texts unchanged; the lines as text; Spell Info,
+  the purchase question and a refusal in a Guild visit with two casters of different
+  levels and a switch of interface; the button in both directions, with the rest of the
+  panel unchanged. The controller's trigger is the same click, which has its own tests.
 - Rendered frames of every new control, inspected in both languages.
 - The complete Windows and Linux suites at the end; the `verify` skill before each
   part is called done.
 
 ## Play-test
 
-One session after Part C, and a short one after Part D for what it adds, prepared as
-in [play-tests](playtests.md), with a
-`Guia.md` that says for each item what to watch and why. Only what tests cannot
+One session after Part C, and a short one after each of Parts D and E for what they
+add, prepared as in [play-tests](playtests.md), with a `Guia.md` that says for each item what to watch and why. Only what tests cannot
 settle: whether drag and double click feel right with the mouse and the controller,
 whether numbers are readable at the pace of a fight, whether hints help or annoy,
 and whether the new pieces look like part of the game.
@@ -434,6 +442,9 @@ and whether the new pieces look like part of the game.
   changing the fight.
 - A ready spell is cast again with one click and a visible one with three, before the
   target; healing and critical numbers show what was really recovered and received.
+- A spell's description shows the amounts and cost that its caster would really get,
+  before the target, also in the Guild, and Enhanced can be turned on with the mouse
+  while playing in Original.
 - Saves pass between the modes and stay format 26.
 - Approved deviations are recorded in [original quirks](original-quirks.md) and
   [ScummVM differences](scummvm-differences.md); [controls](controls.md) and the

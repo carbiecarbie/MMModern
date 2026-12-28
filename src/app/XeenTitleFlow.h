@@ -33,9 +33,9 @@ public:
   std::function<std::string()> darksideIntroCheck;
   std::function<std::pair<std::uint32_t,std::uint32_t>()> clocks;
   // M124 (dev-enhanced): whether the Enhanced interface is on, and the panel's
-  // way back to Original. Without them, and in Original, the panel is the DOS one.
+  // way to change it. Without them the panel is the DOS one.
   std::function<bool()> enhanced;
-  std::function<void()> leaveEnhanced;
+  std::function<void()> switchInterface;
  };
  enum class Screen { Menu, Background, Other, Credits, NewSlots, LoadSlots, Overwrite, Name, Difficulty, Notice, PublicationFailure, Panel, SaveSlots, Quit, Wizard, SavedNotice };
  explicit XeenTitleFlow(Services services);
@@ -108,12 +108,13 @@ private:
  std::shared_ptr<const EnhancedControls> _controls; // Of this screen and palette.
  std::optional<Screen> _controlsScreen;
  std::array<std::uint8_t,768> _controlsPalette{};
- bool _panelEnhanced=false; // The panel on screen has the Interface line.
+ bool _interfaceLine=false; // The panel on screen has the Interface line,
+ bool _panelEnhanced=false; // and it says Enhanced.
  IndexedFrame _frame;
  IndexedFrame::Presentation _inputFrame;
  std::vector<XeenSessionEntry::Kind> endingRows() const;
  DialogInput dialog() const;
- IndexedFrame drawEnhancedPanel(const IndexedFrame &base,const IndexedFrame &panel) const;
+ IndexedFrame drawInterfacePanel(const IndexedFrame &base,const IndexedFrame &panel) const;
  void render(bool semantic=true);
  void notice(std::string message,Screen back);
  void choose();

@@ -196,26 +196,26 @@ void layouts(XeenAssetSource &assets,const XeenLearnedSpellNames &names,const st
     }
     std::cout<<language<<": "<<shown<<" item windows fit\n";
 }
-// The Control Panel is the original one except in Enhanced.
+// The game's Control Panel is the original one with the Interface line.
 void panel(XeenAssetSource &assets,const std::string &language) {
     assets.loadPalette("mm4.pal",XeenSceneArchive::Clouds);
     const XeenFontFormat font(assets.readArchiveResource("fnt",XeenSceneArchive::DarksideOnly),assets.language());
-    bool enhanced=false;unsigned left=0;
+    bool enhanced=false;unsigned switched=0;
     const auto services=[&](bool hooks) {
         XeenTitleFlow::Services s{assets.uiText(),font,assets.snapshot(),{}, {},
             [&](auto &frame,const char *name,unsigned index,int x,int y){assets.drawDialogSprite(frame,name,index,x,y);},
             []{return std::array<XeenSaveFile::Slot,10>{};},[](unsigned slot){return fs::path("panel-test")/std::to_string(slot);}};
         s.panel=true;s.currentSlot=0;s.currentName="Test";
         s.clocks=[]{return std::make_pair(std::uint32_t(0),std::uint32_t(100));};
-        if(hooks){s.enhanced=[&]{return enhanced;};s.leaveEnhanced=[&]{enhanced=false;++left;};}
+        if(hooks){s.enhanced=[&]{return enhanced;};s.switchInterface=[&]{enhanced=!enhanced;++switched;};}
         return s;
     };
     const auto present=[](XeenTitleFlow &flow){flow.presented(flow.frame().presentation());flow.completeInput(flow.frame().presentation());};
     const auto dialog=[](XeenTitleFlow &flow){return flow.inputContext(flow.frame().presentation()).dialog;};
     XeenTitleFlow original(services(false)),flow(services(true));present(original);present(flow);
-    check(flow.frame().pixels==original.frame().pixels && dialog(flow)->hits.size()==dialog(original)->hits.size(),"Original panel changed");
     check(!flow.animateAt(1000000000),"Original panel redraws by itself");
     enhanced=true; // Shift+F11 with the panel open.
+    const auto off=flow.frame();picture(off,language+"-panel-original");
     check(flow.animateAt(2000000000).has_value(),"panel ignores the switch");present(flow);
     picture(flow.frame(),language+"-panel");
     const auto was=dialog(original)->hits,now=dialog(flow)->hits;
@@ -230,16 +230,23 @@ void panel(XeenAssetSource &assets,const std::string &language) {
         for(int x=int(w.x)+8;x<int(w.x+w.width)-8;++x)
             check(flow.frame().pixels[at*320+x]==original.frame().pixels[y*320+x],"panel content changed");
     }
-    // Keys keep their meaning, and the line itself returns to Original.
+    // The two interfaces differ only in the word on the line's button.
+    const auto button=now.back();bool word=false;
+    for(int y=0;y<200;++y)for(int x=0;x<320;++x)if(off.pixels[y*320+x]!=flow.frame().pixels[y*320+x]) {
+        word=true;check(x>=button.left && x<button.right && y>=button.top && y<button.bottom,"the interfaces have different panels");
+    }
+    check(word,"the line does not say which interface is on");
+    // Keys keep their meaning, and the line changes the interface both ways.
     for(const unsigned key:{was[0].key,was[1].key}) { // The two sound buttons, in either language.
         const auto sound=flow.soundOptions();flow.handle(*dialog(flow)->key(key),flow.frame().presentation());present(flow);
         check(!(flow.soundOptions()==sound) && flow.screen()==XeenTitleFlow::Screen::Panel,"panel key in Enhanced");
     }
     const auto line=dialog(flow)->hits.back();
     flow.handle(*dialog(flow)->click(line.left+2,line.top+2),flow.frame().presentation());present(flow);
-    check(left==1 && !enhanced && flow.current() && dialog(flow)->hits.size()==was.size(),"Interface line returns to Original");
-    const auto closing=dialog(flow)->key(line.key);
-    flow.handle(*closing,flow.frame().presentation());check(!flow.current(),"the line exists only in Enhanced");
+    check(switched==1 && !enhanced && flow.current() && dialog(flow)->hits.size()==now.size(),"Interface line returns to Original");
+    flow.handle(*dialog(flow)->click(line.left+2,line.top+2),flow.frame().presentation());present(flow);
+    check(switched==2 && enhanced && flow.current(),"Interface line turns Enhanced on");
+    flow.handle(*dialog(flow)->key(InputKey::Escape),flow.frame().presentation());check(!flow.current(),"Escape leaves the panel");
     std::cout<<language<<": Control Panel passed\n";
 }
 struct Fixture:purchase_test::Fixture {

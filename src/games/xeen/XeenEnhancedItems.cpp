@@ -328,11 +328,30 @@ ItemDetailsView xeenItemDetailsView(const XeenItemPictures &p,const XeenLearnedS
     ItemDetailsView view;view.window=sheet.image();view.x=kWindow.left;view.y=kWindow.top;view.mark=kMark;
     return view;
 }
-ItemDetailsView xeenSpellDetailsView(const XeenItemPictures &p,const std::string &name,const std::string &description,XeenSpellCost cost) {
+XeenSpellFacts xeenSpellFacts(XeenLanguage language,const XeenLearnedSpellNames &names,const std::vector<std::string> &descriptions,
+        std::uint8_t spell,unsigned level) {
+    XeenSpellFacts result{names.names.at(spell),xeenCorrectedSpellText(language,spell,descriptions.at(spell)),{},XeenLearnedSpellRules::cost(spell,level)};
+    if(const auto known=XeenLearnedSpellRules::supported(spell))result.amounts=xeenSpellAmounts(*known,level);
+    return result;
+}
+std::vector<std::string> xeenSpellFactLines(XeenLanguage language,const XeenSpellFacts &facts) {
+    const auto word=[&](T id)->const std::string & {return xeenEnhancedText(language,id);};
+    std::vector<std::string> lines;
+    const auto amount=[&](T label,const std::optional<XeenSpellAmount> &value,bool upTo) {
+        if(!value)return;
+        lines.push_back(std::string(kPlain)+word(label)+"  "+kLoss+(upTo?word(T::UpTo)+" ":"")+std::to_string(value->low)+
+            (value->high!=value->low?"-"+std::to_string(value->high):""));
+    };
+    amount(T::Damage,facts.amounts.damage,facts.amounts.upTo);
+    amount(T::Heals,facts.amounts.healing,false);
+    lines.push_back(std::string(kPlain)+word(T::SpellCost)+"  "+std::to_string(facts.cost.sp)+" "+word(T::SpellPoints)+" / "+
+        std::to_string(facts.cost.gems)+" "+word(T::Gems));
+    return lines;
+}
+ItemDetailsView xeenSpellDetailsView(const XeenItemPictures &p,const XeenSpellFacts &facts) {
     const XeenTextRenderer renderer(p.font);
-    const auto word=[&](T id)->const std::string & {return xeenEnhancedText(p.text.language(),id);};
     constexpr int left=24,right=212,margin=12;
-    // Three texts on a page of their own, each below the last.
+    // The texts on a page of their own, each below the last.
     IndexedFrame page{320,200,std::vector<std::uint8_t>(64000)};
     const auto write=[&](const std::string &value,int y) {
         XeenTextRenderOptions options;options.originalControls=true;
@@ -341,10 +360,9 @@ ItemDetailsView xeenSpellDetailsView(const XeenItemPictures &p,const std::string
         if(result.pages.size()!=1 || !result.diagnostics.empty())throw std::runtime_error("Spell description does not fit its window");
         page=std::move(result.pages.front());return result.writeY;
     };
-    write(std::string("\x03" "c")+kLoss+name,7);
-    const int line=write("\x02\x03" "c"+std::string(kPlain)+description,23)+13;
-    write("\x02\x03l"+std::string(kPlain)+word(T::SpellCost)+"  "+std::to_string(cost.sp)+" "+word(T::SpellPoints)+" / "+
-        std::to_string(cost.gems)+" "+word(T::Gems),line);
+    write(std::string("\x03" "c")+kLoss+facts.name,7);
+    int line=write("\x02\x03" "c"+std::string(kPlain)+facts.description,23)+3;
+    for(const auto &fact:xeenSpellFactLines(p.text.language(),facts))write("\x02\x03l"+fact,line+=10);
     const int width=right-left,height=line+14;
     ItemDetailsView view;view.x=left;view.y=std::max(4,70-height/2);
     view.window={width,height,{}};view.window.pixels.reserve(std::size_t(width)*height);

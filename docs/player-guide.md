@@ -152,7 +152,8 @@ MMModern plays with the original interface. The **Enhanced** interface adds
 mouse shortcuts and changes no rule: the same saves work in both, and you can
 switch whenever you like.
 
-- While playing: press **Shift+F11**.
+- While playing: open the control panel and click the **Interface** line, or press
+  **Shift+F11**.
 - Windows: choose it under **Interface** in the launcher.
 - Linux: use the **Interface** row of the setup screen.
 - By hand anywhere: set `interface=enhanced` in `window.ini` while the game is
@@ -162,6 +163,9 @@ You can then drag items to a portrait to equip or give them, double-click to
 equip or remove, and right-click to compare an item with what is equipped.
 Everything but typed names and words has a button or a click: Wait, the map in
 combat, the number pads and an ESC button wherever the original only takes the key.
+A spell's description, also in the Guild, shows its cost and its damage or healing at
+the member's level. The amount is what the spell carries: the target's resistance or
+saving throw, an immunity, and the hit points it can lose or recover may lower it.
 [Controls](controls.md#enhanced-interface) lists every action.
 
 Casting opens straight on your list of spells: double-click one to cast it, or

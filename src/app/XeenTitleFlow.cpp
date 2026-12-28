@@ -159,7 +159,7 @@ std::vector<XeenSessionEntry::Kind> XeenTitleFlow::endingRows() const {
  }
  return rows;
 }
-// M124: the Enhanced panel is the DOS panel opened at its last text line, the
+// M124: the game's panel, in either interface, is the DOS panel opened at its last text line, the
 // game's name, to make room for the Interface line. Its window grows 16 pixels
 // up and 12 down; what is above the opening moves up 16, what is below down 5.
 namespace {
@@ -175,7 +175,7 @@ struct InterfaceLine {int text,left,right;};
 InterfaceLine interfaceLine(const XeenDosText &dos,const XeenFontFormat &font) {
  const XeenTextRenderer renderer(font);
  const auto width=[&](XeenEnhancedText id){return renderer.textWidth(xeenEnhancedText(dos.language(),id),XeenFontSize::Normal);};
- const int button=std::max(66,width(XeenEnhancedText::Enhanced)+8),label=width(XeenEnhancedText::Interface)+kInterfaceGap;
+ const int button=std::max({66,width(XeenEnhancedText::Enhanced)+8,width(XeenEnhancedText::Original)+8}),label=width(XeenEnhancedText::Interface)+kInterfaceGap;
  if(kInterfaceLeft+label+button<=kInterfaceRight)return {kInterfaceLeft,kInterfaceRight-button,kInterfaceRight};
  return {kInterfaceRight+6-button-label,kInterfaceRight+6-button,kInterfaceRight+6};
 }
@@ -205,7 +205,7 @@ DialogInput XeenTitleFlow::dialog() const {
   input.anyKey=input.retainKey=true;input.missKey=0;input.keySet="PANEL";
   for(const auto &button:_services.text.buttons("PANEL"))
    add(button,lower(button.key),_services.text.scalar("PANEL_SPRITES").data(),0);
-  if(_panelEnhanced) {
+  if(_interfaceLine) {
    for(auto &hit:input.hits){hit.top-=kPanelUp;hit.bottom-=kPanelUp;hit.button->y-=kPanelUp;}
    const int top=panelOpening(_services.text)-kPanelUp+3;
    const auto line=interfaceLine(_services.text,_services.font);
@@ -228,7 +228,7 @@ DialogInput XeenTitleFlow::dialog() const {
  return input;
 }
 // `panel` is the DOS panel over `base`.
-IndexedFrame XeenTitleFlow::drawEnhancedPanel(const IndexedFrame &base,const IndexedFrame &panel) const {
+IndexedFrame XeenTitleFlow::drawInterfacePanel(const IndexedFrame &base,const IndexedFrame &panel) const {
  const auto &dos=_services.text;const auto &font=_services.font;const auto &w=dos.window(23);
  const XeenTextRect outer{int(w.x),int(w.y)-kPanelUp,int(w.x+w.width),int(w.y+w.height)+kPanelBottom};
  const XeenTextRect inner{outer.left+8,outer.top+8,outer.right-8,outer.bottom-8};
@@ -251,12 +251,13 @@ IndexedFrame XeenTitleFlow::drawEnhancedPanel(const IndexedFrame &base,const Ind
  const auto place=[](int x,int y){char value[16];std::snprintf(value,sizeof value,"\v%03d\t%03d",y,x);return std::string(value);};
  const auto &on=dos.scalar("PANEL_ON");const auto color=on.find('\f');
  return text(frame,font,"\x03l"+place(interfaceLine(dos,font).text-inner.left,hit.top+2-inner.top)+xeenEnhancedText(dos.language(),XeenEnhancedText::Interface)+
-  "\x03" "c"+place((hit.left+hit.right)/2-inner.left,hit.top+2-inner.top)+(color==std::string_view::npos?"":std::string(on.substr(color,3)))+
-  xeenEnhancedText(dos.language(),XeenEnhancedText::Enhanced),outer,inner,false,false);
+  "\x03" "c"+place((hit.left+hit.right)/2-inner.left,hit.top+2-inner.top)+(_panelEnhanced?color==std::string_view::npos?"":std::string(on.substr(color,3)):"\f11")+
+  xeenEnhancedText(dos.language(),_panelEnhanced?XeenEnhancedText::Enhanced:XeenEnhancedText::Original),outer,inner,false,false);
 }
 void XeenTitleFlow::render(bool semantic) {
  if(semantic){++_context;_inputFrame.reset();}
- _panelEnhanced=_screen==Screen::Panel && _services.enhanced && _services.leaveEnhanced && _services.enhanced();
+ _interfaceLine=_screen==Screen::Panel && _services.enhanced && _services.switchInterface;
+ _panelEnhanced=_interfaceLine && _services.enhanced();
  // DOS 0x0bf15..0x0bf23: phase 0 restores the background and draws no world0 frame.
  auto frame=_services.panel?_services.background:_screen==Screen::Credits?_services.credits.at(_page):_firstTitle || _phase==0?_services.background:_services.animation.at(_phase);
  const auto &dos=_services.text;const auto &font=_services.font;
@@ -267,7 +268,7 @@ void XeenTitleFlow::render(bool semantic) {
   frame=text(frame,font,label,{72,25,248,other?125+int(25*count):175},{80,33,240,other?117+int(25*count):167},true);
   for(const auto &hit:dialog().hits)if(hit.button){const auto &b=*hit.button;_services.draw(frame,b.resource,b.frame,b.x,b.y);}
  } else if(_screen==Screen::Panel) {
-  const auto base=_panelEnhanced?frame:IndexedFrame{};
+  const auto base=_interfaceLine?frame:IndexedFrame{};
   // DOS window 23: code-segment arrays at 0x3dc2c/8c/ec, 0x3dd4c (80,28,176,140);
   // the Russian program's is 20 pixels shorter (0x3c728: 80,28,176,120).
   const auto &w=dos.window(23);
@@ -283,11 +284,11 @@ void XeenTitleFlow::render(bool semantic) {
   const auto buttons=xeenDialogFormat(dos.scalar("PANEL_BUTTON_TEXT"),states);
   frame=text(frame,font,xeenDialogFormat(dos.scalar("PANEL_TEXT"),{buttons,xeenLiteralText(_services.currentName)}),
    outer,inner,true,false,true);
-  for(const auto &hit:dialog().hits)if(hit.button){const auto &b=*hit.button;_services.draw(frame,b.resource,b.frame,b.x,b.y+(_panelEnhanced?kPanelUp:0));}
+  for(const auto &hit:dialog().hits)if(hit.button){const auto &b=*hit.button;_services.draw(frame,b.resource,b.frame,b.x,b.y+(_interfaceLine?kPanelUp:0));}
   // DOS draws button backgrounds before its labels.
   frame=text(frame,font,xeenDialogFormat(dos.scalar("PANEL_TEXT"),{buttons,xeenLiteralText(_services.currentName)}),
    outer,inner,false,false,true);
-  if(_panelEnhanced)frame=drawEnhancedPanel(base,frame);
+  if(_interfaceLine)frame=drawInterfacePanel(base,frame);
   if(_showClocks) {
    if(!_services.clocks)throw std::logic_error("Missing panel wall clock");
    const auto value=_services.clocks();
@@ -443,8 +444,8 @@ std::optional<IndexedFrame> XeenTitleFlow::handle(const PlayerAction &action,con
   if(!keyAction && !escape)return {};
   // DAT 0x1f036..0x1f047 dispatches the panel buttons and G/O/B/R; the
   // default at 0x1f2d7 stores Escape for every other key or click.
-  // M124: a click on the Interface line, the only one in the Enhanced panel.
-  if(key==kInterfaceKey && _panelEnhanced){_services.leaveEnhanced();render();break;}
+  // M124: a click on the Interface line.
+  if(key==kInterfaceKey && _interfaceLine){_services.switchInterface();render();break;}
   if(escape || (!button && key!='g' && key!='o' && key!='b' && key!='r')){close();return {};}
   // DAT 0x1f2d7 stores Escape when O or B lacks its preceding stages.
   if((key=='o' && !(_clockGate&1)) || (key=='b' && (_clockGate&3)!=3)){close();return {};}
@@ -529,7 +530,7 @@ std::optional<IndexedFrame> XeenTitleFlow::animateAt(std::uint64_t nanoseconds) 
  }
  if(_services.panel) {
   // M124: Shift+F11 while the panel is open.
-  if(!_closed && !_entry && _screen==Screen::Panel && _services.enhanced && _services.leaveEnhanced && _services.enhanced()!=_panelEnhanced){render();return _frame;}
+  if(!_closed && !_entry && _screen==Screen::Panel && _interfaceLine && _services.enhanced()!=_panelEnhanced){render();return _frame;}
   if(!clocksVisible() || _entry)return {};
   if(!_panelClockDeadline){_panelClockDeadline=PresentationClock::after(nanoseconds,1);return {};}
   if(nanoseconds<_panelClockDeadline)return {};

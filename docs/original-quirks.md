@@ -1140,14 +1140,19 @@ stays documented here and in the plan that implements it.
   in combat, so there the hint is the name alone. Info gains two columns with Bless,
   Heroism, Holy Bonus, Power Shield and Wizard Eye, and the line that says when spells
   end; with no spell active it is the original window. All of it is drawn over the
-  finished frame, never in it. The control panel shows one more line only in Enhanced. The new words are MMModern's, in English and in
-  Russian: neither original program nor the Russian translation has them. Rules, game
-  time, random draws, saves and the Original interface are the same. MMModern:
+  finished frame, never in it. The description of a spell, here and in the
+  Guild, adds its cost and its damage or healing at the member's current level, before
+  the target's resistance, and three original descriptions are corrected: Deadly Swarm
+  deals 40, not 25; Moon Ray heals 1 to 30, not 30; and Star Burst is fire, not
+  physical. In both interfaces the control panel shows one more line, which switches
+  between them. The new words are MMModern's, in English and in Russian: neither
+  original program nor the Russian translation has them. Rules, game time, random
+  draws, saves and, but for that line, the Original interface are the same. MMModern:
   `XeenItemGestureFlow`, `XeenEnhancedItems`, `XeenEnhancedText`, `XeenDamageNumbers`,
   `XeenDamageNumberFlow`, `XeenEnhancedControls`, `XeenEnhancedControlsFlow`,
   `XeenTitleFlow::enhancedControls`, `xeenPrepareEquipmentSwap`, `showLoop` (`SdlWindow.cpp`),
-  `XeenTitleFlow::drawEnhancedPanel`. **ScummVM:** the pin has only the original's
-  select-then-act items (`engines/mm/xeen/dialogs/dialogs_items.cpp`) and shows damage
+  `XeenTitleFlow::drawInterfacePanel`, `xeenSpellAmounts`, `xeenCorrectedSpellText`.
+  **ScummVM:** the pin has only the original's select-then-act items (`engines/mm/xeen/dialogs/dialogs_items.cpp`) and shows damage
   only as the original splats. Pin: differs; master not rechecked.
 - <a id="dev-rolmus-fade-bx"></a> **Rolmus fade fixes its first cache index at 8.**
   **DOS static, high:** INTRO rolmus installs its own IRQ0 handler at `0x640`

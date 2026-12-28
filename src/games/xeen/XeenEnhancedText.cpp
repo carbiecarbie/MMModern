@@ -9,6 +9,7 @@ using T=XeenEnhancedText;
 constexpr Words kWords[]{
     {T::Interface,"Interface:","Интерфейс:"},
     {T::Enhanced,"Enhanced","Улучшенный"},
+    {T::Original,"Original","Оригинал"},
     {T::Equip,"Equip","Надеть"},
     {T::Give,"Give","Отдать"},
     {T::WrongClass,"Wrong class","Не тот класс"},
@@ -40,6 +41,8 @@ constexpr Words kWords[]{
     {T::SpellCost,"Cost","Цена"},
     {T::SpellPoints,"SP","маны"},
     {T::Gems,"gems","самоцв."},
+    {T::Heals,"Heals","Лечит"},
+    {T::UpTo,"up to","до"},
     {T::Shoot,"Shoot","Стрелять"},
     {T::Cast,"Cast","Колдовать"},
     {T::Rest,"Rest","Отдых"},
@@ -103,5 +106,21 @@ Table table(bool russian) {
 const std::string &xeenEnhancedText(XeenLanguage language,XeenEnhancedText id) {
     static const Table english=table(false),russian=table(true);
     return (language==XeenLanguage::Russian?russian:english).at(std::size_t(id));
+}
+std::string xeenCorrectedSpellText(XeenLanguage language,unsigned spell,std::string text) {
+    // Deadly Swarm deals 40, Moon Ray heals a draw of 1 to 30 and Star Burst is
+    // fire (docs/rules/magic.md). The rest of each sentence stays the program's.
+    struct Correction {unsigned spell; const char *from[2]; const char *to[2];};
+    constexpr Correction corrections[]{
+        {14,{" 25 "," 25 "},{" 40 "," 40 "}},
+        {48,{"member of 30 ","отряда 30 "},{"member of 1 to 30 ","отряда от 1 до 30 "}},
+        {63,{"Physical","Физического"},{"Fire","Огненного"}},
+    };
+    const unsigned column=language==XeenLanguage::Russian;
+    for(const auto &entry:corrections)if(entry.spell==spell) {
+        const auto from=cp866(entry.from[column]);const auto at=text.find(from);
+        if(at!=std::string::npos && text.find(from,at+1)==std::string::npos)text.replace(at,from.size(),cp866(entry.to[column]));
+    }
+    return text;
 }
 }

@@ -115,6 +115,7 @@ struct XeenSpellDamagePreparation {
     XeenSpellDamagePreparation(XeenLearnedSpell,unsigned level);
     bool service(XeenConsequenceDraw &);
     bool ready() const noexcept {return done;}
+    XeenSpellAmount bounds() const; // What service() can prepare.
     void requestFmEffect(XeenConsequenceDraw &,unsigned itemPower=0);
 private:
     XeenLearnedSpell spell;
@@ -122,6 +123,14 @@ private:
     unsigned low=0,high=0,level=0;
     bool typeDraw=false,done=false;
 };
+// What a spell does to a target that resists none of it, at the caster's current
+// level (M124 Enhanced). Draws nothing. Mass Distortion, Holy Word and Divine
+// Intervention take their amount from the target and have none here.
+struct XeenSpellAmounts {
+    std::optional<XeenSpellAmount> damage,healing;
+    bool upTo=false; // Finger of Death takes the hit points left, up to this.
+};
+XeenSpellAmounts xeenSpellAmounts(XeenLearnedSpell,unsigned level);
 struct XeenMoonRayHealing {
     XeenSpellPreparation result;
     XeenSpellPreparation current;
@@ -204,6 +213,7 @@ struct XeenSpellDamageCandidate {
     // the damage meant for it. None for a miss, a control spell or a spell
     // without effect on that monster.
     std::optional<int> shownDamage() const;
+    int preparedDamage() const noexcept {return acceptedDamage;} // Before service().
 private:
     std::optional<XeenPhysicalPlayerCandidate> missile;
     enum class Step { Resistance, Species, FingerSave, Damage, Save, Done };

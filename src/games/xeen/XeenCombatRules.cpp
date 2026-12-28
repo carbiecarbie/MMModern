@@ -191,6 +191,7 @@ bool XeenTypedDamageCandidate::service(XeenConsequenceDraw &draw) {
 		XeenCombatAttackOutcome::HitPositiveDamage : XeenCombatAttackOutcome::HitZeroDamage;
 	return true;
 }
+constexpr unsigned kFingerOfDeathDamage=50,kPoisonVolleyDamage=10; // each arrow
 unsigned xeenSpellProjectile(XeenLearnedSpell spell,unsigned type,unsigned itemPower) {
     switch (spell) {
     case XeenLearnedSpell::FingerOfDeath: return 14;
@@ -229,7 +230,7 @@ unsigned xeenSpellProjectile(XeenLearnedSpell spell,unsigned type,unsigned itemP
 XeenSpellDamagePreparation::XeenSpellDamagePreparation(XeenLearnedSpell spell,unsigned casterLevel) : spell(spell),level(casterLevel) {
     using S=XeenLearnedSpell;
     switch(spell) {
-    case S::PoisonVolley: damage=10;type=5;break;
+    case S::PoisonVolley: damage=int(kPoisonVolleyDamage);type=5;break;
     case S::FingerOfDeath: type=8;break;
     case S::HolyWord: type=9;break;
     case S::MassDistortion: type=10;break;
@@ -265,6 +266,28 @@ bool XeenSpellDamagePreparation::service(XeenConsequenceDraw &draw) {
     }
     return done;
 }
+XeenSpellAmount XeenSpellDamagePreparation::bounds() const {
+    if(done || typeDraw)return {unsigned(damage),unsigned(damage)};
+    return {unsigned(physicalChecked(std::int64_t(low)*level)),unsigned(physicalChecked(std::int64_t(high)*level))};
+}
+XeenSpellAmounts xeenSpellAmounts(XeenLearnedSpell spell,unsigned level) {
+    using S=XeenLearnedSpell;
+    XeenSpellAmounts result;result.healing=XeenLearnedSpellRules::healing(spell);
+    if(spell==S::PowerCure) {result.healing->low*=level;result.healing->high*=level;}
+    if(XeenLearnedSpellRules::target(std::uint8_t(spell))!=XeenSpellTarget::Contact)return result;
+    switch(spell) {
+    case S::Sleep: case S::BeastMaster: case S::Hypnotize: case S::DragonSleep:
+    case S::MassDistortion: case S::HolyWord: break;
+    case S::FingerOfDeath: result.damage=XeenSpellAmount{kFingerOfDeathDamage,kFingerOfDeathDamage};result.upTo=true;break;
+    case S::GolemStopper: case S::InsectSpray: case S::Sparks: case S::ToxicCloud: case S::TurnUndead:
+    case S::MagicArrow: case S::Shrapmetal: case S::FlyingFist: case S::Pain: {
+        const auto value=unsigned(XeenSpellDamageCandidate(level,0,0,0,spell).preparedDamage());
+        result.damage=XeenSpellAmount{value,value};break;
+    }
+    default: result.damage=XeenSpellDamagePreparation(spell,level).bounds();
+    }
+    return result;
+}
 void XeenSpellDamagePreparation::requestFmEffect(XeenConsequenceDraw &draw,unsigned itemPower) {
     if(!done || fmRequested)return;
     fmRequested=true;
@@ -279,7 +302,8 @@ bool XeenMoonRayHealing::serviceMember(XeenConsequenceDraw &draw,const XeenParty
     // DOS 0x30aa5: the cue precedes this member's draw, even for terminal
     // conditions. Retain it across a rejected random conversion.
     if(!cueRequested) {cueRequested=true;draw.effect(30);}
-    while(draw.remaining)if(const auto amount=draw.draw(1,30)) {
+    const auto dice=*XeenLearnedSpellRules::healing(XeenLearnedSpell::MoonRay);
+    while(draw.remaining)if(const auto amount=draw.draw(dice.low,dice.high)) {
         current=XeenLearnedSpellRules::prepareFirstAid(party,member++,year,*amount);
         result.effects.insert(result.effects.end(),current.effects.begin(),current.effects.end());
         cueRequested=false;return true;
@@ -383,7 +407,7 @@ bool XeenSpellDamageCandidate::service(XeenConsequenceDraw &draw) {
             else step=Step::Species;
         } else if(step==Step::FingerSave) {
             if(*accepted<=resourceId){spared=true;step=Step::Done;}
-            else {acceptedDamage=std::min(currentHp,50);step=Step::Damage;}
+            else {acceptedDamage=std::min(currentHp,int(kFingerOfDeathDamage));step=Step::Damage;}
         } else {
             if(control!=XeenActorStatus::Physical) {
                 if(*accepted>resourceId)status=control;
@@ -719,7 +743,7 @@ bool XeenPhysicalPlayerCandidate::service(XeenConsequenceDraw &draw) {
 		// only by the Xeen Slayer Sword, ID 34), then elemental material once, only for
 		// a nonzero accumulated input; the Shoot save halves the combined amount.
         if(poisonVolley) {
-            accumulated=hit?10:0;
+            accumulated=hit?int(kPoisonVolleyDamage):0;
             if(hit && clouds && monsterType==89) {step=Step::Done;break;}
         }
         impact=accumulated!=0;

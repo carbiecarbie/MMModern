@@ -7,6 +7,7 @@
 #include "formats/xeen/XeenDosText.h"
 #include "formats/xeen/XeenFontFormat.h"
 #include "games/xeen/XeenDialogView.h"
+#include "games/xeen/XeenEnhancedItems.h"
 #include "games/xeen/XeenGameplayContext.h"
 #include <memory>
 namespace mmodern {
@@ -33,6 +34,9 @@ XeenControls xeenStripControls(const XeenControlArt &,bool combat,bool armed,dou
 XeenControls xeenSpellControls(const XeenControlArt &,const IndexedFrame *panel,const ScrollList &);
 // The rows and the box of a list that is being scrolled, from `frame`.
 EnhancedPicture xeenListPicture(const XeenControlArt &,const IndexedFrame &frame,ScrollList,std::size_t first);
+// The Guild's description window, corrected and with the amounts and cost for the
+// member, over the original one. It grows upwards when they need more room.
+XeenControls xeenGuildSpellControls(const XeenControlArt &,const XeenSpellFacts &,std::uint32_t price,bool info);
 XeenControls xeenOnWhomControls(const XeenControlArt &);
 XeenControls xeenElementControls(const XeenControlArt &);
 XeenControls xeenWhoWillControls(const XeenControlArt &,std::size_t members);
