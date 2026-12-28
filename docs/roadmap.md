@@ -208,9 +208,9 @@ art cannot be distributed.
 
 ### 1.5 - 3D study and review
 
-The 3D view is a study only: a short demonstration and a recommendation, with no
-promise of a feature. It starts from the [community experiment](https://github.com/carbiecarbie/MMModern/issues/5),
-whose author stopped at floors and ceilings drawn in perspective and at sprites
+The 3D view is a study only ([M128](milestone-128-plan.md), planned): a short
+demonstration and a recommendation, with no promise of a feature. It starts from the
+[community experiment](https://github.com/carbiecarbie/MMModern/issues/5), whose author stopped at floors and ceilings drawn in perspective and at sprites
 that repeat. The step closes with a review of 1.1 to 1.4 working together.
 
 ## Completed arcs
