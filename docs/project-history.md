@@ -513,3 +513,9 @@ control panel switch devices without restarting the song or interrupting
 speech. Sound Canvas uses the player's SC-55 ROMs. The PC speaker plays
 effects only. Both complete suites and both Windows play-test items passed.
 Unreleased. Save v26 unchanged. [Plan](milestone-125-plan.md).
+
+**M126 - Picture filters** (Tier B, accepted 2026-12-28, `5f062ac`). VGA Monitor
+and Stylized CRT, chosen by the maintainer from pictures of the game, replaced CRT
+VGA and CRT Phosphor on F11. A graphics driver that cannot draw to a texture no longer
+stops the game. Both complete suites passed. Unreleased. Save v26 unchanged.
+[Plan](milestone-126-plan.md).

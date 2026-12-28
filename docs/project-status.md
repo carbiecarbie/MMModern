@@ -1,6 +1,6 @@
 # MMModern - Project Status
 
-The latest completed milestone is [M125 — Sound](milestone-125-plan.md),
+The latest completed milestone is [M126 — Picture filters](milestone-126-plan.md),
 accepted on 2026-12-28. It is on `main`, after the latest release,
 [1.1.0](https://github.com/carbiecarbie/MMModern/releases/tag/v1.1.0).
 In [M120](milestone-120-plan.md) Windows and Fedora both resumed one named v26
@@ -234,12 +234,12 @@ Linux setup screen or the Control Panel, or with Shift+F11 at any time. Both
 interfaces use the same saves, rules and timing. Original is the default
 ([approved deviation](original-quirks.md#dev-enhanced)).
 
-F11 cycles through Off (the default), CRT VGA and CRT Phosphor. CRT VGA
-keeps small letters crisp with subtle scanlines. CRT Phosphor shows more
-texture in flat colours. Both work with either picture shape and can be
-selected in the Windows launcher or the Linux setup screen. On the Steam
-Deck at 1280x800, the maintainer found both profiles as fluid as Off during
-walking and combat. [Player guide](player-guide.md#picture-filters) and
+F11 cycles through Off (the default), VGA Monitor and Stylized CRT. VGA Monitor
+is slightly soft with a light glow and no dark gaps between lines. Stylized CRT
+has visible lines, more glow and texture, and darker corners. Both work with
+either picture shape and can be selected in the Windows launcher or the Linux
+setup screen. Their cost on the Steam Deck has not been measured.
+[Player guide](player-guide.md#picture-filters) and
 [approved deviation](original-quirks.md#dev-picture-filter).
 
 ## Russian

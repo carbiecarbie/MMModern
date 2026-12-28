@@ -1,6 +1,6 @@
 # MMModern - Roadmap
 
-**[M125 — Sound](milestone-125-plan.md) is the latest completed and
+**[M126 — Picture filters](milestone-126-plan.md) is the latest completed and
 accepted milestone.** No milestone is active.
 [Project status](project-status.md) describes what is playable now;
 [project history](project-history.md) records each completed milestone.
@@ -65,7 +65,7 @@ Points marked **(proposed)** are the planner's and stay open to change.
 | 1.1 | [Fidelity sweep](#15-fidelity). Done, released in 1.1.0 |
 | 1.2 | [Enhanced mode](#15-enhanced). Done, ships in 1.5 |
 | 1.3 | [Sound](#15-sound). Done, ships in 1.5 |
-| 1.4 | [Picture and motion](#15-picture) |
+| 1.4 | [Picture and motion](#15-picture). Filters done, not released yet; smooth turning is next |
 | 1.5 | [3D study](#15-closing) and a general review of the whole |
 
 The maintainer decided on 2026-12-28 that the steps after 1.1 have no release of their
@@ -188,22 +188,18 @@ five remaining digital drivers are outside this step.
 
 Two milestones, by the maintainer's choice.
 
-**Filters ([M126](milestone-126-plan.md), planned).** Two new looks replace the two CRT
-profiles, still switched with F11. The maintainer chose both from pictures of this game:
+**Filters: done (2026-12-28)** in [M126](milestone-126-plan.md). VGA Monitor and
+Stylized CRT replaced the two CRT profiles on F11. Neither curves the picture.
 
-- **VGA Monitor:** soft, a light glow and a fine screen texture. VGA drew each of
-  the 200 lines twice, so a PC monitor barely showed dark gaps between lines.
-- **Stylized CRT:** visible lines, more glow and atmosphere, without curvature.
+**Smooth turning (M127, not planned yet).** An option, off by default, that adds pictures
+between the existing ones when the party turns: both views rotate together like the corner
+of a room. Game speed does not change, and the original picture is always the one shown at
+rest. The maintainer approved it in a trial.
 
-**Smoother motion (M127, not planned yet).** An option, off by default, that adds pictures
-between the existing ones. Game speed does not change, and the original picture is always
-the one shown at rest. The maintainer approves each kind separately from throwaway trials.
-
-| Motion | State on 2026-12-28 |
-| --- | --- |
-| Turning | Approved in the trial: both views rotate together like the corner of a room |
-| Walking and strafing | Not approved: blending two originals looks strange. Walls are drawn differently at each distance, and in the two maps measured the second floor picture is the first one mirrored, so details jump at every step. It needs another approach, or stays as in the original |
-| Monsters and spells | Left as in the original: arms and weapons smear |
+Everything else moves as in the original, by the maintainer's decision of 2026-12-28.
+Several ways of smoothing walking were tried, up to redrawing the view from one
+continuous world, and none satisfied them. In-between pictures of monsters and spells
+smear arms and weapons.
 
 In-between pictures are generated on the player's PC from their own files, since derived
 art cannot be distributed.
