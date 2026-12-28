@@ -1,8 +1,8 @@
 # Milestone 126 - Picture filters
 
-**Tier B. Status: planned; implementation waits for the maintainer's word.** First half
-of step 1.4 of the [road to 1.5](roadmap.md#15-picture). Save v26, Journey schema 9 and
-content 14 are unchanged.
+**Tier B. Status: in progress; started on 2026-12-28.** First half of step 1.4 of the
+[road to 1.5](roadmap.md#15-picture). Save v26, Journey schema 9 and content 14 are
+unchanged.
 
 ## Goal
 

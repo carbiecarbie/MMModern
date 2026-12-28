@@ -9,7 +9,7 @@ struct SDL_Texture;
 
 namespace mmodern {
 
-// One GL program per SDL renderer. Constructed lazily on the first CRT frame.
+// One set of GL programs per SDL renderer, built on the first filtered frame.
 class SdlCrtFilter {
 public:
     SdlCrtFilter();

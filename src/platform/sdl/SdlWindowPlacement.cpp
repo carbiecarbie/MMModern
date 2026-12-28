@@ -21,7 +21,7 @@ constexpr int maximumWindowExtent = 32768;
 constexpr std::string_view filterNames[] = {"off", "crt-vga", "crt-phosphor"};
 constexpr int filterCount = static_cast<int>(sizeof filterNames / sizeof filterNames[0]);
 static_assert(filterCount == static_cast<int>(PictureFilter::CrtPhosphor) + 1, "every picture filter has a name");
-constexpr std::string_view filterLabels[] = {"off", "CRT VGA", "CRT Phosphor"};
+constexpr std::string_view filterLabels[] = {"off", "VGA Monitor", "Stylized CRT"};
 static_assert(sizeof filterLabels / sizeof filterLabels[0] == filterCount, "every picture filter has a label");
 
 PictureFilter parsePictureFilter(std::string_view value) {
@@ -80,7 +80,7 @@ std::string formatWindowPlacement(const WindowPlacement &placement) {
         << "aspect=" << (placement.aspect == PictureAspect::Square ? "square" : "4:3") << '\n'
 		<< "# Game controller: controller=off (default) or controller=on.\n"
 		<< "controller=" << (placement.controller ? "on" : "off") << '\n'
-		<< "# Picture filter, F11 switches it: filter=off (default), crt-vga or crt-phosphor.\n"
+		<< "# Picture filter, F11 switches it: filter=off (default), crt-vga (VGA Monitor) or crt-phosphor (Stylized CRT).\n"
 		<< "filter=" << pictureFilterName(placement.filter) << '\n'
 		<< "# Interface, Shift+F11 switches it: interface=original (default) or interface=enhanced.\n"
 		<< "interface=" << (placement.interfaceMode == InterfaceMode::Enhanced ? "enhanced" : "original") << '\n'

@@ -137,7 +137,7 @@ function Set-MMController([string]$Path,[bool]$On) {
 # written; every other line is kept. An unknown or missing value is off, as in
 # the game. The names are the game's, in the order F11 selects them.
 $script:MMPictureFilters=@(
-    @('off','Off'),@('crt-vga','CRT VGA'),@('crt-phosphor','CRT Phosphor'))
+    @('off','Off'),@('crt-vga','VGA Monitor'),@('crt-phosphor','Stylized CRT'))
 function Get-MMFilter([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return 'off' }
     $value=''

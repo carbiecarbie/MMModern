@@ -228,19 +228,21 @@ whole multiples of 320x200. Set `aspect=4:3` to go back to the default.
 
 ### Picture filters
 
-The default, **Off**, displays the sharp game picture. **CRT VGA** adds
-fine scanlines and keeps text crisp. **CRT Phosphor** gives the monitor
-texture more contrast, particularly in the sky. Both profiles use the
-included OpenGL shader and work with either picture shape.
+The default, **Off**, displays the sharp game picture. **VGA Monitor**
+looks like a PC monitor of the time: slightly soft, with a light glow, a faint
+screen texture and no dark gaps between lines. **Stylized CRT** is bolder, with
+visible lines, more glow and texture, and slightly darker corners. Both need
+OpenGL and work with either picture shape.
 
 The Windows launcher calls this option **Picture filter**. In Linux setup, look
 for **Filter** (**Picture filter** in 0.20.1 and earlier). During play, F11
-cycles through Off, CRT VGA and CRT Phosphor. The name appears for about two
+cycles through Off, VGA Monitor and Stylized CRT. The name appears for about two
 seconds and MMModern remembers your choice the next time you play. In
-`window.ini` the corresponding values are `off`, `crt-vga` and `crt-phosphor`. A
-name from an older build or an unknown value selects Off. If you see **CRT
-unavailable: filter off**, you can keep playing with the unfiltered picture.
-Check `logs/mmodern.log` for the reason. One possible cause is missing desktop
+`window.ini` the corresponding values are `off`, `crt-vga` and `crt-phosphor`,
+the names of the two older looks these replaced, so an earlier choice of either
+one carries over. Any other name selects Off. If you see **CRT unavailable:
+filter off**, you can keep playing with the unfiltered picture. Check
+`logs/mmodern.log` for the reason. One possible cause is missing desktop
 OpenGL support.
 
 ## Sound

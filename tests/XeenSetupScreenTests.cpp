@@ -536,7 +536,7 @@ int main(int argc, char **argv) {
         // M121: eight buttons above the notice area, including More; M124 added
         // the interface, which leaves Copy diagnostics to the second page.
         const std::uint64_t mainDigest = 8134449015223373666ULL;
-        check(pageDigest(fallback, XeenSetupScreen::Page::Main) == 2068377366492742106ULL,
+        check(pageDigest(fallback, XeenSetupScreen::Page::Main) == 2328939959560568042ULL,
               "setup filter, language fallback or notice changed");
 #endif
         const std::uint64_t expected[] = {mainDigest, 16505137804929558265ULL,
@@ -608,11 +608,11 @@ int main(int argc, char **argv) {
             const unsigned filterHit = 1000 + unsigned(filterRow - rows.begin());
             s.dispatch(DialogKeyAction{filterHit});
             check(SdlWindow::pictureFilterSetting() == PictureFilter::CrtVga &&
-                      s.rows().at(filterHit - 1000).label == "Filter: CRT VGA",
+                      s.rows().at(filterHit - 1000).label == "Filter: VGA Monitor",
                   "filter row selects the first filter");
             s.dispatch(DialogKeyAction{filterHit});
             check(SdlWindow::pictureFilterSetting() == PictureFilter::CrtPhosphor &&
-                      s.rows().at(filterHit - 1000).label == "Filter: CRT Phosphor",
+                      s.rows().at(filterHit - 1000).label == "Filter: Stylized CRT",
                   "filter row shows the full second profile name");
             s.dispatch(DialogKeyAction{filterHit});
             check(SdlWindow::pictureFilterSetting() == PictureFilter::Off &&

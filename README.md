@@ -49,7 +49,7 @@ endings. No person has confirmed a full campaign yet. See the
 A few extras are there if you want them:
 
 - Play with a [game controller][pad].
-- Give the picture the look of an old monitor with two [CRT filters][display].
+- Give the picture the look of an old monitor with two [monitor filters][display].
   Press **F11** while playing to switch them.
 - Press **Ctrl+F11** to change [sound devices][sound] during play. The MT-32 and Sound Canvas use your own ROMs.
 - Play in Russian with a separate [fan translation][russian].

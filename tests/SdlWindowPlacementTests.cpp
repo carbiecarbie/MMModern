@@ -73,7 +73,7 @@ void placementText() {
     }
     check(walked == PictureFilter::Off, "F11 wraps to off");
     // The readable names the setup screen and the F11 label show.
-    const char *const filterLabels[] = {"off", "CRT VGA", "CRT Phosphor"};
+    const char *const filterLabels[] = {"off", "VGA Monitor", "Stylized CRT"};
     for (const char *label : filterLabels) {
         check(pictureFilterLabel(walked) == label, std::string("filter label ") + label);
         walked = nextPictureFilter(walked);

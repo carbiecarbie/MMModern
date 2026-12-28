@@ -1066,16 +1066,17 @@ stays documented here and in the plan that implements it.
   [M99 plan](milestone-99-plan.md). **ScummVM:** the pin also corrects the
   aspect ratio by default (`base/commandLine.cpp:311`, `aspect_ratio` true)
   and lets the player turn the correction off.
-- <a id="dev-picture-filter"></a> **Optional CRT presentation.** DOS displays
+- <a id="dev-picture-filter"></a> **Optional monitor looks.** DOS displays
   a 320x200 VGA mode 13h frame. The maintainer approved optional filtering
-  in M116 and replaced the eleven classic scalers with two CRT profiles in
-  [M117](milestone-117-plan.md). `SdlCrtFilter` applies an adaptation of
-  zfast_crt to the displayed picture at output resolution. The original
+  in M116, replaced the eleven classic scalers with two CRT profiles in
+  [M117](milestone-117-plan.md), and chose the two current looks, without
+  curvature, in [M126](milestone-126-plan.md). `SdlCrtFilter` draws lines, glow
+  and phosphor texture over the displayed picture at output resolution. The original
   cursor and F11 label are drawn afterwards. The default is Off. The choice
   belongs to the host's `window.ini`. F11 produces no code in the original
   ([controls](controls.md)). **ScummVM:** the pin offers its own `scaler` and
   `scale-factor` options (`base/commandLine.cpp:127..129`). MMModern
-  offers CRT VGA and CRT Phosphor through its own window presentation.
+  offers VGA Monitor and Stylized CRT through its own window presentation.
 - <a id="dev-controller"></a> **Game controllers are an opt-in input**
   (maintainer, 2026-11-09). The original has no joystick or gamepad support,
   so there is no DOS behavior to reproduce. With the host setting

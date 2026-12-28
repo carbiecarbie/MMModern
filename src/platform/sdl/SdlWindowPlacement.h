@@ -14,7 +14,8 @@ namespace mmodern {
 // fullscreen and the windowed client size, remembered between runs, and the
 // host input option for game controllers.
 enum class PictureAspect { FourThree, Square };
-// Host-only CRT profiles in F11 order (dev-picture-filter).
+// Host-only monitor looks in F11 order (dev-picture-filter): VGA Monitor and
+// Stylized CRT. The names stored in window.ini are older than the looks.
 enum class PictureFilter { Off, CrtVga, CrtPhosphor };
 // M124 opt-in Enhanced interface (approved deviation dev-enhanced): the same
 // game with more comfortable controls and display.
@@ -71,7 +72,7 @@ bool fullscreenToggleKey(std::int32_t keycode, std::uint16_t modifiers);
 
 // The window.ini name ("off", "crt-vga" ...) and the next filter of the F11 order.
 std::string_view pictureFilterName(PictureFilter filter);
-// The readable name the setup screen and the F11 label show ("off", "CRT VGA" ...).
+// The readable name the setup screen and the F11 label show ("off", "VGA Monitor" ...).
 std::string_view pictureFilterLabel(PictureFilter filter);
 PictureFilter nextPictureFilter(PictureFilter filter);
 // F11, with any modifiers but Shift, selects the next picture filter. Shift+F11

@@ -400,17 +400,25 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
     // Prefer SDL's desktop GL renderer for live F11 switching. Honour explicit
     // renderer overrides and keep SDL's normal accelerated/software fallbacks.
     constexpr Uint32 flags = SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC | SDL_RENDERER_TARGETTEXTURE;
+    // An old OpenGL driver can give a renderer that cannot draw to a texture,
+    // which the 4:3 picture needs: take the next choice instead.
+    const auto createRenderer = [&](int index) -> SDL_Renderer * {
+        SDL_Renderer *created = SDL_CreateRenderer(window, index, flags);
+        if (!created || SDL_RenderTargetSupported(created)) return created;
+        SDL_DestroyRenderer(created);
+        return nullptr;
+    };
     SDL_Renderer *renderer = nullptr;
     if (!SDL_GetHint(SDL_HINT_RENDER_DRIVER)) {
         for (int index = 0; index < SDL_GetNumRenderDrivers(); ++index) {
             SDL_RendererInfo driver{};
             if (SDL_GetRenderDriverInfo(index, &driver) == 0 && std::string_view(driver.name) == "opengl") {
-                renderer = SDL_CreateRenderer(window, index, flags);
+                renderer = createRenderer(index);
                 break;
             }
         }
     }
-    if (!renderer) renderer = SDL_CreateRenderer(window, -1, flags);
+    if (!renderer) renderer = createRenderer(-1);
     resources.renderer = renderer;
 	if (!renderer)
 		renderer = resources.renderer = SDL_CreateRenderer(window, -1,
@@ -489,7 +497,6 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
     std::vector<std::uint32_t> pixels;
     SdlCrtFilter crt;
     PictureFilter fallbackNotice = PictureFilter::Off;
-    bool linearFrame = false;
     // After an F11 press, the selected filter's name over the picture for about
     // two seconds (dev-picture-filter). The window draws it after the filter,
     // at frame-pixel size; it never enters the frame. Expiry is decided in
@@ -659,10 +666,6 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         const auto mouse = cursorPoint();
         const auto filter = placement.placement.filter;
         const bool active = filter != PictureFilter::Off && crt.error().empty();
-        if (linearFrame != active) {
-            SDL_SetTextureScaleMode(texture, active ? SDL_ScaleModeLinear : SDL_ScaleModeNearest);
-            linearFrame = active;
-        }
         if (active || !corrected) {
             SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
             SDL_RenderClear(renderer);
@@ -679,10 +682,6 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             labelUntil = PresentationClock::checkedAdd(hostNow(), labelDuration);
         }
         fallbackNotice = filter;
-        if (linearFrame) {
-            SDL_SetTextureScaleMode(texture, SDL_ScaleModeNearest);
-            linearFrame = false;
-        }
         if (!corrected) {
             if (SDL_RenderCopy(renderer, texture, nullptr, nullptr) != 0) throw std::runtime_error("Frame presentation failed");
             drawOverlays(logical, mouse);
@@ -1152,7 +1151,6 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             if(event.type==SDL_RENDER_DEVICE_RESET) {
                 crt.reset();
                 fallbackNotice = PictureFilter::Off;
-                linearFrame = false;
                 SDL_DestroyTexture(texture);
                 texture = resources.texture = SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,
                     SDL_TEXTUREACCESS_STREAMING,initialFrame.width,initialFrame.height);
