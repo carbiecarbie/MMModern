@@ -1,7 +1,7 @@
 # MMModern - Project Status
 
-The latest completed milestone is [M124 — Enhanced mode](milestone-124-plan.md),
-accepted on 2026-12-27. It is on `main`, after the latest release,
+The latest completed milestone is [M125 — Sound](milestone-125-plan.md),
+accepted on 2026-12-28. It is on `main`, after the latest release,
 [1.1.0](https://github.com/carbiecarbie/MMModern/releases/tag/v1.1.0).
 In [M120](milestone-120-plan.md) Windows and Fedora both resumed one named v26
 save from each of the six Windows releases from 0.16.0 through 0.20.1.
@@ -198,12 +198,15 @@ speech and Event samples play, and CD speech reads the installed OGG tracks.
 Text off restores text when speech cannot play
 ([audio rules](rules/audio.md)).
 
-The sound devices follow `XEEN.CFG` as the original installer wrote it.
-Music can also come from the AdLib, Sound Blaster and Pro Audio Spectrum
-drivers on an OPL2 chip, or from the MT-32 driver on an emulated MT-32 with
-the player's own MT-32 1.07 control and PCM ROMs. The other installer
-choices are silent with one notice ([known gaps](#known-gaps)) and skip the
-waits of their own drivers.
+The default devices come from `XEEN.CFG`. Mono FM supports AdLib, Sound
+Blaster and Pro Audio Spectrum. MT-32 and Sound Canvas use the player's
+[own ROMs](player-guide.md#sound). The PC speaker plays effects only.
+
+Press **Ctrl+F11** or click **Sound** in the control panel to switch devices
+during play. The song keeps its place even on the speaker. Digital effects,
+voices and CD speech continue. The player entry remembers the choice in
+`window.ini`. Sound setup clears it on save or reset
+([approved differences](original-quirks.md#dev-live-sound)).
 
 ## Interface
 
@@ -265,7 +268,7 @@ the installed one
 Deck the AppImage runs natively and the Windows package runs through Proton
 ([player guide](player-guide.md#steam-deck)).
 
-Saves, settings, the log and the MT-32 ROMs live in one user folder
+Saves, settings, the log and the optional Roland ROMs live in one user folder
 ([player guide](player-guide.md#where-mmmodern-keeps-its-files)); original
 data is never copied or modified. Developer modes start a new game directly,
 load a save file, explore or inspect any Clouds map and run isolated monster
@@ -352,12 +355,10 @@ integration](dependencies.md#continuous-integration)).
 
 ## Known gaps
 
-- Sound: the Canvas/GS, PC speaker, Wave Blaster and TAP-10 music
-  drivers, and the PC speaker, AdLib, Disney Sound Source, Pro Audio
-  Spectrum and Covox digital drivers, are silent with a notice.
-  There is no device switch while playing. F8 speech replay is
-  omitted by maintainer decision. SDL's resampler plays FM and CD audio up
-  to about 0.07% fast, which is inaudible
+- Wave Blaster and TAP-10 remain silent, as do the digital drivers for
+  PC speaker, AdLib, Disney Sound Source, Pro Audio Spectrum and Covox.
+  F8 speech replay is omitted by maintainer decision. At 48 kHz, SDL's
+  resampler plays FM about 0.131% fast and CD about 0.050% fast
   ([audio rules](rules/audio.md#sdl-resampler-rate-limitation)).
 - All 21,195 Darkside Event instructions pass the [isolated checks](coverage.md#darkside-totals).
   One party passes every story step from the Soul Box to the World altar in

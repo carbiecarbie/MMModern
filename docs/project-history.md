@@ -507,3 +507,9 @@ damage and healing appear as numbers, spells are cast with fewer clicks and thei
 descriptions show amounts calculated for the caster. Original stays the default, with a
 button in the Control Panel that turns Enhanced on. Both complete suites passed. Not
 released yet. Save v26 unchanged. [Plan](milestone-124-plan.md).
+
+**M125 - Sound** (Tier A, accepted 2026-12-28, `f3bec00`). Ctrl+F11 and the
+control panel switch devices without restarting the song or interrupting
+speech. Sound Canvas uses the player's SC-55 ROMs. The PC speaker plays
+effects only. Both complete suites and both Windows play-test items passed.
+Unreleased. Save v26 unchanged. [Plan](milestone-125-plan.md).

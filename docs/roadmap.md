@@ -1,6 +1,6 @@
 # MMModern - Roadmap
 
-**[M124 — Enhanced mode](milestone-124-plan.md) is the latest completed and
+**[M125 — Sound](milestone-125-plan.md) is the latest completed and
 accepted milestone.** No milestone is active.
 [Project status](project-status.md) describes what is playable now;
 [project history](project-history.md) records each completed milestone.
@@ -64,7 +64,7 @@ Points marked **(proposed)** are the planner's and stay open to change.
 | First | [Lighter working rules](#15-rules), no release. Done |
 | 1.1 | [Fidelity sweep](#15-fidelity). Done, released in 1.1.0 |
 | 1.2 | [Enhanced mode](#15-enhanced). Done, not released yet |
-| 1.3 | [Sound](#15-sound) |
+| 1.3 | [Sound](#15-sound). Done, not released yet |
 | 1.4 | [Picture and motion](#15-picture) |
 | 1.5 | [3D study](#15-closing) and a general review of the whole |
 
@@ -173,25 +173,11 @@ maintainer approves before programming.
 
 ### 1.3 - Sound
 
-Only devices that sound really different from each other are worth the work. In
-this order:
-
-1. **Quick switch during play**, by key and by an on-screen button, showing the
-   device's name. It cycles through stereo FM, mono FM and MT-32 (when the ROMs are
-   present), then each device added below. Similar devices stay in sound setup only.
-   Find out whether the current song has to restart.
-2. **Sound Canvas.** The synthesizer to use is still unknown.
-3. **PC speaker.** The original driver plays effects only, no music.
-4. **Wave Blaster and TAP-10, as research and last of all.** The maintainer wants a
-   new attempt. The game's MIDI side is largely known
-   ([device rules](rules/audio.md#other-original-sound-devices)); the sound of the
-   boards, the Wave Blaster's data upload and the exact TAP-10 target are not. If it
-   fails, 1.3 ships without them.
-
-The five missing digital drivers are added only if one of these devices needs them.
-Some original drivers, the PC speaker's among them, slow or freeze the
-[DOS clock](rules/audio.md#clocks-and-the-bounded-mt-32-reference). The device chosen
-does not change game time **(proposed)**; this needs approval as a deviation.
+**Done (2026-12-28)** in [M125](milestone-125-plan.md). Ctrl+F11 and the
+control panel switch between stereo FM, mono FM, MT-32, Sound Canvas and
+PC speaker without restarting the song. The speaker plays effects only.
+Device choice leaves game time unchanged. Wave Blaster, TAP-10 and the
+five remaining digital drivers are outside this step.
 
 <a id="15-picture"></a>
 
