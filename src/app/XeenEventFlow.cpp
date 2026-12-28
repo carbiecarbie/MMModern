@@ -3074,7 +3074,12 @@ std::optional<IndexedFrame> XeenEventFlow::updatePresentation() {
         if(_encounter->_smith && _encounter->_smith->frame)
             _encounter->consumeSmithFrame(_inputGeneration,_actionableFrame);
         try {
-            if(!_encounter->departSmith())return std::nullopt;
+            if(!_encounter->departSmith()) {
+                // The first step reloads the map, which retires the displayed frame
+                // even when a restocking day still owes the rest of its wares.
+                if(!encounterFrameCurrent())return renderEncounter();
+                return std::nullopt;
+            }
             _smithSettlement=true;return _smithUi->signIn?finishSignIn():settleSmithEvent();
         } catch(const std::exception &) {
             _encounter->journeySavePreimage().check();

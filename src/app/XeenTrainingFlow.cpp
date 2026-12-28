@@ -313,7 +313,10 @@ std::optional<IndexedFrame> XeenEventFlow::updateTraining() {
         if(_encounter->_training && _encounter->_training->frame)
             _encounter->consumeTrainingFrame(_inputGeneration,_actionableFrame);
         try {
-            if(!_encounter->departTraining())return std::nullopt;
+            if(!_encounter->departTraining()) {
+                if(!encounterFrameCurrent())return renderEncounter(); // The map reload retired the frame.
+                return std::nullopt;
+            }
             _trainingSettlement=true;return settleTrainingEvent();
         } catch(const std::exception &) {
             _encounter->journeySavePreimage().check();

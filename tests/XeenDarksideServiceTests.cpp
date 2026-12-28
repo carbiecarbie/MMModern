@@ -326,10 +326,29 @@ void animationKeepsInput(Inputs &in,const XeenItemCatalog &catalog) {
         live.leave();
     }
 }
+// The farewell voice moves the departure to the presentation update. That first
+// update reloads the map; on a restocking day the new wares need more updates.
+// Each one must leave a current frame, or the window closes the session.
+void restockingDepartureKeepsFrame(Inputs &in,const XeenItemCatalog &catalog) {
+    for(unsigned action:{0u,1u,2u,3u,4u,5u}) {
+        auto s=town(in,29,action);s.journey->context->day=10;
+        Visit live(in,s,catalog);live.enter();const auto wares=live.p.serviceEconomy->wares;
+        const auto current=[&]{check(live.flow->encounterFrameCurrent(),("Restocking departure "+std::to_string(action)+" left a stale frame").c_str());};
+        live.key(InputKey::Escape);current();
+        for(unsigned n=0;n<1000 && !live.flow->canSave();++n) {live.tick();current();}
+        check(live.flow->canSave() && live.p.encounterContext->day==11,"Restocking departure did not settle");
+        check(live.p.serviceEconomy->wares!=wares,"Restocking departure kept the old wares");
+        live.roundtrip();
+    }
+    // Sign In shares the stock work, but ends inside the Inn instead.
+    auto s=town(in,29,3);s.journey->context->day=10;Visit live(in,s,catalog);live.enter();live.key('s');
+    live.until([&]{check(live.flow->encounterFrameCurrent(),"Restocking Sign In left a stale frame");return XeenInnTestAccess::menu(*live.flow);});
+    check(live.p.encounterContext->day==11,"Restocking Sign In day");
+}
 int main(int argc,char **argv) {
     try {
         check(argc==2,"usage: darkside-service-tests <installation>");const auto install=xeenTestInstallationDetector().detect(argv[1]);check(bool(install),"Missing original installation");
-        Inputs in(*install);const auto catalog=loadXeenItemCatalog(in.assets);rules(in,*install);animation(in);animationKeepsInput(in,catalog.catalog);depletion(in,catalog.catalog);visits(in,catalog.catalog);createAtCastleview(in,catalog.catalog);
+        Inputs in(*install);const auto catalog=loadXeenItemCatalog(in.assets);rules(in,*install);animation(in);animationKeepsInput(in,catalog.catalog);restockingDepartureKeepsFrame(in,catalog.catalog);depletion(in,catalog.catalog);visits(in,catalog.catalog);createAtCastleview(in,catalog.catalog);
         std::cout<<"Darkside service rules, original town visits/purchases, Inn lodging and exact restoration passed\n";return 0;
     } catch(const std::exception &e){std::cerr<<"Darkside services: "<<e.what()<<'\n';return 1;}
 }
