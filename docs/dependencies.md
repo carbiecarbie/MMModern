@@ -1197,7 +1197,8 @@ notices), libfuse (LGPL-2.1), squashfuse (BSD-2-Clause), zstd (BSD-3-Clause),
 zlib (zlib) and mimalloc (MIT); the pinned runtime's Makefile also names
 mimalloc, beyond the list in its LICENSE. Their notices are carried under
 `licenses/` and `SOURCE.txt` gives the source locations. The GCC runtime
-notice and exception are included too. appimagetool is a build tool only.
+notice and exception are included too, and so are the notices of the Nuked OPL3,
+mt32emu and Nuked-SC55 cores linked into the game. appimagetool is a build tool only.
 
 The job runs the completed AppImage with `--appimage-extract-and-run` for
 `--version` and `--diagnostics` on an empty folder without a loader environment

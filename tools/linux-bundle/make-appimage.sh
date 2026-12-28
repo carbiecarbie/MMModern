@@ -117,6 +117,13 @@ desktop-file-validate "$stage/mmodern.desktop"
 cp "$repo/LICENSE" "$doc/LICENSE.txt"
 cp "$build/sc55/SC55-NOTICE.txt" "$build/sc55/SC55-GPL.txt" "$doc/licenses/"
 cp "$here"/licenses/* "$doc/licenses/"
+# The Nuked OPL3 and mt32emu cores are linked from the pinned ScummVM source.
+cp "$scummvm_source/LICENSES/COPYING.LGPL" "$doc/licenses/Nuked-LGPL.txt"
+cp "$scummvm_source/LICENSES/COPYING.LGPL" "$doc/licenses/MT32-LGPL.txt"
+sed '/\*\//q' "$scummvm_source/audio/softsynth/mt32/sha1/sha1.cpp" > "$doc/licenses/MT32-SHA1.txt"
+if ! head -n 1 "$doc/licenses/MT32-SHA1.txt" | grep -q '^/\*' || ! grep -q 'Hildenborg' "$doc/licenses/MT32-SHA1.txt"; then
+    echo 'Cannot find the pinned mt32emu SHA-1 license notice.' >&2; exit 1
+fi
 gcc_notice="/usr/share/doc/gcc-$(gcc -dumpversion | cut -d. -f1)-base/copyright"
 cp "$gcc_notice" "$doc/licenses/GCC.copyright"
 
@@ -160,6 +167,11 @@ image="$out/MMModern-$version-x86_64.AppImage"
     echo "MMModern commit: $commit (local builds may contain uncommitted changes)"
     echo "ScummVM source: https://github.com/scummvm/scummvm/tree/$(git -C "$scummvm_source" rev-parse HEAD)"
     echo "Built on: $PRETTY_NAME; $(gcc --version | head -n 1)"
+    echo 'Nuked OPL3 core, statically linked: LGPL-2.1-or-later, copyright 2013-2020 Nuke.YKT and 2026 Tony Gies;'
+    echo '  Nuked-OPL3-fast 1.8-fast.2 from the ScummVM source above; see licenses/Nuked-LGPL.txt.'
+    echo 'mt32emu 2.7.0 core, statically linked: LGPL-2.1-or-later, copyright Dean Beeler, Jerome Fisher and'
+    echo '  Sergey V. Mikayev; audio/softsynth/mt32 in the ScummVM source above; see licenses/MT32-LGPL.txt.'
+    echo '  Its SHA-1 code is BSD-3-Clause, copyright Micael Hildenborg; see licenses/MT32-SHA1.txt. No MT-32 ROMs included.'
     echo 'Nuked-SC55 backend: GPL-2.0-or-later. Source and SHA-256 notice in licenses/SC55-NOTICE.txt. No SC-55 ROMs included.'
     echo 'Statically linked GCC libgcc/libstdc++: GPL-3.0 with GCC Runtime Library Exception 3.1; see licenses/GCC.copyright.'
     echo 'Bundled libraries (usr/lib); copyright notices in licenses/; source packages at https://packages.ubuntu.com/:'
