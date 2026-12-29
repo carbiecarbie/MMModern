@@ -1,7 +1,8 @@
 # MMModern - Roadmap
 
 **[M128 — General review for 1.5](milestone-128-plan.md) is the latest completed and
-accepted milestone.** No milestone is active.
+accepted milestone.** [M129 — Android phones with touch controls](milestone-129-plan.md)
+is active.
 [Project status](project-status.md) describes what is playable now;
 [project history](project-history.md) records each completed milestone.
 Reference provenance belongs to [dependencies](dependencies.md).
