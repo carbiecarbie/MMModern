@@ -1,61 +1,75 @@
-<h1 align="center">MMModern</h1>
+# MMModern
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/carbiecarbie/MMModern/main/docs/images/title.png" width="640" alt="The World of Xeen title screen running in MMModern">
-</p>
+MMModern is a free, open-source engine for **World of Xeen** (*Might and Magic IV
+and V*). It runs on Windows, Linux and Steam Deck without DOSBox and aims
+to match the DOS game's rules, timing, graphics and sound.
 
-<p align="center">
-  <b>Play Might and Magic IV and V together, as World of Xeen,<br>
-  on Windows, Linux and Steam Deck.</b>
-</p>
-
-<p align="center">
+<p>
   <b><a href="https://github.com/carbiecarbie/MMModern/releases/download/v1.5.0/MMModern-1.5.0-windows-x64.zip">Download for Windows</a></b>
   · <b><a href="https://github.com/carbiecarbie/MMModern/releases/download/v1.5.0/MMModern-1.5.0-x86_64.AppImage">Download for Linux and Steam Deck</a></b><br>
-  <a href="https://github.com/carbiecarbie/MMModern/releases/tag/v1.5.0">What's new in 1.5.0</a>
+  <a href="https://github.com/carbiecarbie/MMModern#install-and-play">Install and play</a>
   · <a href="https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md">Player guide</a>
   · <a href="https://github.com/carbiecarbie/MMModern/blob/main/docs/controls.md">Controls</a>
 </p>
 
-Lead six adventurers out of the town of Vertigo, explore ruined castles, learn
-spells at the guilds and cross between the two sides of Xeen.
-
-MMModern is a free, open-source engine for **Clouds of Xeen** and **Darkside
-of Xeen**. It aims to play like the original DOS game, with the same rules,
-timing, screens, music and voices. You don't need DOSBox.
-
 > [!IMPORTANT]
-> **You need your own copy of the game.** MMModern contains no game data and
-> never changes your game files. Install the English CD version first, such as
-> *Might and Magic 4-5* from GOG. If you only have the original CDs, see
-> [which files you need][data].
+> **You need the English two-CD edition of World of Xeen**, such as GOG's
+> *Might and Magic 4-5*. The floppy versions won't work. MMModern includes
+> no game data and leaves your installation untouched. [Required files][data]
 
-| Explore the world | Fight monsters | Buy spells at a guild |
+## What's new in 1.5
+
+The original interface, graphics and sound are still the defaults. The
+shortcuts below work during play. MMModern remembers your choices.
+
+### [Enhanced interface][enhanced] · Shift+F11
+
+Enhanced adds mouse shortcuts and shows damage and healing. Both interfaces
+use the same rules and saves.
+
+| Damage numbers | Drag and drop |
+| :---: | :---: |
+| ![A white 12 above the orc shows the damage dealt][damage] | ![Dragging a short sword onto another character's portrait displays the Give label][drag] |
+
+- **Combat.** White numbers show damage dealt to monsters. Party portraits
+  show damage in red, critical hits in orange and healing in green.
+  Hide the numbers in the Windows launcher or Linux setup screen.
+- **Inventory.** Drag an item onto another character's portrait to give it to
+  them. Drop a weapon on its owner's portrait to equip it. Right-click
+  an item to compare it with what's equipped, even at the smith before you buy.
+- **Spells.** Double-click a spell to cast it. Right-click to see its cost
+  and its damage or healing at the caster's level. The Guild shows the same
+  details before you buy.
+
+### [Picture filters][display] · F11
+
+| Off | VGA Monitor | Stylized CRT |
 | :---: | :---: | :---: |
-| ![A ruined castle in a forest clearing][explore] | ![The party facing a ninja and two barbarians][combat] | ![A guild master with a blue parrot, selling spells][guild] |
+| ![Portrait with sharp, unfiltered pixels][off] | ![The same portrait with soft edges and a faint glow][vga] | ![The same portrait with visible scanlines and a stronger glow][crt] |
 
-## What you can play
+VGA Monitor softens edges. Stylized CRT adds visible scanlines and a
+stronger glow. If you used CRT VGA or CRT Phosphor, MMModern switches to
+the corresponding new filter automatically.
 
-- **Both worlds.** Explore Clouds and Darkside, travel between them and reach
-  all three endings.
-- **The original sound.** Hear the Sound Blaster music and effects, and the
-  CD speech that comes with GOG's version.
-- **Your progress.** Keep up to ten saved games.
+### Sound and turning
 
-An automatic player has taken one party from New Game through all three
-endings. No person has confirmed a full campaign yet. See the
-[known gaps][gaps] for what is still missing.
+- **Ctrl+F11** switches [sound devices][sound] without restarting the song.
+  You can now use Sound Canvas with your own SC-55 ROMs. The MT-32 also
+  requires its own ROMs. PC Speaker plays effects only.
+- **Alt+F11** toggles [smooth turning][turning]. The view rotates when you
+  turn. Walking and combat keep their original pace.
 
-A few extras are there if you want them:
+Version 1.5 also fixes a freeze when opening some chests and a crash when
+leaving Darkside shops. [Full release notes][release]
 
-- Switch to the [Enhanced interface][enhanced] for more mouse shortcuts, hints and damage
-  numbers. Press **Shift+F11** while playing to change it.
-- Play with a [game controller][pad].
-- Give the picture the look of an old monitor with two [monitor filters][display].
-  Press **F11** while playing to switch them.
-- Turn on [smooth turning][turning] to see the view rotate when the party turns. Press **Alt+F11** while playing to switch it.
-- Press **Ctrl+F11** to change [sound devices][sound] during play. The MT-32 and Sound Canvas use your own ROMs.
-- Play in Russian with a separate [fan translation][russian].
+## What works
+
+*Clouds of Xeen* and *Darkside of Xeen* are playable together, including
+all three endings. An automated playthrough reached them all with one very
+strong party. No player has confirmed a full campaign yet. See [known gaps][gaps].
+
+MMModern supports CD speech from the GOG edition, [game controllers][pad]
+and a separate [Russian fan translation][russian].
 
 ## Install and play
 
@@ -111,16 +125,11 @@ If nothing opens, [start it this other way][fuse].
 The [Steam Deck guide][deck] also covers the keyboard layout and the Windows
 version through Proton.
 
-## Your first game
+## Controls
 
-1. Watch the intro or press **Escape** to skip the story. At the title screen,
-   press **Enter** to open the menu.
-2. Choose **Start a New Game**. Pick an empty slot and press **Enter**, then type
-   a name for the save and press **Enter** again.
-3. Choose a difficulty. In **Adventurer**, your weapons hit harder. **Warrior**
-   is the tougher choice.
-4. Your party of six starts in the town of Vertigo. Click the buttons on the
-   screen, or use these keys:
+Press **Escape** to skip the intro, then **Enter** at the title screen.
+Choose **Start a New Game**, pick an empty slot and name your save.
+To continue, choose **Load a Saved Game**. You have ten slots.
 
 | Key | What it does |
 | --- | --- |
@@ -135,8 +144,6 @@ version through Proton.
 | M | Map |
 | Tab | Save, load or quit |
 | Alt + Enter | Switch between window and full screen |
-
-To continue another day, choose **Load a Saved Game** at the title screen.
 
 See [all the controls][controls], including the game controller and the
 different letters used in Russian.
@@ -153,7 +160,7 @@ different letters used in Russian.
 **Using the Windows version through Proton?** Follow the
 [Proton steps][proton] instead. Your saves are in a different place.
 
-1. Close the game and copy your whole [MMModern folder][files] somewhere safe.
+1. Close the game and launcher. Copy your whole [MMModern folder][files] somewhere safe.
    - On Windows, paste `%LOCALAPPDATA%\MMModern` into File Explorer's address
      bar to find it.
    - On Linux, it is usually `~/.local/share/MMModern`.
@@ -182,11 +189,11 @@ MMModern is written in C++ and reuses selected parts of [ScummVM][scummvm].
 When the two disagree, it follows the DOS game. We study the original program
 and compare the results with DOSBox recordings.
 
-- **Curious?** Read [how the game's rules work][rules], the
+- Read [how the game's rules work][rules], the
   [quirks we kept][quirks] and [where we differ from ScummVM][differences].
-- **Following along?** See the [project status][status], the
+- See the [project status][status], the
   [roadmap][roadmap] and the [history][history].
-- **Building it?** Follow the steps for [Windows][windows], [Fedora][fedora] or
+- Build from source on [Windows][windows], [Fedora][fedora] or
   [Ubuntu under WSL][wsl]. The [development guide][dev] covers tests and
   developer tools. For the source of this release, use the `v1.5.0` tag.
 
@@ -198,9 +205,12 @@ Computing and ScummVM. Might and Magic names and artwork belong to their
 owners. The code is licensed under [GPL-3.0-or-later][license]. The Windows
 ZIP lists the bundled libraries in `THIRD-PARTY.txt`.
 
-[explore]: https://raw.githubusercontent.com/carbiecarbie/MMModern/main/docs/images/explore.png
-[combat]: https://raw.githubusercontent.com/carbiecarbie/MMModern/main/docs/images/combat.png
-[guild]: https://raw.githubusercontent.com/carbiecarbie/MMModern/main/docs/images/guild.png
+[release]: https://github.com/carbiecarbie/MMModern/releases/tag/v1.5.0
+[damage]: https://raw.githubusercontent.com/carbiecarbie/MMModern/main/docs/images/enhanced-damage.png
+[drag]: https://raw.githubusercontent.com/carbiecarbie/MMModern/main/docs/images/enhanced-drag.png
+[off]: https://raw.githubusercontent.com/carbiecarbie/MMModern/main/docs/images/filter-off.png
+[vga]: https://raw.githubusercontent.com/carbiecarbie/MMModern/main/docs/images/filter-vga.png
+[crt]: https://raw.githubusercontent.com/carbiecarbie/MMModern/main/docs/images/filter-crt.png
 [zip]: https://github.com/carbiecarbie/MMModern/releases/download/v1.5.0/MMModern-1.5.0-windows-x64.zip
 [appimage]: https://github.com/carbiecarbie/MMModern/releases/download/v1.5.0/MMModern-1.5.0-x86_64.AppImage
 [restore]: https://github.com/carbiecarbie/MMModern/blob/main/docs/player-guide.md#restoring-a-backup
@@ -224,7 +234,7 @@ ZIP lists the bundled libraries in `THIRD-PARTY.txt`.
 [quirks]: https://github.com/carbiecarbie/MMModern/blob/main/docs/original-quirks.md
 [differences]: https://github.com/carbiecarbie/MMModern/blob/main/docs/scummvm-differences.md
 [status]: https://github.com/carbiecarbie/MMModern/blob/main/docs/project-status.md
-[roadmap]: https://github.com/carbiecarbie/MMModern/blob/main/docs/roadmap.md#towards-15
+[roadmap]: https://github.com/carbiecarbie/MMModern/blob/main/docs/roadmap.md
 [history]: https://github.com/carbiecarbie/MMModern/blob/main/docs/project-history.md
 [windows]: https://github.com/carbiecarbie/MMModern/blob/main/docs/dependencies.md#mmmodern-configuration-and-validation
 [fedora]: https://github.com/carbiecarbie/MMModern/blob/main/docs/dependencies.md#native-fedora-development
