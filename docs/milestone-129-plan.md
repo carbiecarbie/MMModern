@@ -16,8 +16,12 @@ A technical proof on a Galaxy S24 Ultra (Android 17, 3120x1440) showed that:
 - the pinned ScummVM builds for arm64 with no change to its source;
 - the Darkside opening plays to its end and reaches the title, full screen, at 4:3;
 - the title music matches the PC (correlation 0.999 at the same level);
-- scenes and voices stop for about one second at seven scene changes, 7.5 s in 2.5
-  minutes, while the music keeps time. The cause is not known.
+- the opening keeps its pace: 143.6 s on the phone at 120 Hz and 142.5 s on the PC without
+  a window. The difference is about 0.1 s in each scene change, whose fades wait for the
+  screen at every step. No scene took 8 ms to read or prepare.
+
+The first run seemed to stop for one second at seven scene changes. Recording the screen
+caused it: with the recording on, the same fades take 1.1 s instead of 0.5 s.
 
 Gameplay, saves, touch input and the application's life cycle were never tried there.
 
@@ -123,9 +127,8 @@ Made after playing a test page by hand on the phone:
     matching data installed, the normal restore in fresh owners. Saves of other data are kept
     apart until they can be checked. A different save is never overwritten without asking,
     and an interrupted import leaves the slots as they were.
-15. **One code path for files.** If measurements show that reading archives costs the
-    pauses, the fix is in the shared reader and keeps its checks (index unchanged, extents,
-    sector headers). No Android-only copy of the loader.
+15. **One code path for files.** Reading needs no change. The loader is the same on every
+    platform.
 
 ## Decision for the maintainer
 
@@ -140,7 +143,7 @@ passes the Windows suite and one independent review before it is pushed.
 
 | Part | Content | Done when |
 | --- | --- | --- |
-| A - Base | Android build in the tree; the pauses measured and fixed; folder import and setup; life cycle; saves; a diagnostic entry, in debug builds only, that starts the game with given arguments and a save | Every scene change of the opening takes at most 0.1 s longer on the phone than on the PC, by the segment log of `XeenCutsceneFlow`. The frozen saves of the matching data open; one is saved again, and loads after a forced stop. Music, voices and picture resume in step after lock, application switch and folder picker |
+| A - Base | Android build in the tree; folder import and setup; life cycle; saves; a diagnostic entry, in debug builds only, that starts the game with given arguments and a save | By the segment times of `XeenCutsceneFlow`, no scene change of the opening takes over 0.25 s longer on the phone than on the PC, with the screen at 120 Hz and at 60 Hz. The frozen saves of the matching data open; one is saved again, and loads after a forced stop. Music, voices and picture resume in step after lock, application switch and folder picker |
 | B - Walking and fighting | Layout, fingers, panels for exploration, combat and plain dialogs, clicks on the picture | From a prepared save, touch alone walks, turns, fights, rests, buys and saves over an existing slot |
 | C - Lists and text | Lens, item gestures, number and text entry, title, New Game, control panel, Inn | From a clean installation, touch alone starts a new game, creates a character, plays, saves, closes and continues. Every play action in [controls](controls.md) has a touch route, in Original and in Enhanced; the exceptions are the window and developer keys (Alt+Enter, F11, Shift+F11, Ctrl+F11, Alt+F11 where the control panel has the same option) |
 | D - Closing | Save export and import, licenses in the APK, player documentation, both suites, the play-test kit adapted to Android | Both suites pass and the kit has been rehearsed. The maintainer's session and acceptance follow |
@@ -169,8 +172,8 @@ is free.
 
 ## Risks
 
-- **The pauses may not be file reads.** Measure reading, decoding, drawing and voice
-  preparation before changing code. If the cost is elsewhere, the plan is amended.
+- **Slower screens.** Fades wait for the screen, so a 60 Hz phone may lengthen them. Part A
+  measures it. A fix would touch the shared presentation and needs its own evidence.
 - **The window loop is large and delicate.** Touch enters as key and mouse events. The
   loop gains only the panel drawing, the picture rectangle and the cancellation points.
 - **SDL may recreate the graphics context** differently from the renderer's own. Seen only
