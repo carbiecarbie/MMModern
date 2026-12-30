@@ -27,7 +27,12 @@ set(MMODERN_SAVE_COLLECTION_DIR "" CACHE PATH "External folder of genuine saves 
 set(MMODERN_XEEN_AUDIO_DIR "${MMODERN_XEEN_DATA_DIR}" CACHE PATH "Required GOG cue sheets and MUSIC directory for CD audio validation")
 set(MMODERN_RU_DATA_DIR "" CACHE PATH "Optional Russian World of Xeen translation folder for the M110 language layer tests")
 
-find_package(SDL2 CONFIG REQUIRED)
+if(ANDROID)
+ # SDL2, Ogg and Vorbis come from source trees.
+ include(cmake/MMModernAndroid.cmake)
+else()
+ find_package(SDL2 CONFIG REQUIRED)
+endif()
 find_package(ZLIB REQUIRED)
 add_library(mmodern_platform_libs INTERFACE)
 if(WIN32)
@@ -38,13 +43,16 @@ find_library(MMODERN_VORBISFILE_LIBRARY NAMES libvorbisfile.a REQUIRED)
 find_library(MMODERN_VORBIS_LIBRARY NAMES libvorbis.a REQUIRED)
 find_library(MMODERN_OGG_LIBRARY NAMES libogg.a REQUIRED)
 
+elseif(ANDROID)
+ set(MMODERN_VORBISFILE_LIBRARY mmodern_vorbis)
 else()
  find_package(PkgConfig REQUIRED)
  pkg_check_modules(MMODERN_VORBIS REQUIRED IMPORTED_TARGET vorbisfile)
  set(MMODERN_VORBISFILE_LIBRARY PkgConfig::MMODERN_VORBIS)
 endif()
 include(cmake/MMModernScummVmDefines.cmake)
-add_library(mmodern_platform_files STATIC src/platform/XeenUserFolders.cpp src/platform/XeenFileOperations.cpp)
+add_library(mmodern_platform_files STATIC src/platform/XeenUserFolders.cpp src/platform/XeenFileOperations.cpp
+ src/platform/XeenGameImport.cpp)
 target_include_directories(mmodern_platform_files PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(mmodern_platform_files PRIVATE mmodern_platform_libs)
 
@@ -200,6 +208,7 @@ add_library(mmodern_app STATIC
  src/app/XeenCutsceneFlow.cpp
 	src/platform/XeenSaveFile.cpp
  src/platform/XeenPlayerPlatform.cpp
+ $<$<BOOL:${ANDROID}>:src/platform/XeenAndroid.cpp>
  $<$<BOOL:${WIN32}>:src/platform/XeenSaveIoWindows.cpp>
  $<$<NOT:$<BOOL:${WIN32}>>:src/platform/XeenSaveIoPosix.cpp>
     src/platform/XeenSystemWallClock.cpp
@@ -239,7 +248,13 @@ target_link_libraries(mmodern_app PUBLIC mmodern_core PRIVATE
 	SDL2::SDL2
 )
 
-add_executable(mmodern src/main.cpp)
+if(ANDROID)
+ # SDLActivity loads libmain.so and calls SDL_main.
+ add_library(mmodern SHARED src/main.cpp)
+ set_target_properties(mmodern PROPERTIES OUTPUT_NAME main)
+else()
+ add_executable(mmodern src/main.cpp)
+endif()
 target_link_libraries(mmodern PRIVATE
 	mmodern_platform_libs
 	mmodern_app
@@ -252,6 +267,16 @@ target_link_libraries(mmodern PRIVATE
 if(MINGW)
 	target_compile_options(mmodern PRIVATE -Wall -Wextra -Wpedantic)
 	target_link_options(mmodern PRIVATE -static-libgcc -static-libstdc++ -Wl,--gc-sections)
+endif()
+
+if(ANDROID)
+ # Exports only main.cpp's symbols, so --gc-sections drops the unused ScummVM
+ # engine code as it does in an executable.
+ target_link_libraries(mmodern PRIVATE log)
+ target_link_options(mmodern PRIVATE -Wl,--exclude-libs,ALL)
+ # The Android port of ScummVM maps vsnprintf to its own function.
+ target_sources(mmodern_scummvm_xeen PRIVATE "${SCUMMVM_SOURCE_DIR}/backends/platform/android/snprintf.cpp")
+ return() # The tests run on the PC.
 endif()
 
 include(CTest)
@@ -1390,6 +1415,10 @@ endif()
  target_link_libraries(mmodern_setup_screen_tests PRIVATE mmodern_app mmodern_xeen mmodern_scummvm_xeen mmodern_platform_sdl SDL2::SDL2)
  mmodern_part_a_test(NAME xeen_setup_screen COMMAND mmodern_setup_screen_tests)
  mmodern_test_properties(xeen_setup_screen PROPERTIES LABELS fast RESOURCE_LOCK xeen_setup_screen)
+ add_executable(mmodern_game_import_tests tests/XeenGameImportTests.cpp)
+ target_link_libraries(mmodern_game_import_tests PRIVATE mmodern_platform_files mmodern_core)
+ mmodern_part_a_test(NAME xeen_game_import COMMAND mmodern_game_import_tests)
+ mmodern_test_properties(xeen_game_import PROPERTIES LABELS fast)
  add_executable(mmodern_setup_original_tests tests/XeenSetupOriginalTests.cpp)
  target_link_libraries(mmodern_setup_original_tests PRIVATE mmodern_platform_libs mmodern_app mmodern_xeen mmodern_scummvm_xeen mmodern_platform_sdl SDL2::SDL2)
  target_link_options(mmodern_setup_original_tests PRIVATE "-Wl,--wrap=_ZN7mmodern19windowPlacementFileB5cxx11Ev")
@@ -1537,6 +1566,11 @@ endif()
 	target_link_libraries(mmodern_sdl_crt_tests PRIVATE mmodern_platform_sdl SDL2::SDL2)
 	mmodern_part_a_test(NAME sdl_crt_output COMMAND mmodern_sdl_crt_tests)
 	mmodern_test_properties(sdl_crt_output PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE)
+	add_executable(mmodern_sdl_lost_renderer_tests tests/SdlLostRendererTests.cpp)
+	target_link_libraries(mmodern_sdl_lost_renderer_tests PRIVATE mmodern_platform_sdl SDL2::SDL2)
+	target_link_options(mmodern_sdl_lost_renderer_tests PRIVATE "LINKER:--wrap,SDL_RenderPresent" "LINKER:--wrap,SDL_GetMouseFocus" "LINKER:--wrap,SDL_GetMouseState")
+	mmodern_part_a_test(NAME sdl_lost_renderer COMMAND mmodern_sdl_lost_renderer_tests)
+	mmodern_test_properties(sdl_lost_renderer PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE)
 	target_link_libraries(mmodern_sdl_window_placement_tests PRIVATE mmodern_platform_sdl SDL2::SDL2)
 	mmodern_part_a_test(NAME sdl_window_placement COMMAND mmodern_sdl_window_placement_tests)
 	mmodern_test_properties(sdl_window_placement PROPERTIES ENVIRONMENT

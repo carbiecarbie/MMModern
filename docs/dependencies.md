@@ -1062,6 +1062,51 @@ Validation of the pinned commit completed with:
 Real-data smoke tests require a legally obtained World of Xeen installation;
 original game data is never part of MMModern or its dependency checkout.
 
+## Android build
+
+The arm64 APK is built locally on Windows; no CI job covers it. Tests run on the PC only.
+It needs:
+
+- Android SDK platform 36 with build-tools 36.0.0, NDK 28.2.13676358, the SDK's CMake
+  3.22.1 and JDK 21. The wrapper in `android/` fetches Gradle 9.3.1 and the Android
+  plugin 9.1.0.
+- Unpacked source releases, never copied into the repository:
+
+  | Source | SHA-256 of the `.tar.gz` |
+  | --- | --- |
+  | SDL2 2.32.10 | `5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165` |
+  | libogg 1.3.6 | `83e6704730683d004d20e21b8f7f55dcb3383cdf84c0daedf30bde175f774638` |
+  | libvorbis 1.3.7 | `0e982409a9c3fc82ee06e08205b1355e5c6aa4c36bca58146ef399621b0ce5ab` |
+
+- The [pinned ScummVM](#pinned-scummvm-revision), built for arm64 in its own directory
+  from MSYS2 Bash. Its `configure` accepts only NDK 23.2.8568313, so `ANDROID_NDK_ROOT`
+  names a folder whose `source.properties` gives that number and whose `toolchains`
+  links to the installed NDK:
+
+  ```bash
+  "$SCUMMVM_SOURCE_DIR/configure" --host=android-arm64-v8a --disable-all-engines \
+    --disable-detection-full --disable-ogg --disable-vorbis --enable-optimizations
+  make -j8 image/libimage.a graphics/libgraphics.a common/formats/po_parser.o common/libcommon.a
+  ```
+
+```powershell
+android\build.ps1 -Sdl2 $Sdl2 -Deps $FolderOfOggAndVorbis -ScummVm $ScummVmSource -ScummVmBuild $ScummVmArm64
+```
+
+The result is the debug APK `android/build/outputs/apk/debug/MMModern-debug.apk`, with the
+version of `CMakeLists.txt`. `cmake/MMModernAndroid.cmake` keeps what ARM would change:
+`char` is signed, floating-point contraction is off, and assertions stay on.
+
+A debug APK also takes the [developer entries](development.md), with paths on the phone.
+`run-as org.mmodern.game` reaches its private folder, `files`, which holds the imported
+`game` and `MMModern` (saves, settings and log):
+
+```text
+adb shell am start -S -n org.mmodern.game/.GameActivity --esa args --load-game,<game>,<save>
+```
+
+`-S` closes a running game first; without it the arguments are ignored. The game's output is in `adb logcat -s MMModern`.
+
 ## Continuous integration
 
 `.github/workflows/ci.yml` is the executable form of this document. Every push

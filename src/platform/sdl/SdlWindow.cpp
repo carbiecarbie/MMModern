@@ -116,8 +116,10 @@ public:
 		image_ = std::move(image);
 		build(renderer);
 	}
+	// Without its texture until rebuild(); the image stays.
+	void release() { if (texture_) SDL_DestroyTexture(texture_); texture_ = nullptr; }
 	void rebuild(SDL_Renderer *renderer) {
-		if (texture_) SDL_DestroyTexture(texture_);
+		release();
 		build(renderer);
 	}
 	SDL_Texture *texture() const { return texture_; }
@@ -314,6 +316,22 @@ std::optional<PlayerAction> keyAction(const SDL_KeyboardEvent &key,const InputCo
     return context.dialog->key(code);
 }
 
+std::uint64_t hostNanoseconds() {
+    const auto frequency=SDL_GetPerformanceFrequency(),counter=SDL_GetPerformanceCounter();
+    if(!frequency)throw std::runtime_error("SDL monotonic clock unavailable");
+    const auto seconds=counter/frequency,remainder=counter%frequency;
+    return seconds*1000000000+(remainder*1000000000)/frequency;
+}
+// M129: while an Android application is in the background SDL holds the window
+// loop and the sound inside its event pump. The presentation clock then goes on
+// from its last reading, so what was running resumes where it was. Main thread.
+struct HostClock {std::uint64_t last=0,away=0;} hostClock;
+int SDLCALL resumeHostClock(void *, SDL_Event *event) {
+    if(event->type==SDL_APP_WILLENTERFOREGROUND && hostClock.last)
+        try {hostClock.away=hostNanoseconds()-hostClock.last;} catch(...) {}
+    return 0;
+}
+
 bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
 		const SdlWindow::FrameUpdateHandler &handler,
 		const std::function<bool()> &canCancelInteraction = {},
@@ -383,6 +401,10 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
 			SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS);
 		}
 	} resources;
+	struct ClockWatch {
+		ClockWatch() { SDL_AddEventWatch(resumeHostClock, nullptr); }
+		~ClockWatch() { SDL_DelEventWatch(resumeHostClock, nullptr); }
+	} clockWatch;
 	SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
 	auto &placement = placementMemory();
     placement.soundLabel.clear();
@@ -398,7 +420,11 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
 	SDL_Window *window = resources.window = SDL_CreateWindow(title.c_str(), SDL_WINDOWPOS_CENTERED,
 		SDL_WINDOWPOS_CENTERED, windowed.first, windowed.second,
 		SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI |
+#ifdef __ANDROID__
+		SDL_WINDOW_FULLSCREEN_DESKTOP); // Hides the system bars.
+#else
 		(placement.placement.fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
+#endif
 	if (!window) {
 		std::cerr << "SDL_CreateWindow failed: " << SDL_GetError() << '\n';
 		return false;
@@ -423,30 +449,39 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         return nullptr;
     };
     SDL_Renderer *renderer = nullptr;
-    if (!SDL_GetHint(SDL_HINT_RENDER_DRIVER)) {
-        for (int index = 0; index < SDL_GetNumRenderDrivers(); ++index) {
-            SDL_RendererInfo driver{};
-            if (SDL_GetRenderDriverInfo(index, &driver) == 0 && std::string_view(driver.name) == "opengl") {
-                renderer = createRenderer(index);
-                break;
+#ifdef __ANDROID__
+    SDL_GLContext rendererContext=nullptr;
+#endif
+    const auto openRenderer = [&] {
+        renderer = resources.renderer = nullptr;
+        if (!SDL_GetHint(SDL_HINT_RENDER_DRIVER)) {
+            for (int index = 0; index < SDL_GetNumRenderDrivers(); ++index) {
+                SDL_RendererInfo driver{};
+                if (SDL_GetRenderDriverInfo(index, &driver) == 0 && std::string_view(driver.name) == "opengl") {
+                    renderer = createRenderer(index);
+                    break;
+                }
             }
         }
-    }
-    if (!renderer) renderer = createRenderer(-1);
-    resources.renderer = renderer;
-	if (!renderer)
-		renderer = resources.renderer = SDL_CreateRenderer(window, -1,
-            SDL_RENDERER_SOFTWARE | SDL_RENDERER_TARGETTEXTURE);
-	if (!renderer) {
-		std::cerr << "SDL_CreateRenderer failed: " << SDL_GetError() << '\n';
-		return false;
-	}
-
-	if (!corrected && (SDL_RenderSetLogicalSize(renderer, initialFrame.width, initialFrame.height) != 0 ||
-			SDL_RenderSetIntegerScale(renderer, SDL_TRUE) != 0)) {
-		std::cerr << "Cannot configure SDL scaling: " << SDL_GetError() << '\n';
-		return false;
-	}
+        if (!renderer) renderer = createRenderer(-1);
+        if (!renderer)
+            renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE | SDL_RENDERER_TARGETTEXTURE);
+        resources.renderer = renderer;
+        if (!renderer) {
+            std::cerr << "SDL_CreateRenderer failed: " << SDL_GetError() << '\n';
+            return false;
+        }
+#ifdef __ANDROID__
+        rendererContext=SDL_GL_GetCurrentContext();
+#endif
+        if (!corrected && (SDL_RenderSetLogicalSize(renderer, initialFrame.width, initialFrame.height) != 0 ||
+                SDL_RenderSetIntegerScale(renderer, SDL_TRUE) != 0)) {
+            std::cerr << "Cannot configure SDL scaling: " << SDL_GetError() << '\n';
+            return false;
+        }
+        return true;
+    };
+    if (!openRenderer()) return false;
 
 	SDL_Texture *texture = resources.texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
 		SDL_TEXTUREACCESS_STREAMING, initialFrame.width, initialFrame.height);
@@ -1203,27 +1238,48 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
     const auto dispatchEvent = [&](const SDL_Event &event, const std::optional<std::uint64_t> &batchInput,
             const IndexedFrame::Presentation &batchFrame, const InputContext &batchContext) {
         if(event.type==SDL_RENDER_TARGETS_RESET || event.type==SDL_RENDER_DEVICE_RESET) {
+#ifdef __ANDROID__
+            // After a loss SDL makes this one in place of the lost one, for nobody to use.
+            // Asked first: letting go of any texture may bring the old one back.
+            auto *spare=SDL_GL_GetCurrentContext();
+            if(spare==rendererContext)spare=nullptr;
+#endif
             if(resources.target) { SDL_DestroyTexture(resources.target); resources.target=nullptr; }
             turn.end();
             if(event.type==SDL_RENDER_DEVICE_RESET) {
+                // Every texture goes before the renderer that may go with them.
                 crt.reset();
                 fallbackNotice = PictureFilter::Off;
+                shownDamage.clear();closeHint();
+                for(auto *overlay:{&stickArrow,&itemName,&itemLabel,&itemWindow,&listRows})overlay->release();
                 SDL_DestroyTexture(texture);
+                texture = resources.texture = nullptr;
+                if(resources.label) { SDL_DestroyTexture(resources.label); resources.label=nullptr; }
+                const bool ownCursor=resources.cursor!=nullptr;
+                if(ownCursor) { SDL_DestroyTexture(resources.cursor); resources.cursor=nullptr; }
+                // M129: Android reports this way a lost OpenGL context, and the
+                // renderer's own programs were in it. Direct3D restores its own.
+                if(std::string_view(rendererInfo.name).substr(0,6)=="opengl") {
+                    SDL_DestroyRenderer(renderer);
+#ifdef __ANDROID__
+                    if(spare)SDL_GL_DeleteContext(spare);
+#endif
+                    if(!openRenderer() || SDL_GetRendererInfo(renderer,&rendererInfo)!=0)
+                        throw std::runtime_error("Cannot replace the renderer after its context was lost");
+                }
                 texture = resources.texture = SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,
                     SDL_TEXTUREACCESS_STREAMING,initialFrame.width,initialFrame.height);
                 if(!texture || SDL_UpdateTexture(texture,nullptr,pixels.data(),initialFrame.width*4)!=0)
                     throw std::runtime_error("Cannot restore frame after renderer reset");
                 SDL_SetTextureScaleMode(texture,SDL_ScaleModeNearest);
                 SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_NONE);
-                if(resources.cursor) {
-                    SDL_DestroyTexture(resources.cursor);
+                if(ownCursor) {
                     resources.cursor=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STATIC,cursorWidth,cursorHeight);
                     if(!resources.cursor || SDL_UpdateTexture(resources.cursor,nullptr,cursorPixels.data(),cursorWidth*4)!=0)
                         throw std::runtime_error("Cannot restore cursor after renderer reset");
                     SDL_SetTextureBlendMode(resources.cursor,SDL_BLENDMODE_BLEND);
                 }
                 createLabelTexture();
-                shownDamage.clear();closeHint();
                 stickArrow.rebuild(renderer);
                 try {itemName.rebuild(renderer);itemLabel.rebuild(renderer);itemWindow.rebuild(renderer);listRows.rebuild(renderer);}
                 catch(const std::exception &error) {
@@ -1340,7 +1396,8 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         }
         if (event.type == SDL_QUIT) {
             pendingActions.clear(); running = false;
-        } else if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
+        } else if (event.type == SDL_APP_DIDENTERBACKGROUND ||
+                (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_FOCUS_LOST)) {
             journeyKeys.fill(false);heldKeys.fill({});
             heldModifiers=0;
             spaceDown = blockDown = revisitDown = inspectDown = false;
@@ -1552,7 +1609,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
                     if (pendingActions.size() < (control && (context.retainEventKeys || context.mainScreen==MainScreen::Exploration)?10u:5u)) {
                         if(control)pressControl(*control);
                         else if(button)feedback(*button,batchFrame,false);
-                        pendingActions.push_back({*action,context.contextId,false,{},0,0,SDL_BUTTON(event.button.button),{},enhanced});
+                        pendingActions.push_back({*action,context.contextId,false,{},0,0,Uint32(SDL_BUTTON(event.button.button)),{},enhanced});
                     }
                     return;
                 }
@@ -1975,10 +2032,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
 } // namespace
 
 std::uint64_t SdlWindow::presentationNanoseconds() {
-    const auto frequency=SDL_GetPerformanceFrequency(),counter=SDL_GetPerformanceCounter();
-    if(!frequency)throw std::runtime_error("SDL monotonic clock unavailable");
-    const auto seconds=counter/frequency,remainder=counter%frequency;
-    return seconds*1000000000+(remainder*1000000000)/frequency;
+    return hostClock.last=hostNanoseconds()-hostClock.away;
 }
 
 std::optional<unsigned> SdlWindow::musicDevice() {

@@ -117,6 +117,49 @@ void model() {
   }
   check(fade.done() && flips==128/step+1,"fade endpoint/write count");
  }
+ // The window presents in every cycle and waits for the screen each time. At 60 Hz
+ // every level of a fade still lasts one refresh, and none is left out.
+ for(const auto input:{XeenCutscene::Segment::Input::Unpolled,XeenCutscene::Segment::Input::Ignore}) {
+  now=0;XeenCutscene fades;XeenCutscene::Segment f;f.name="fade";f.frames=33;f.input=input;f.reset=XeenCutscene::Segment::Reset::Entry;
+  f.compose=[](const auto &c)->XeenCutscene::Frame{return {XeenCutscene::Level{4*c.iteration}};};fades.segments.push_back(f);
+  unsigned flips=0;services.trace=[&](const auto &t){if(t.event=="flip")++flips;};
+  XeenCutsceneFlow fade(std::move(fades),services);const bool ignored=input==XeenCutscene::Segment::Input::Ignore;
+  for(unsigned guard=0;guard<400 && !fade.done();++guard) {
+   if(const auto deadline=fade.nextPresentationDeadline())now=std::max(now,*deadline);
+   fade.update();now=((now+4000000)*60/1000000000+1)*1000000000/60; // 4 ms to draw.
+   fade.presented(fade.frame().presentation());
+   check(fade.done() || fade.controlQuitReady()==ignored,"quit during a fade");
+  }
+  check(fade.done() && flips==33 && now<600000000,"fade waited two refreshes a level");
+ }
+ // So does the fade inside a scene, in either order.
+ for(const auto order:{XeenCutscene::Segment::FirstFadeOrder::AfterHold,XeenCutscene::Segment::FirstFadeOrder::AfterPublish}) {
+  now=0;XeenCutscene scenes;XeenCutscene::Segment s;s.name="scene";s.frames=1;s.fadeAfterFirst=4;s.firstFadeOrder=order;
+  s.compose=[](const auto &)->XeenCutscene::Frame{return {};};scenes.segments.push_back(s);
+  unsigned flips=0;services.trace=[&](const auto &t){if(t.event=="flip")++flips;};
+  XeenCutsceneFlow scene(std::move(scenes),services);
+  for(unsigned guard=0;guard<400 && !scene.done();++guard) {
+   if(const auto deadline=scene.nextPresentationDeadline())now=std::max(now,*deadline);
+   scene.update();now=((now+4000000)*60/1000000000+1)*1000000000/60;
+   scene.presented(scene.frame().presentation());
+  }
+  check(scene.done() && flips==33 && now<650000000,"scene fade missed refreshes");
+ }
+ // After an interruption a fast screen does not hurry through the levels left.
+ for(const bool inside:{false,true}) {
+  now=0;XeenCutscene fades;XeenCutscene::Segment f;f.name="fade";f.compose=[](const auto &c)->XeenCutscene::Frame{return {XeenCutscene::Level{4*c.iteration}};};
+  if(inside){f.frames=1;f.fadeAfterFirst=4;}else{f.frames=33;f.input=XeenCutscene::Segment::Input::Ignore;f.reset=XeenCutscene::Segment::Reset::Entry;}
+  fades.segments.push_back(f);unsigned flips=0;std::uint64_t resumed=0,last=0;
+  services.trace=[&](const auto &t){if(t.event=="flip"){++flips;last=now;}};
+  XeenCutsceneFlow fade(std::move(fades),services);
+  for(unsigned guard=0;guard<2000 && !fade.done();++guard) {
+   if(const auto deadline=fade.nextPresentationDeadline())now=std::max(now,*deadline);
+   fade.update();now=((now+1000000)*144/1000000000+1)*1000000000/144;
+   if(flips==10 && !resumed){now+=150000000;resumed=now;}
+   fade.presented(fade.frame().presentation());
+  }
+  check(fade.done() && flips==33 && last-resumed>=21*14000000ull,"a fade hurried after an interruption");
+ }
  services.trace={};now=0;
  {
   auto selected=XeenSceneArchive::CloudsProgram;std::vector<XeenSceneArchive> reads;

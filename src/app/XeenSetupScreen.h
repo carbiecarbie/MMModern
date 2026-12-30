@@ -2,9 +2,11 @@
 
 #include "core/DialogInput.h"
 #include "core/IndexedFrame.h"
+#include "platform/XeenGameImport.h"
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -25,14 +27,28 @@ class XeenSetupScreen {
         Speech,
         Advanced,
         Language,
-        Failure
+        Failure,
+        Files,
+        Copying
     };
     struct Row {
         std::string label;
         std::string action;
     };
 
+    // M129: a host without folders to browse, as Android: the player's files are
+    // copied from a folder chosen in the host's own picker.
+    struct Host {
+        std::filesystem::path base; // Holds the copy.
+        std::function<void()> choose;
+        // The picker's answer once there is one; empty when nothing was chosen.
+        std::function<std::optional<std::string>()> chosen;
+        std::function<std::unique_ptr<XeenImportSource>(const std::string &)> open;
+        std::function<void(const Path &)> check; // Throws to refuse the copied files.
+    };
+
     XeenSetupScreen();
+    explicit XeenSetupScreen(Host host);
     std::optional<Path> run();
     std::optional<Path> run(const std::optional<Path> &placement);
     void failed(int code);
@@ -58,6 +74,8 @@ class XeenSetupScreen {
     std::vector<std::size_t> visibleIndices() const;
     Row rowAt(std::size_t index) const;
     void refresh();
+    bool followImport();
+    void showFiles(std::string notice = {});
     void report();
     void browser(const Path &path, bool translation = false);
     void activate(std::string action);
@@ -79,5 +97,8 @@ class XeenSetupScreen {
     std::uint64_t _contextId = 1;
     bool _hidden = false, _translationBrowser = false, _russian = false, _selectPath = false;
     bool _play = false, _quit = false;
+    std::optional<Host> _host;
+    std::unique_ptr<XeenGameImport> _import;
+    bool _checking = false;
 };
 } // namespace mmodern

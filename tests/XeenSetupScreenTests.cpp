@@ -1,4 +1,5 @@
 #include "app/XeenSetupScreen.h"
+#include "XeenImportFolder.h"
 #include "formats/xeen/XeenSoundSetup.h"
 #include "platform/XeenUserFolders.h"
 #include "platform/sdl/SdlWindow.h"
@@ -73,6 +74,8 @@ struct XeenSetupScreenTestAccess {
                     s.dispatch(DialogKeyAction{unsigned(1000 + i)});
         }
     }
+    static bool follow(XeenSetupScreen &s) { return s.followImport(); }
+    static XeenSetupScreen::Host &host(XeenSetupScreen &s) { return *s._host; }
     static void notice(XeenSetupScreen &s, const std::string &message) { s._notice = message; }
     // The notice of the chosen device, on a Music or Speech fixture.
     static std::string deviceNotice(XeenSetupScreen &s, const std::string &kind, const std::string &id) {
@@ -316,6 +319,93 @@ void nativeControllerRow(XeenSetupScreen &screen, const fs::path &scratch) {
     std::cout << "Setup screen controller row passed" << std::endl;
 }
 #endif
+// M129: the setup screen of a host with a folder picker. No game data: the check
+// stands in for the original program's.
+void importPages(const fs::path &scratch, const fs::path &pictures) {
+    using Page = XeenSetupScreen::Page;
+    const auto source = scratch / "picked";
+    for (const char *name : {"WORLD/XEEN.DAT", "WORLD/XEEN.CFG", "WORLD/XEEN.EXE", "GAME/XEEN.CC", "GAME/DARK.CC", "GAME/INTRO.CC"}) {
+        fs::create_directories((source / name).parent_path());
+        std::ofstream(source / name, std::ios::binary) << name;
+    }
+    const auto picture = [&](const char *name, const XeenSetupScreen &shown) {
+        if (!pictures.empty()) {
+            fs::create_directories(pictures);
+            ppm(pictures / name, shown.frame());
+        }
+    };
+    int choices = 0, checks = 0;
+    std::optional<std::string> answer;
+    XeenSetupScreen::Host host;
+    host.base = scratch / "private";
+    host.choose = [&] {
+        // Closed without a choice, a wrong folder, then the right one.
+        ++choices;
+        answer = choices == 1 ? std::string{} : (choices == 2 ? source / "WORLD" : source).u8string();
+    };
+    host.chosen = [&] { return std::exchange(answer, std::nullopt); };
+    host.open = [](const std::string &folder) { return std::make_unique<XeenImportFolder>(fs::u8path(folder)); };
+    host.check = [&](const fs::path &folder) {
+        check(fs::exists(folder / "GAME" / "INTRO.CC"), "checked before the copy ended");
+        if (++checks == 1)
+            throw std::runtime_error("not English");
+    };
+    XeenSetupScreen screen(host);
+    check(screen.page() == Page::Files && screen.rows().back().action == "quit", "first run asks for the files");
+    for (const auto &row : screen.rows())
+        check(row.label.size() <= 50, "instruction line too long");
+    const auto press = [&](const std::string &action) {
+        const auto rows = screen.displayRows();
+        for (std::size_t i = 0; i < rows.size(); ++i)
+            if (rows[i].action == action) {
+                screen.dispatch(DialogKeyAction{unsigned(1000 + i)});
+                return;
+            }
+        throw std::runtime_error("setup row missing: " + action);
+    };
+    const auto settle = [&] {
+        for (int i = 0; i < 2000; ++i) {
+            XeenSetupScreenTestAccess::follow(screen);
+            if (screen.page() != Page::Copying && !answer)
+                return;
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        throw std::runtime_error("import did not end");
+    };
+    picture("files.ppm", screen);
+    press("choose"); settle();
+    check(screen.page() == Page::Files && !checks, "closed picker");
+    press("choose"); settle();
+    check(screen.notice() == "This folder has no WORLD folder.", "wrong folder");
+    picture("files-refused.ppm", screen);
+    press("choose"); settle();
+    check(checks == 1 && screen.notice().find("not English") != std::string::npos && !fs::exists(host.base / "game"), "refused files");
+    const auto open = std::exchange(XeenSetupScreenTestAccess::host(screen).open,
+        [](const std::string &) -> std::unique_ptr<XeenImportSource> { throw std::runtime_error("no access"); });
+    press("choose"); settle();
+    check(screen.page() == Page::Files && screen.notice() == "no access", "a failing picker ends in a notice");
+    XeenSetupScreenTestAccess::host(screen).open = open;
+    press("choose");
+    XeenSetupScreenTestAccess::follow(screen);
+    check(screen.page() == Page::Copying && screen.rows().back().action == "cancel-import", "copying page");
+    picture("copying.ppm", screen);
+    for (int i = 0; i < 2000 && screen.rows().front().label != "Checking the files..."; ++i) {
+        XeenSetupScreenTestAccess::follow(screen);
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    check(screen.page() == Page::Copying && screen.rows().size() == 1, "check announced before it runs");
+    screen.dispatch(DialogKeyAction{InputKey::Enter}); // Nothing to press here.
+    settle();
+    check(checks == 2 && screen.page() == Page::Main && screen.folder() == host.base / "game" && fs::exists(screen.folder() / "WORLD"), "imported");
+    picture("imported.ppm", screen);
+    for (const auto &row : screen.rows())
+        check(row.action != "browser" && row.action != "saves" && row.action != "log" && row.action != "language" && row.action != "filter",
+              "a row the host cannot serve");
+    press("files");
+    check(screen.page() == Page::Files && screen.rows().back().action == "back", "files again");
+    press("back");
+    check(screen.page() == Page::Main, "back to the main page");
+}
 int main(int argc, char **argv) {
     try {
         const auto outputDir = argc > 2 ? fs::absolute(fs::u8path(argv[2])) : fs::path{};
@@ -403,6 +493,7 @@ int main(int argc, char **argv) {
         check(bool(click), "Play mouse hit");
         s.dispatch(*click);
         check(XeenSetupScreenTestAccess::played(s), "mouse Play");
+        importPages(scratch, outputDir);
 #ifndef _WIN32
         mainPageNotices(s);
 #endif

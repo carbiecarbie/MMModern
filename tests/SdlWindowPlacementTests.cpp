@@ -765,8 +765,29 @@ void labelOrder() {
 
 } // namespace
 
+// M129: time in the background of a phone is not presentation time. Nor does it go
+// back, whatever the order of the readings.
+void backgroundClock() {
+	WindowRun run;
+	run.run("background", [](WindowRun &r) {
+		if (r.stage < 2) {
+			const auto before = SdlWindow::presentationNanoseconds();
+			SDL_Delay(300);
+			SDL_Event event{};
+			event.type = SDL_APP_DIDENTERBACKGROUND; check(SDL_PushEvent(&event) == 1, "background event");
+			event.type = SDL_APP_WILLENTERFOREGROUND; check(SDL_PushEvent(&event) == 1, "foreground event");
+			const auto after = SdlWindow::presentationNanoseconds();
+			check(after >= before && after - before < 100000000, "the clock counted the background");
+			SDL_Delay(20);
+			check(SdlWindow::presentationNanoseconds() - after >= 15000000, "the clock stayed stopped");
+		} else
+			WindowRun::quit();
+	});
+}
+
 int main() {
 	try {
+		backgroundClock();
 		placementText();
 		interfaceText();
 		placementFile();

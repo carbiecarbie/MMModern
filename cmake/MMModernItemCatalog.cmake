@@ -15,7 +15,8 @@ set(MMODERN_DIALOG_DRAWING_GENERATED_SHA256
 set(_MMODERN_ITEM_CATALOG_MODULE_DIR "${CMAKE_CURRENT_LIST_DIR}")
 
 function(add_mmodern_item_catalog_generation)
-	if(CMAKE_CROSSCOMPILING)
+	# The generator is a CMake script: nothing built for the target runs here.
+	if(CMAKE_CROSSCOMPILING AND NOT ANDROID)
 		message(FATAL_ERROR
 			"MMModern's item catalog generation currently requires a native build; cross-compilation is unsupported")
 	endif()

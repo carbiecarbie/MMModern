@@ -69,7 +69,7 @@ bool showCutscene(XeenCutsceneFlow &flow,XeenAssetSource &assets,XeenAudio &audi
  return flow.done();
 }
 XeenCutscene titleExit() {
- XeenCutscene s;XeenCutscene::Segment fade;fade.name="title fade out";fade.input=XeenCutscene::Segment::Input::Ignore;
+ XeenCutscene s;XeenCutscene::Segment fade;fade.name="title fade out";fade.input=XeenCutscene::Segment::Input::Ignore;fade.reset=XeenCutscene::Segment::Reset::Entry;
  fade.frames=33;fade.compose=[](const auto &c)->XeenCutscene::Frame{return {XeenCutscene::Level{128-4*c.iteration}};};
  s.segments.push_back(std::move(fade));XeenCutscene::Segment idle;idle.name="title digital idle";
  idle.input=XeenCutscene::Segment::Input::Ignore;idle.frames=0;idle.untilDigitalIdle=true;idle.compose=[](const auto &)->XeenCutscene::Frame{return {};};

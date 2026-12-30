@@ -2,6 +2,9 @@
 #include "formats/xeen/XeenRussianTranslation.h"
 #include "app/XeenPlayerSupport.h"
 #include "app/XeenAudio.h"
+#include "app/XeenTitleFlow.h"
+#include "formats/xeen/XeenAssetSource.h"
+#include "formats/xeen/XeenFontFormat.h"
 #include "platform/sdl/SdlWindow.h"
 #include "MMModernVersion.h"
 #include "compat/scummvm/XeenMt32.h"
@@ -175,6 +178,17 @@ std::string xeenDiagnostics(const Path &root,const std::optional<Path> &explicit
  line("settings.file",xeenSettingsFile().value_or(Path{}).u8string());
  line("window.file",windowPlacementFile().value_or(Path{}).u8string());line("log.file",xeenLogFile().u8string());
  return xeenPrivatePaths(out.str());
+}
+void xeenCheckGameFolder(const Path &root) {
+ const auto installation=XeenInstallationDetector().detect(root);
+ if(!installation)throw std::runtime_error("No usable World of Xeen data found");
+ readCfg(installation->configuration->physicalPath);
+ XeenSaveFile::fingerprint(*installation);
+ XeenAssetSource assets(*installation,320,200);
+ const XeenFontFormat font(assets.readArchiveResource("fnt",XeenSceneArchive::DarksideOnly),assets.language());
+ XeenTitleFlow::original(assets,font,[]{return std::array<XeenSaveFile::Slot,10>{};},[](unsigned){return Path{};});
+ XeenCutsceneData::installed(*installation);
+ XeenAudio::installed(*installation,assets,0,false,{});
 }
 std::shared_ptr<const XeenRussianTranslation> xeenPlayerTranslation(std::string *refusal) {
  const auto file=xeenSettingsFile();if(!file)return {};

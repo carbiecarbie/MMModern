@@ -172,8 +172,9 @@ is free.
 
 ## Risks
 
-- **Slower screens.** Fades wait for the screen, so a 60 Hz phone may lengthen them. Part A
-  measures it. A fix would touch the shared presentation and needs its own evidence.
+- **Slower screens.** Fades wait for the screen. Part A measured a scene change 0.63 s longer at
+  60 Hz: each level lasted two refreshes. `XeenCutsceneFlow` now has the next level ready for the
+  next refresh, on every platform, and the longest excess is 0.21 s at 60 Hz and 0.06 s at 120 Hz.
 - **The window loop is large and delicate.** Touch enters as key and mouse events. The
   loop gains only the panel drawing, the picture rectangle and the cancellation points.
 - **SDL may recreate the graphics context** differently from the renderer's own. Seen only

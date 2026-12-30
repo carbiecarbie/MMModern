@@ -110,7 +110,7 @@ void XeenCutsceneFlow::execute(const XeenCutscene::Frame &operations,bool deferA
 void XeenCutsceneFlow::publish() {
  _frame=_canvas;_frame.palette=_palette;_frame.scaleVgaPalette(_level);
  _frame._presentation.reset();_frame._presentation=std::make_shared<const IndexedFrame>(_frame);
- _acquired=false;_publicationReady=true;
+ _acquired=false;_publicationReady=true;_prepared=false;
 }
 void XeenCutsceneFlow::begin() {
  // Empty composers are deliberately omitted content (no-digital later slots).
@@ -137,23 +137,36 @@ void XeenCutsceneFlow::compose() {
  if(_iteration==0 && s.fadeAfterFirst)_level=0;
  _deadline=PresentationClock::retraceAfter(_services.clock());
  if(s.holdBeforeFlip)_deadline=PresentationClock::retraceAfter(std::max(_services.clock(),PresentationClock::boundary(_reset+_holdTicks)));
- _acquired=false;_polled=false;_publicationReady=false;
+ _acquired=false;_polled=false;_publicationReady=false;_prepared=false;
 }
 void XeenCutsceneFlow::presented(const IndexedFrame::Presentation &p) {
  if(!acceptsFrame(p))throw std::logic_error("Stale cutscene presentation");
  if(!_publicationReady)return; // A redraw of the previous upload cannot acquire prepared content.
  if(_acquired)return;_acquired=true;_shown=_segment;trace("flip");
  const auto &s=_scene.segments[_segment];const auto now=_services.clock();
+ // M129: a fade level is due one retrace after the previous one was, not after a
+ // slower screen showed it, so the fade loses no more time than that screen makes
+ // it. After an interruption the pace starts again instead of catching up.
+ const auto due=now-_flipped>50000000?now:std::min(_deadline,now);_flipped=now;
  if(_holdPublication){_holdPublication=false;return;}
  if(_fade) {
   if(_fadeLevel==128)_fade=false;
-  _deadline=PresentationClock::retraceAfter(now);return;
+  _deadline=PresentationClock::retraceAfter(due);return;
  }
  if(s.reset==XeenCutscene::Segment::Reset::AfterFlip){_reset=PresentationClock::tick(now);trace("flip reset");}
  if(!_terminal && s.published)s.published(context(now));
  if(!_terminal && _iteration==0 && s.fadeAfterFirst) {
   _fade=s.input==XeenCutscene::Segment::Input::Scroll;_fadePending=!_fade;
   _fadeLevel=0;_deadline=PresentationClock::retraceAfter(now);
+ }
+ // M129: a palette fade that waits for nothing but the retrace has its next level
+ // ready at once. Left to update(), the window drew the old one again meanwhile and
+ // each level lasted two refreshes of the screen: 33 ms at 60 Hz instead of 14.
+ // No level is left out.
+ using C=XeenCutscene::Segment;
+ if((s.input==C::Input::Unpolled || s.input==C::Input::Ignore) && s.reset==C::Reset::Entry && !s.ticks && !s.threshold && !s.finished && !s.totalTicks && !s.untilDigitalIdle &&
+    !s.afterHold && !s.fadeAfterFirst && !_terminal && _after.empty() && _iteration+1<s.frames) {
+  ++_iteration;compose();_prepared=true;_deadline=PresentationClock::retraceAfter(due);
  }
 }
 InputContext XeenCutsceneFlow::inputContext(const IndexedFrame::Presentation &p) const {
@@ -165,7 +178,7 @@ InputContext XeenCutsceneFlow::inputContext(const IndexedFrame::Presentation &p)
  auto d=std::make_shared<DialogInput>();d->anyKey=true;d->retainKey=true;c.dialog=std::move(d);return c;
 }
 bool XeenCutsceneFlow::controlQuitReady() const {
- if(_done || _closed || !_acquired || _fade)return false;
+ if(_done || _closed || !(_acquired || _prepared) || _fade)return false;
  const auto &s=_scene.segments[_segment];using I=XeenCutscene::Segment::Input;
  if(s.input==I::Unpolled)return false;
  if(s.continuousKeyPoll)return true;

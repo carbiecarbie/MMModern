@@ -2,6 +2,9 @@
 #include "../src/main.cpp"
 #undef main
 #include "platform/XeenWonStore.h"
+#include "XeenImportFolder.h"
+#include "games/xeen/XeenInstallationDetector.h"
+#include "platform/XeenSaveFile.h"
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
 #include <array>
@@ -145,6 +148,41 @@ int main(int argc, char **argv) {
                             bool(mmodern::xeenPlayerTranslation()),
                         "Russian translation selection failed");
             }
+        }
+        {
+            // M129: the import takes from the installed folder all that the game
+            // reads, and refuses a program that is not whole.
+            const auto same = [](const mmodern::GameInstallation &a, const mmodern::GameInstallation &b) {
+                bool equal = a.cdTracks.size() == b.cdTracks.size() && mmodern::XeenSaveFile::fingerprint(a) == mmodern::XeenSaveFile::fingerprint(b);
+                for (std::size_t i = 0; equal && i < a.cdTracks.size(); ++i)
+                    equal = a.cdTracks[i].error.empty() && b.cdTracks[i].error.empty() && a.cdTracks[i].disc == b.cdTracks[i].disc &&
+                            a.cdTracks[i].number == b.cdTracks[i].number && fs::file_size(a.cdTracks[i].file) == fs::file_size(b.cdTracks[i].file);
+                return equal;
+            };
+            const auto copy = [](mmodern::XeenGameImport &import, const fs::path &from) {
+                import.start(std::make_unique<XeenImportFolder>(from));
+                while (import.status().state == mmodern::XeenGameImport::State::Copying)
+                    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                require(import.status().state == mmodern::XeenGameImport::State::Copied, "original files not copied");
+            };
+            fs::remove_all(scratch / "import");
+            fs::create_directories(scratch / "import");
+            mmodern::XeenGameImport import(scratch / "import");
+            copy(import, game);
+            import.finish(mmodern::xeenCheckGameFolder);
+            const mmodern::XeenInstallationDetector detector;
+            require(same(*detector.detect(game), *detector.detect(import.folder())), "imported game differs");
+            fs::rename(import.folder(), scratch / "import" / "altered");
+            for (const auto &item : fs::directory_iterator(scratch / "import" / "altered"))
+                if (item.is_directory())
+                    for (const auto &file : fs::directory_iterator(item))
+                        if (file.path().filename() == "XEEN.DAT")
+                            fs::resize_file(file.path(), fs::file_size(file.path()) / 2);
+            copy(import, scratch / "import" / "altered");
+            bool refused = false;
+            try { import.finish(mmodern::xeenCheckGameFolder); } catch (const std::exception &) { refused = true; }
+            require(refused && !fs::exists(import.folder()), "altered program accepted");
+            fs::remove_all(scratch / "import");
         }
         std::atomic<bool> done{false}, title{false};
         std::thread sender([&] {

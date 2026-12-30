@@ -78,7 +78,7 @@ set(MMODERN_WRAP_SHARED_EXEMPTIONS
  SDL_FilterEvents SDL_PollEvent SDL_NewAudioStream SDL_GetAudioDeviceStatus
  SDL_GetDefaultAudioInfo SDL_GetTicks64 SDL_Delay SDL_RenderPresent
  # M115: the dummy video driver gives every window mouse focus.
- SDL_GetMouseFocus
+ SDL_GetMouseFocus SDL_GetMouseState
  SHGetKnownFolderPath fsync
  # libc rename: POSIX DOS export test injects a kernel permission failure.
  rename)

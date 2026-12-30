@@ -20,6 +20,15 @@
 #include <windows.h>
 #include <shellapi.h>
 #endif
+#ifdef __ANDROID__
+#include <SDL.h>
+#include <SDL_main.h>
+#include "platform/XeenAndroid.h"
+#include <android/log.h>
+#include <cstdlib>
+#include <thread>
+#include <unistd.h>
+#endif
 
 namespace {
 
@@ -92,7 +101,11 @@ bool parseDirection(const std::string &text, mmodern::XeenDirection &direction) 
 static int runWithArguments(std::vector<std::string> arguments) {
  if(arguments.size()==1) {
   try {
+#ifdef __ANDROID__
+   mmodern::XeenSetupScreen screen(mmodern::xeenAndroidSetup());
+#else
    mmodern::XeenSetupScreen screen;
+#endif
    while(const auto folder=screen.run()) {
     const int result=runWithArguments({arguments.front(),folder->u8string()});
     if(result==0)return 0;
@@ -376,7 +389,40 @@ static int runWithArguments(std::vector<std::string> arguments) {
  }
 }
 
+#ifdef __ANDROID__
+namespace {
+// Android discards standard output: copy it to the system log.
+void copyOutputToLog() {
+ static int ends[2];
+ if(pipe(ends)!=0)return;
+ setvbuf(stdout,nullptr,_IOLBF,0);setvbuf(stderr,nullptr,_IONBF,0);
+ dup2(ends[1],STDOUT_FILENO);dup2(ends[1],STDERR_FILENO);
+ std::thread([] {
+  std::string line;char text[512];ssize_t count;
+  while((count=read(ends[0],text,sizeof(text)))>0)for(ssize_t i=0;i<count;++i) {
+   if(text[i]!='\n'){line+=text[i];continue;}
+   __android_log_write(ANDROID_LOG_INFO,"MMModern",line.c_str());line.clear();
+  }
+ }).detach();
+}
+}
+#endif
+
 int main(int argc, char *argv[]) {
+#ifdef __ANDROID__
+ // M129: saves, settings, the log and the game files are in private storage.
+ copyOutputToLog();
+ const char *internal=SDL_AndroidGetInternalStoragePath();
+ if(!internal){std::cerr<<"Application storage unavailable: "<<SDL_GetError()<<'\n';return 1;}
+ setenv("HOME",internal,1);setenv("XDG_DATA_HOME",internal,1);
+ SDL_SetHint(SDL_HINT_ORIENTATIONS,"LandscapeLeft LandscapeRight");
+ // Only a debug build's activity passes arguments.
+ std::vector<std::string> values(argv,argv+argc);
+ if(values.empty())values.push_back("mmodern");
+ const int result=runWithArguments(std::move(values));
+ std::cout<<"MMModern ended with code "<<result<<std::endl;
+ return result;
+#endif
 #ifdef _WIN32
  int count=0;
  wchar_t **wide=CommandLineToArgvW(GetCommandLineW(),&count);

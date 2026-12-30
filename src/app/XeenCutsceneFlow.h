@@ -59,6 +59,8 @@ private:
  std::uint64_t _reset=0,_deadline=0;
  std::uint64_t _holdUpdateTick=0;
  bool _done=false,_closed=false,_acquired=false,_terminal=false,_fade=false,_fadePending=false,_afterSent=false,_polled=false,_publicationReady=false;
+ bool _prepared=false; // The next fade level waits for its retrace.
+ std::uint64_t _flipped=0;
  unsigned _fadeLevel=0;
  std::deque<unsigned> _keys;
  IndexedFrame _canvas{320,200,std::vector<std::uint8_t>(64000)},_frame;

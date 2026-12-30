@@ -134,7 +134,9 @@ std::string expand(const std::string &value) {
     return text;
 }
 void openFolder(const Path &path) {
-#ifndef _WIN32
+#if defined(__ANDROID__)
+    throw std::runtime_error("Opening a folder is not supported on Android: " + path.u8string());
+#elif !defined(_WIN32)
     auto name = path.u8string();
     char executable[] = "xdg-open";
     char *args[] = {executable, name.data(), nullptr};
@@ -172,6 +174,9 @@ std::string title(XeenSetupScreen::Page page) {
         return "Language";
     case P::Failure:
         return "MMModern could not start";
+    case P::Files:
+    case P::Copying:
+        return "Game files";
     }
     return {};
 }
@@ -277,6 +282,77 @@ XeenSetupScreen::XeenSetupScreen() {
         refresh();
     }
 }
+XeenSetupScreen::XeenSetupScreen(Host host)
+    : _host(std::move(host)), _import(std::make_unique<XeenGameImport>(_host->base)) {
+    if (auto found = resolve(_import->folder())) {
+        _folder = *found;
+        report();
+        refresh();
+    } else
+        showFiles();
+}
+void XeenSetupScreen::showFiles(std::string notice) {
+    _page = Page::Files;
+    _focus = _offset = 0;
+    _notice = std::move(notice);
+    refresh();
+}
+// The picker's answer and the copy's progress; true when the picture changes.
+bool XeenSetupScreen::followImport() {
+    if (_page != Page::Copying) {
+        try {
+            const auto chosen = _host->chosen();
+            if (!chosen || chosen->empty())
+                return false;
+            ++_contextId;
+            _import->start(_host->open(*chosen));
+        } catch (const std::exception &e) {
+            showFiles(e.what());
+            return true;
+        }
+        _checking = false;
+        _page = Page::Copying;
+        _focus = _offset = 0;
+        _notice.clear();
+        refresh();
+        return true;
+    }
+    const auto status = _import->status();
+    if (status.state == XeenGameImport::State::Copying) {
+        const auto before = _rows.front().label;
+        refresh();
+        return _rows.front().label != before;
+    }
+    if (status.state == XeenGameImport::State::Copied && !_checking) {
+        _checking = true; // Shown before the check, which holds this thread.
+        refresh();
+        return true;
+    }
+    ++_contextId;
+    if (status.state == XeenGameImport::State::Copied) {
+        try {
+            if (!_import->finish(_host->check)) {
+                showFiles("Import cancelled.");
+                return true;
+            }
+        } catch (const std::exception &e) {
+            std::cerr << "Game files refused: " << e.what() << '\n';
+            showFiles(std::string("These files cannot be used: ") + e.what());
+            return true;
+        }
+        _folder = _import->folder();
+        report();
+        _page = Page::Main;
+        _focus = _offset = 0;
+        _notice = "The game files are ready.";
+        refresh();
+        return true;
+    }
+    if (!status.message.empty())
+        std::cerr << "Game file import failed: " << status.message << '\n';
+    showFiles(status.state == XeenGameImport::State::Cancelled ? "Import cancelled." : status.message);
+    return true;
+}
 void XeenSetupScreen::saveFolder(const Path &path) {
     const auto folder = xeenPlayerDirectory();
     std::filesystem::create_directories(folder);
@@ -375,14 +451,19 @@ void XeenSetupScreen::refresh() {
     switch (_page) {
     case Page::Main:
         add("Play", "play");
-        add("Change game folder", "browser");
+        if (_host)
+            add("Change game files", "files");
+        else
+            add("Change game folder", "browser");
         add("Sound setup", "sound");
-        add("Language", "language");
+        if (!_host)
+            add("Language", "language");
 #ifndef _WIN32
         // M115: the window.ini option; the Windows launcher has its own box.
         add(SdlWindow::controllerSetting() ? "Game controller: on" : "Game controller: off", "controller");
         // M116: the window.ini picture filter, cycled in F11's order.
-        add("Filter: " + std::string(pictureFilterLabel(SdlWindow::pictureFilterSetting())), "filter");
+        if (!_host)
+            add("Filter: " + std::string(pictureFilterLabel(SdlWindow::pictureFilterSetting())), "filter");
         // M124: the interface, and what turns off separately in Enhanced.
         add("Interface: " + std::string(interfaceLabel(SdlWindow::interfaceMode())), "interface");
         if (SdlWindow::interfaceMode() == InterfaceMode::Enhanced) {
@@ -394,8 +475,10 @@ void XeenSetupScreen::refresh() {
 #endif
         add("Copy diagnostics", "copy");
 #ifndef _WIN32
-        add("Open saves folder", "saves");
-        add("Open log folder", "log");
+        if (!_host) {
+            add("Open saves folder", "saves");
+            add("Open log folder", "log");
+        }
 #endif
         break;
     case Page::Browser: {
@@ -439,7 +522,7 @@ void XeenSetupScreen::refresh() {
                 add("Advanced hardware settings", "advanced");
         }
 #ifndef _WIN32
-        if (const auto id=_sound["music." + _answers["music"] + ".id"]; id == "4" || id == "5")
+        if (const auto id=_sound["music." + _answers["music"] + ".id"]; !_host && (id == "4" || id == "5"))
             add("Open ROM folder", "roms");
 #endif
         add("Reset to installed", "reset");
@@ -512,6 +595,27 @@ void XeenSetupScreen::refresh() {
         add("Save", "save-language");
         add("Cancel", "back");
         break;
+    case Page::Files:
+        // At most 50 characters a line.
+        add("MMModern plays your own copy of World of Xeen,", "noop");
+        add("the English CD edition, such as GOG's. Copy its", "noop");
+        add("whole folder to this phone and choose it here.", "noop");
+        add("It holds the WORLD folder and the .INS files,", "noop");
+        add("or WORLD and the CD's GAME folder.", "noop");
+        add("Choose the folder", "choose");
+        add(_folder.empty() ? "Quit" : "Back", _folder.empty() ? "quit" : "back");
+        break;
+    case Page::Copying: {
+        const auto status = _import->status();
+        const auto megabytes = [](std::uint64_t bytes) { return std::to_string(bytes / 1000000); };
+        add(_checking          ? "Checking the files..."
+            : status.total == 0 ? "Reading the folder..."
+                                : "Copying: " + megabytes(status.copied) + " of " + megabytes(status.total) + " MB",
+            "noop");
+        if (!_checking)
+            add("Cancel", "cancel-import");
+        break;
+    }
     case Page::Failure:
         add("The game exited with an error.", "noop");
         {
@@ -604,6 +708,19 @@ void XeenSetupScreen::activate(std::string action) {
         }
         if (action == "path") {
             browser(std::filesystem::u8path(_path), _translationBrowser);
+            return;
+        }
+        if (action == "choose") {
+            _notice.clear();
+            _host->choose();
+        } else if (action == "files") {
+            showFiles();
+            return;
+        } else if (action == "quit") {
+            _quit = true;
+            return;
+        } else if (action == "cancel-import") {
+            _import->cancel();
             return;
         }
         if (action == "play") {
@@ -809,8 +926,10 @@ void XeenSetupScreen::dispatch(const PlayerAction &action, const std::string &cl
         ++_contextId;
     if (k == InputKey::Escape) {
         if (_page == Page::Main ||
-            (_page == Page::Browser && _folder.empty() && !_translationBrowser))
+            ((_page == Page::Browser || _page == Page::Files) && _folder.empty() && !_translationBrowser))
             _quit = true;
+        else if (_page == Page::Copying)
+            _import->cancel();
         else if (_page == Page::BrowserOptions) {
             activate("browser-back");
         } else if (_page == Page::Music || _page == Page::Speech || _page == Page::Advanced)
@@ -872,7 +991,8 @@ void XeenSetupScreen::dispatch(const PlayerAction &action, const std::string &cl
         }
         return;
     }
-    if ((k == InputKey::Enter || k == InputKey::Space) && !_rows.empty())
+    if ((k == InputKey::Enter || k == InputKey::Space) &&
+        (_focus < _rows.size() || _focus == previousRow || _focus == moreRow))
         activate(rowAt(_focus).action);
 }
 DialogInput XeenSetupScreen::input() const {
@@ -1025,7 +1145,7 @@ IndexedFrame XeenSetupScreen::frame() const {
     bevel(160 - plate / 2, 7, plate, 17, PlateFill, GoldLight, GoldDeep);
     shadowed(bold, 160 - plate / 2 + 12, 9, heading, TitleText, 1);
     if (_page == Page::Main)
-        centered(small, 27, _folder.u8string(), Label);
+        centered(small, 27, _host ? "World of Xeen" : _folder.u8string(), Label);
     else if (_page == Page::Browser)
         centered(small, 27, _directory.u8string(), Label);
     else if (_page == Page::Sound && !_sound.empty())
@@ -1080,8 +1200,10 @@ IndexedFrame XeenSetupScreen::frame() const {
         if (refused)
             below(128, "Russian unavailable", Warning);
         line(refused ? 139 : 134, "Saves:", fact("saves.used-slots") + " of 10", Value);
-        text(small, 11, refused ? 151 : 148, "Saves folder:", Label);
-        below(refused ? 163 : 160, fact("saves.folder"), Value);
+        if (!_host) {
+            text(small, 11, refused ? 151 : 148, "Saves folder:", Label);
+            below(refused ? 163 : 160, fact("saves.folder"), Value);
+        }
         for (std::size_t i = 0; i < visible.size(); ++i) {
             const auto box = rowBox(*this, int(i));
             const bool selected = visible[i] == _focus;
@@ -1178,6 +1300,8 @@ std::optional<XeenSetupScreen::Path> XeenSetupScreen::run(const std::optional<Pa
     };
     handler.finished = [&] { return _play || _quit; };
     const auto idle = [&]() -> std::optional<IndexedFrame> {
+        if (_host && followImport())
+            return frame();
         const auto now = settings();
         if (now == shown)
             return {};
