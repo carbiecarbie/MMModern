@@ -68,6 +68,9 @@ private:
  struct Slide {bool enabled=false;std::uint8_t rate=0,phase=255;std::int16_t delta=0;};
  std::array<Slide,9> _slides{};
  unsigned _fadeSpeed=0,_fadePhase=0;int _fadeRemaining=0;
+ // MT-32 rhythm level last set by a song or effect, and the one last sent.
+ // Its cache in the image keeps the faded value, which decides fade length.
+ std::uint8_t _rhythmSet=0,_rhythmSent=0;
  std::uint8_t _mixerLevel=255;
  std::uint64_t _ticks=0;
  std::uint64_t _midiNow=0,_midiCursor=0;
@@ -95,7 +98,7 @@ private:
  unsigned monoNote(unsigned) const;void monoLevel(unsigned,unsigned);
  unsigned monoBase() const {return _profile==1?0:2;}
  void rolInit();void rolCommand(unsigned,unsigned);void rolEffect(unsigned);
- bool rolExecute(Stream &,bool);void rolPostprocess();void rolStop();
+ bool rolExecute(Stream &,bool);void rolPostprocess();void rolStop();void rolRestoreRhythm();
  void rolShort(unsigned,unsigned,unsigned,unsigned=3);
  void rolSysEx(const std::vector<std::uint8_t> &,std::size_t &,bool,unsigned model=0x16);
  void canvasVolume();void canvasBanks();void canvasSilence();

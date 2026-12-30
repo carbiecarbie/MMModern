@@ -137,7 +137,7 @@ void PromusDriver::rolInit() {
  _music.bytes.reset();_music.pos=_music.start=_music.countdown=0;_music.playing=false;_music.stack.clear();_music.patches.fill(0);
  _fx.bytes.reset();_fx.pos=_fx.start=_fx.countdown=0;_fx.playing=false;_fx.stack.clear();_fx.patches.fill(0);
  _music.stack.reserve(16);_fx.stack.reserve(16);
- _fadeSpeed=0;_fadePhase=_image.at(gs?0x23:0x27);_fadeRemaining=0;
+ _fadeSpeed=0;_fadePhase=_image.at(gs?0x23:0x27);_fadeRemaining=0;_rhythmSet=_rhythmSent=0;
  // Healthy MPU reset: FF completes after 14 ms on the render timeline. The
  // logical driver never waits for this deadline or for the synth.
  rolMpuCommand(0xff);
@@ -156,6 +156,13 @@ void PromusDriver::rolStop() {
  _music.playing=false;_fadeSpeed=0;
  if(_profile==5){canvasSilence();rolShort(0xb8,7,111);return;}
  for(int v=8;v>=0;--v)rolShort(0xb1+v,123,0);
+ rolRestoreRhythm();
+}
+// Approved deviation: docs/original-quirks.md, dev-rolmus-rhythm-restore.
+// Effects share the rhythm channel, and not every song sets its expression.
+void PromusDriver::rolRestoreRhythm() {
+ if(_rhythmSent==_rhythmSet)return;
+ _rhythmSent=_rhythmSet;rolShort(0xb9,11,_rhythmSet);
 }
 void PromusDriver::rolCommand(unsigned c,unsigned argument) {
  if(c==0){rolStop();return;}
@@ -174,6 +181,7 @@ void PromusDriver::rolCommand(unsigned c,unsigned argument) {
   for(int v=8;v>=0;--v)rolPitch(v,0x40);
   for(int v=8;v>=0;--v)rolShort(0xb1+v,10,63);
   for(int v=8;v>=0;--v)rolShort(0xb1+v,123,0);
+  rolRestoreRhythm();
   return;
  }
  if(c<256){_fadeSpeed=c;_fadeRemaining=127;return;}
@@ -222,7 +230,7 @@ bool PromusDriver::rolExecute(Stream &s,bool fx) {
    if(!fx)s.pos+=gs?25:24;
    _image.at(patch+voice)=std::uint8_t(byte(s));
    if(!fx && !gs)byte(s);break;
-  case 3:{const auto value=byte(s);if(!_fadeSpeed){_image.at(volume+voice)=std::uint8_t(value);rolShort(0xb1+voice,gs?7:11,value);}break;}
+  case 3:{const auto value=byte(s);if(!_fadeSpeed){_image.at(volume+voice)=std::uint8_t(value);if(voice==8)_rhythmSet=_rhythmSent=std::uint8_t(value);rolShort(0xb1+voice,gs?7:11,value);}break;}
   case 4:
    if(fx)rolWord(slide+voice*2,0);
    else {const auto value=word(*s.bytes,s.pos);s.pos+=2;rolPitch(voice,value);}break;
@@ -236,7 +244,7 @@ bool PromusDriver::rolExecute(Stream &s,bool fx) {
   case 9:{const auto raw=byte(s),velocity=byte(s),note=voice==8?raw:rolNote(raw);
    if(gs?(fx || word(_image,0x160)!=1):(!fx && voice!=8 && word(_image,0x165)!=1))rolNoteOff(voice,note);
    _image.at(noteAt+voice)=std::uint8_t(note&127);rolShort(0x91+voice,note&127,velocity);break;}
-  case 10:{const auto selector=byte(s),value=byte(s);if(selector==unsigned(gs) && !_fadeSpeed){_image.at(volume+voice)=std::uint8_t(value);rolShort(0xb1+voice,gs?7:11,value);}break;}
+  case 10:{const auto selector=byte(s),value=byte(s);if(selector==unsigned(gs) && !_fadeSpeed){_image.at(volume+voice)=std::uint8_t(value);if(voice==8)_rhythmSet=_rhythmSent=std::uint8_t(value);rolShort(0xb1+voice,gs?7:11,value);}break;}
   case 11:rolSysEx(*s.bytes,s.pos,!gs,gs?0x42:0x16);break;
   case 12:{const auto index=byte(s);rolShort(0xc1+voice,_image.at(patch+index),0,2);break;}
   case 14:byte(s);byte(s);byte(s);break;
@@ -279,7 +287,11 @@ void PromusDriver::rolPostprocess() {
 #ifdef MMODERN_ROLMUS_ORACLE
     fade(rolmusOracleBX,8);
 #else
-    fade(8,8); // Approved fixed-BX approximation: docs/original-quirks.md.
+    // Approved fixed-BX approximation: docs/original-quirks.md. The cache decides
+    // how long the fade lasts; the level sent falls from where it really is.
+    auto &rhythm=_image.at(0x155);
+    if(rhythm>=40 && rhythm<128){--rhythm;quiet=false;}
+    if(_rhythmSent>=40 && _rhythmSent<128)rolShort(0xb9,11,--_rhythmSent);
 #endif
     for(int v=6;v>=0;--v)fade(unsigned(v),unsigned(v));
     if(quiet)rolStop();

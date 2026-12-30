@@ -640,6 +640,11 @@ against the pin; master was not rechecked.
   before channels 6..0 and differs in phase and early-stop handling. Pin
   6814ee9b: differs; master not rechecked.
   [Details](original-quirks.md#dev-rolmus-fade-bx)
+- **MT-32 rhythm level after a fade.** MMModern puts back the level the rhythm
+  channel had before a music fade, so drums and effects are not left quiet.
+  The pin, like DOS, leaves it lowered until a song or effect sets it.
+  Approved deviation; pin 6814ee9b: differs; master not rechecked.
+  [Details](original-quirks.md#dev-rolmus-rhythm-restore)
 - **Unavailable original digital devices.** M94's approved deviation
   (2026-10-27) uses notice/title return for EXE digital 3/4/9 instead of the
   DOS disk-error exit for absent INTRO rolsnd/cansnd/covsnd. DAT 3/4 follows

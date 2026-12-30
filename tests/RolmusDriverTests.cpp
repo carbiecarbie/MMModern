@@ -302,6 +302,52 @@ static void romTests(const std::filesystem::path &directory,PromusDriver::Bytes 
  assert(std::all_of(pcm.begin(),pcm.end(),[](auto s){return s==0;}));
 }
 #ifndef MMODERN_ROLMUS_ORACLE
+// A fade lowers the rhythm channel that effects share. Its level returns when
+// the fade ends, music stops or the next song starts, once and only if lowered.
+static void rhythmRestoreTests(XeenAssetSource &assets,PromusDriver::Bytes resource) {
+ const auto require=[](bool ok,const char *text){if(!ok)throw std::runtime_error(text);};
+ const auto town=data(assets.readArchiveResource("twnwlk.m",XeenSceneArchive::DarksideOnly));
+ const auto guild=data(assets.readArchiveResource("guild.m",XeenSceneArchive::DarksideOnly));
+ int level=-1,part8=-1;unsigned sent=0;
+ PromusDriver d(resource,{},4,[&](const auto &e) {
+  if(e.size!=3 || e.bytes[1]!=11)return;
+  if(e.bytes[0]==0xb9){level=e.bytes[2];++sent;}
+  if(e.bytes[0]==0xb8)part8=e.bytes[2];
+ });
+ const auto run=[&](unsigned n){while(n--)d.tick();};
+ const auto fadeOut=[&]{for(unsigned i=0;i<4000 && d.fadeSpeed();++i)d.tick();require(!d.fadeSpeed(),"rhythm fade did not finish");};
+ d.command(255);fadeOut();require(!sent,"a fade before any song changed the rhythm level");
+ d.load(town);run(20);require(level==70,"town rhythm level changed");
+ d.command(128);run(40);require(level<70 && level>=39,"rhythm did not fade with the music");
+ const int faded=level;d.command(128);run(20);require(level<faded,"a repeated fade request restarted the rhythm level");
+ fadeOut();require(level==70,"finished fade left the rhythm channel quiet");
+ // With no song to set the levels again, DOS ends the next fade on its first
+ // eligible carry. The restored level must not make music loads wait longer.
+ d.command(255);unsigned wait=0;while(d.fadeSpeed() && wait<200){d.tick();++wait;}
+ require(wait<=2 && level==70,"restored rhythm level lengthened the next fade");
+ sent=0;d.load(guild);run(500);require(!sent && level==70,"guild changed the restored rhythm level");
+ d.effect(7);run(20);require(part8==40 && level==70,"footstep levels changed after a fade");
+ d.command(128);run(40);require(level<70,"second rhythm fade missing");
+ d.load(guild);require(level==70,"song started during a fade left the rhythm channel quiet");
+ d.command(128);run(40);d.command(0);require(level==70 && !d.fadeSpeed(),"music stopped during a fade left the rhythm channel quiet");
+ d.effect(2);run(20);require(level==127,"effect rhythm level missing");
+ d.command(128);run(40);d.effect(3);run(20);require(level<127,"effect changed the rhythm level during a fade");
+ fadeOut();require(level==127,"fade did not return the level an effect set");
+ sent=0;d.command(0);d.load(town);require(!sent,"rhythm level was restored twice");
+ // An interrupted fade leaves the cache between the two levels. The next fade
+ // starts from the restored level, not from that cache.
+ run(20);require(level==70,"town rhythm level missing after a restore");
+ d.command(128);run(40);require(level>39 && level<70,"fade was not interrupted halfway");
+ d.load(guild);require(level==70,"interrupted fade left the rhythm channel quiet");
+ sent=0;d.command(128);while(!sent && d.fadeSpeed())d.tick();
+ require(sent==1 && level==69,"the fade after an interrupted one skipped rhythm levels");
+ fadeOut();require(level==70,"interrupted fades lost the rhythm level");
+ sent=0;d.load(data({0xa8,0,30,0x10,255,0xff}));run(5);d.command(255);fadeOut();
+ require(sent==1 && level==30,"a rhythm level below the fade threshold changed");
+ d.load(town);
+ run(20);d.command(128);run(40);d.restartProgram();sent=0;d.load(guild);d.command(0);
+ require(!sent,"rhythm level survived a program restart");
+}
 static void fixedCaptureOracle(XeenAssetSource &assets,PromusDriver::Bytes resource,const std::vector<Captured> &captured) {
  std::vector<Bytes> writes;bool collect=false;
  PromusDriver d(resource,{},4,[&](const auto &e){if(collect)writes.push_back(message(e));});
@@ -329,6 +375,7 @@ static void fixedCaptureOracle(XeenAssetSource &assets,PromusDriver::Bytes resou
  for(std::uint64_t tick=3206;tick<=3208;++tick)titleTick(tick,69340,69379);
  writes.clear();d.command(0);std::vector<Bytes> interrupted;
  for(const auto &e:captured)if(e.ms>=69379 && e.ms<69380)interrupted.push_back(e.bytes);
+ interrupted.push_back({0xb9,11,90}); // Approved restoration, absent from DOS.
  if(writes!=interrupted)throw std::runtime_error("Production fixed-BX title interruption differs from capture");
  for(std::uint64_t tick=3209;tick<=3215;++tick)titleTick(tick,69380,69470);
  d.command(207);
@@ -507,6 +554,9 @@ int main(int argc,char **argv){try {
   noteOff.effect(2);noteOff.tick();noteOff.effect(0);fx.clear();noteOff.tick();
   assert(std::any_of(fx.begin(),fx.end(),[](const auto &e){return message(e)==Bytes{0x89,69,127};}));
  }
+#ifndef MMODERN_ROLMUS_ORACLE
+ rhythmRestoreTests(assets,resource);
+#endif
 #ifdef MMODERN_ROLMUS_ORACLE
  captureOracle(assets,resource,captured);
 #endif

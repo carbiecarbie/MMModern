@@ -1438,7 +1438,9 @@ first indexes a cache using the interrupted foreground BX, then visits voices
 40: **40 is emitted as 39**. An eligible carry with all selected old caches
 below 40 stops early. The counter ordinarily bounds it to 128 carries, unless
 an out-of-range BX modifies related state. MMModern fixes that first index at
-8 under the [approved approximation](../original-quirks.md#dev-rolmus-fade-bx).
+8 under the [approved approximation](../original-quirks.md#dev-rolmus-fade-bx),
+then [returns the rhythm level](../original-quirks.md#dev-rolmus-rhythm-restore)
+when the fade ends, music stops or the next song starts.
 Phase survives requests; terminal stream ticks can skip postprocessing.
 The load-busy query is fade **speed**, not sounding notes. Full OPL/MIDI
 effect ids are **0..180 inclusive**; active FX protect ids 7..10. Rolmus

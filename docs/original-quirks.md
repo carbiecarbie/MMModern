@@ -1229,6 +1229,26 @@ stays documented here and in the plan that implements it.
   channels 6..0, and differs in phase and early-stop handling. Master not
   rechecked.
 
+- <a id="dev-rolmus-rhythm-restore"></a> **The MT-32 rhythm level returns after a fade.**
+  **DOS static, high:** INTRO rolmus assigns `0xb9` to the rhythm part and
+  `0xb8` to part 8 in its system packet at `0xa86`. Rhythm notes skip the
+  transposition table (`0x6c0`, `0x70b`). 36 of the 181 effects play on the
+  rhythm channel, 31 of them without setting its CC11. Footsteps 7 and 8 use
+  part 8 and rhythm keys 80 and 81, which the CM-32L ROM names Footsteps1 and
+  Footsteps2. The assignments are not transposed. The fade at `0x985` lowers
+  this channel and nothing restores it until a song or one of effects 2, 3, 33,
+  34 and 47 sets CC11 again. `guild.m`, `outday1.m`, `outday2.m`, `outnght2.m`
+  and the Clouds `town.m` never do, so the other effects played over them stay
+  quiet, and so do the drums of `outday1.m` and `town.m`.
+  **Maintainer-approved deviation, 2026-12-30:** the level held before the fade
+  returns when the fade ends, music stops or the next song starts. The driver's
+  cache keeps the faded value, so fades and music loads last as long as before.
+  Volumes and channels are unchanged. The maintainer asked for this in
+  place of the channel swap proposed in issue 7, which would exchange the
+  `0x4f` music and `0x7f` effect volumes. Code: `PromusDriver::rolRestoreRhythm`.
+  **ScummVM:** pin `6814ee9b` lowers the same channel in `pausePostProcess` and
+  does not restore it. Pin: differs; master not rechecked.
+
 - <a id="dev-audio-io-cost-clock"></a> **Audio I/O execution cost affects rendering only.**
   **DOS static:** rolmus init busy-waits on real MPU polling (`0x57a..0x5f9`)
   while BIOS time continues; OPL drivers likewise execute helper I/O delays.
