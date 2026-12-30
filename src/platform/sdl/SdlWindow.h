@@ -18,9 +18,14 @@
 
 namespace mmodern {
 
+struct TouchArt;
+
 class SdlWindow {
 public:
     static std::uint64_t presentationNanoseconds();
+    // M129: called with true when the application goes to the background and with
+    // false when it returns, before the loop goes on. Only a phone sends these.
+    static void onBackground(std::function<void(bool)> handler);
 	// Fullscreen and the windowed size carry over to every later window of this
 	// process. Normal play also loads and saves them in this file; without one
 	// (tests, developer entries) they are kept in memory only.
@@ -49,6 +54,10 @@ public:
     // M127: in-between pictures while the party turns, in either interface.
     static void useSmoothTurning(bool enabled);
     static bool smoothTurning();
+    // M129: what the touch panels are drawn from. Without it there are no buttons,
+    // only touches of the picture.
+    static bool touchSetting();
+    static void useTouchArt(std::shared_ptr<const TouchArt> art);
 	struct FrameUpdateHandler : std::function<std::optional<IndexedFrame>(const PlayerAction &)> {
 		using Function = std::function<std::optional<IndexedFrame>(const PlayerAction &)>;
 		using Function::Function;

@@ -150,6 +150,12 @@ inline constexpr NamedKey kNamedKeys[] {
     {SDLK_RETURN, SDL_SCANCODE_RETURN, InputKey::Enter}, {SDLK_ESCAPE, SDL_SCANCODE_ESCAPE, InputKey::Escape},
     {SDLK_TAB, SDL_SCANCODE_TAB, ControllerKey::Tab},
 };
+// Keys only the touch buttons send (M129), looked up last so that a controller's stay.
+inline constexpr NamedKey kTouchKeys[] {
+    {SDLK_BACKSPACE, SDL_SCANCODE_BACKSPACE, 8}, {SDLK_HOME, SDL_SCANCODE_HOME, InputKey::Home},
+    {SDLK_END, SDL_SCANCODE_END, InputKey::End}, {SDLK_EQUALS, SDL_SCANCODE_EQUALS, '='},
+    {SDLK_0, SDL_SCANCODE_0, '0'},
+};
 // The US keycode of a printable position (a USB usage, as SDL scancodes are),
 // so that keysym and scancode agree as they do on a US keyboard.
 inline SDL_Keycode printableSymbol(unsigned usage) {
@@ -180,6 +186,9 @@ inline std::optional<ControllerKeyEvent> xeenControllerKeyEvent(unsigned key, co
         if (key >= 'a' && key <= 'z')
             return ControllerKeyEvent{SDL_Keycode(SDLK_a + (key - 'a')), SDL_Scancode(SDL_SCANCODE_A + (key - 'a'))};
         for (const auto &named : kNamedKeys) if (named.key == key) return ControllerKeyEvent{named.sym, named.scancode};
+        if (key >= '1' && key <= '9')
+            return ControllerKeyEvent{SDL_Keycode(SDLK_1 + (key - '1')), SDL_Scancode(SDL_SCANCODE_1 + (key - '1'))};
+        for (const auto &named : kTouchKeys) if (named.key == key) return ControllerKeyEvent{named.sym, named.scancode};
         return std::nullopt;
     }
     const auto &keyboard = *context.keyboard;
@@ -199,6 +208,9 @@ inline std::optional<ControllerKeyEvent> xeenControllerKeyEvent(unsigned key, co
                     std::uint16_t(shift ? KMOD_LSHIFT : KMOD_NONE)};
         }
     }
+    for (const auto &named : kTouchKeys)
+        if (named.key >= 0x100 || named.key == 8)
+            if (translate(named.key) == key) return ControllerKeyEvent{named.sym, named.scancode};
     return std::nullopt;
 }
 

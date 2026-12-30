@@ -4,6 +4,8 @@
 #include "games/xeen/XeenMonsterTreasure.h"
 #include "games/xeen/XeenWallClock.h"
 #include <memory>
+#include <optional>
+#include <utility>
 namespace mmodern {
 class XeenAudio;
 // Running-program state: one per process, created empty by main and borrowed by
@@ -16,6 +18,14 @@ struct XeenProgramState {
     std::uint32_t playTimeMark; // DOS DS:98b0: process lifetime, never restored.
     std::uint32_t playTime(std::uint32_t saved) const {return wallClock.now()-playTimeMark+saved;}
     void resetPlayTime() {playTimeMark=wallClock.now();}
+    // M129, approved deviation dev-background-play-time: the counter stands still
+    // while an Android application is in the background. The civil clock does not.
+    // Both are idempotent; a clock that cannot be read leaves the original count.
+    void leaveForeground() {if(!leftAt)leftAt=wallClock.now();}
+    void enterForeground() {
+        if(const auto left=std::exchange(leftAt,std::nullopt))playTimeMark+=wallClock.now()-*left;
+    }
+    std::optional<std::uint32_t> leftAt;
     bool darksideIntroSeen=false;
     bool darksideWon=false, worldWon=false;
     bool cloudsWon=false; // Title gate only; never a party completion source.

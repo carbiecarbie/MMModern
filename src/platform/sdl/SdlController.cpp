@@ -59,6 +59,30 @@ static void loseClick(std::vector<ControllerClick> &clicks) {
     else clicks.push_back(ControllerClick::Lost);
 }
 
+void HeldKeys::make(const ControllerKeyEvent &key, std::vector<ControllerKeyChange> &changes) {
+    if (scancodes_[key.scancode]++) return;
+    changes.push_back({key, true});
+    if (key.mod & KMOD_CTRL) ++ctrl_;
+}
+
+void HeldKeys::release(const ControllerKeyEvent &key, std::vector<ControllerKeyChange> &changes) {
+    const auto held = scancodes_.find(key.scancode);
+    if (held == scancodes_.end() || --held->second) return;
+    scancodes_.erase(held);
+    changes.push_back({key, false});
+    // The strafe carries Ctrl on its own events and sends no Ctrl make.
+    // After the last one, release Ctrl as a keyboard would, so that the
+    // loop's held modifiers do not keep it (never while the other
+    // strafe is held: its repeat would become a turn).
+    if ((key.mod & KMOD_CTRL) && ctrl_ && !--ctrl_)
+        changes.push_back({ControllerKeyEvent{SDLK_LCTRL, SDL_SCANCODE_LCTRL, KMOD_NONE}, false});
+}
+
+SharedHeldKeys &SharedHeldKeys::instance() {
+    static SharedHeldKeys held;
+    return held;
+}
+
 void ControllerTracker::change(ControllerControl control, bool down, const std::optional<ControllerContext> &context,
         std::vector<ControllerKeyChange> &changes) {
     const auto index = unsigned(control);
@@ -80,26 +104,13 @@ void ControllerTracker::change(ControllerControl control, bool down, const std::
         }
         // Resolved against the frame on screen when pressed; nothing without a snapshot.
         made_[index] = context ? xeenControllerKeyEvent(control, *context) : std::nullopt;
-        if (made_[index] && !heldScancodes_[made_[index]->scancode]++) {
-            changes.push_back({*made_[index], true});
-            if (made_[index]->mod & KMOD_CTRL) ++heldCtrl_;
-        }
+        if (made_[index]) keys_->make(*made_[index], changes);
         return;
     }
     if (!holders_[index] || --holders_[index]) return;
     if (const auto made = made_[index]) {
         made_[index].reset();
-        auto held = heldScancodes_.find(made->scancode);
-        if (held != heldScancodes_.end() && !--held->second) {
-            heldScancodes_.erase(held);
-            changes.push_back({*made, false});
-            // The strafe carries Ctrl on its own events and sends no Ctrl make.
-            // After the last one, release Ctrl as a keyboard would, so that the
-            // loop's held modifiers do not keep it (never while the other
-            // strafe is held: its repeat would become a turn).
-            if ((made->mod & KMOD_CTRL) && heldCtrl_ && !--heldCtrl_)
-                changes.push_back({ControllerKeyEvent{SDLK_LCTRL, SDL_SCANCODE_LCTRL, KMOD_NONE}, false});
-        }
+        keys_->release(*made, changes);
     }
 }
 
@@ -214,7 +225,7 @@ std::vector<ControllerKeyChange> ControllerTracker::releaseAll() {
 
 bool ControllerTracker::idle() const {
     for (const auto holders : holders_) if (holders) return false;
-    return heldScancodes_.empty();
+    return keys_->empty();
 }
 
 SdlController &SdlController::instance() {
@@ -232,7 +243,8 @@ void SdlController::configure(bool enabled) {
             SDL_DelEventWatch(&SdlController::watch, this);
             open_.clear();
             std::lock_guard lock(mutex_);
-            tracker_ = {};
+            tracker_.releaseAll(); // What fingers hold stays counted.
+            tracker_ = ControllerTracker{SharedHeldKeys::instance().keys};
             context_.reset();
             text_.reset();
             clicks_.clear();
@@ -263,7 +275,7 @@ void SdlController::configure(bool enabled) {
         clicks_.clear();
         itemClicks_ = 0;
     }
-    push(changes);
+    pushKeyChanges(changes);
     SDL_QuitSubSystem(SDL_INIT_GAMECONTROLLER);
 }
 
@@ -307,7 +319,7 @@ void SdlController::releaseAll() {
     }
     // Pushed outside the lock: a watch running on another thread holds SDL's
     // watcher lock while it waits for this one.
-    push(changes);
+    pushKeyChanges(changes);
 }
 
 std::vector<ControllerClick> SdlController::takeClicks() {
@@ -467,15 +479,20 @@ void SdlController::pushEvents(const std::vector<SDL_Event> &events) {
         if (SDL_PushEvent(&event) != 1) std::cerr << "Cannot queue controller input: " << SDL_GetError() << '\n';
 }
 
-void SdlController::push(const std::vector<ControllerKeyChange> &changes) {
+SDL_Event keyChangeEvent(const ControllerKeyChange &change) {
+    SDL_Event key{};
+    key.type = change.down ? SDL_KEYDOWN : SDL_KEYUP;
+    key.key.state = change.down ? SDL_PRESSED : SDL_RELEASED;
+    key.key.keysym.sym = change.key.sym;
+    key.key.keysym.scancode = change.key.scancode;
+    key.key.keysym.mod = change.key.mod;
+    return key;
+}
+
+void pushKeyChanges(const std::vector<ControllerKeyChange> &changes) {
     for (const auto &change : changes) {
-        SDL_Event key{};
-        key.type = change.down ? SDL_KEYDOWN : SDL_KEYUP;
-        key.key.state = change.down ? SDL_PRESSED : SDL_RELEASED;
-        key.key.keysym.sym = change.key.sym;
-        key.key.keysym.scancode = change.key.scancode;
-        key.key.keysym.mod = change.key.mod;
         // SDL stamps it with the current tick, as it does the controller event.
+        auto key = keyChangeEvent(change);
         if (SDL_PushEvent(&key) != 1) std::cerr << "Cannot queue controller key: " << SDL_GetError() << '\n';
     }
 }
@@ -506,7 +523,7 @@ int SdlController::watch(void *self, SDL_Event *event) {
     controller.collectClicks();
     // Under the lock, so that makes and breaks keep their order; the loop
     // thread never holds this lock while it calls into SDL.
-    controller.push(changes);
+    pushKeyChanges(changes);
     return 1;
 }
 

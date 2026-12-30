@@ -33,6 +33,8 @@ viewing an ending from Other Options does not write a saved counter.
 There is no monotonic clamp: moving the DOS clock backwards can reduce
 the total, or wrap to a large unsigned value if the total goes below zero.
 Save-time I/O between the query and the reset is not accumulated again.
+On Android only, time in the background is left out
+([approved deviation](../original-quirks.md#dev-background-play-time)).
 
 `time()` (`0x6ccc`) reads the date and time through the DOS Get Date and
 Get Time services and converts through Borland's runtime (`0xa4ac`). The

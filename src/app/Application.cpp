@@ -2,6 +2,7 @@
 #include "app/Application.h"
 #include "app/XeenAudio.h"
 #include "app/XeenTitleFlow.h"
+#include "app/XeenTouchArt.h"
 #include "formats/xeen/XeenCharacterFormat.h"
 #include "app/XeenGameplayServices.h"
 #include "formats/xeen/XeenVoc.h"
@@ -404,7 +405,10 @@ int Application::gameplay(const std::filesystem::path &gameDirectory, XeenCamera
         }
         std::cout << "Data source: " << installation->sourceOrigin << '\n';
         std::unique_ptr<XeenAssetSource> ownedAssets;
-        if(!sharedAssets)ownedAssets=std::make_unique<XeenAssetSource>(*installation,CloudsUiComposer::kWidth,CloudsUiComposer::kHeight);
+        if(!sharedAssets) {
+            ownedAssets=std::make_unique<XeenAssetSource>(*installation,CloudsUiComposer::kWidth,CloudsUiComposer::kHeight);
+            xeenLoadTouchArt(*installation);
+        }
         auto &assets=sharedAssets?*sharedAssets:*ownedAssets;
         if(!_program.audio) {
             // Developer entries start the DAT program here; a later title or

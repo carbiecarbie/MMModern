@@ -195,8 +195,10 @@ add_library(mmodern_platform_sdl STATIC
 	src/platform/sdl/SdlWindowPlacement.cpp
 	src/platform/sdl/SdlController.cpp
 	src/platform/sdl/SdlTurn.cpp
+	src/platform/sdl/SdlTouch.cpp
+	src/platform/sdl/SdlTouchPanel.cpp
 )
-target_link_libraries(mmodern_platform_sdl PUBLIC mmodern_core PRIVATE SDL2::SDL2 mmodern_platform_libs mmodern_platform_files mmodern_scummvm_xeen)
+target_link_libraries(mmodern_platform_sdl PUBLIC mmodern_core PRIVATE mmodern_xeen SDL2::SDL2 mmodern_platform_libs mmodern_platform_files mmodern_scummvm_xeen)
 
 add_library(mmodern_app STATIC
  src/app/XeenSetupScreen.cpp
@@ -204,6 +206,7 @@ add_library(mmodern_app STATIC
 	src/app/XeenAudio.cpp
 	src/app/XeenFmSource.cpp
 	src/app/XeenTitle.cpp
+	src/app/XeenTouchArt.cpp
 	src/app/XeenTitleFlow.cpp
  src/app/XeenCutsceneFlow.cpp
 	src/platform/XeenSaveFile.cpp
@@ -488,6 +491,10 @@ endif()
  target_link_libraries(mmodern_scripted_original_tests PRIVATE mmodern_test_save_support)
  mmodern_data_test(NAME xeen_scripted_original COMMAND mmodern_scripted_original_tests "${MMODERN_XEEN_DATA_DIR}")
  mmodern_test_properties(xeen_scripted_original PROPERTIES LABELS fast)
+ add_executable(mmodern_touch_art_tests tests/XeenTouchArtTests.cpp)
+ target_link_libraries(mmodern_touch_art_tests PRIVATE mmodern_app mmodern_xeen mmodern_platform_sdl SDL2::SDL2)
+ mmodern_data_test(NAME xeen_touch_art COMMAND mmodern_touch_art_tests "${MMODERN_XEEN_DATA_DIR}")
+ mmodern_test_properties(xeen_touch_art PROPERTIES LABELS fast)
  add_executable(mmodern_clouds_progression_tests tests/XeenCloudsProgressionTests.cpp)
  target_link_libraries(mmodern_clouds_progression_tests PRIVATE mmodern_test_save_support)
  mmodern_data_test(NAME xeen_clouds_progression COMMAND mmodern_clouds_progression_tests "${MMODERN_XEEN_DATA_DIR}")
@@ -1557,10 +1564,20 @@ endif()
 	mmodern_part_a_test(NAME sdl_controller COMMAND mmodern_sdl_controller_tests)
 	mmodern_test_properties(sdl_controller PROPERTIES ENVIRONMENT
 		"SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software")
+	add_executable(mmodern_sdl_touch_tests tests/SdlTouchTests.cpp)
+	target_link_libraries(mmodern_sdl_touch_tests PRIVATE mmodern_platform_sdl mmodern_xeen SDL2::SDL2)
+	target_link_options(mmodern_sdl_touch_tests PRIVATE "-Wl,--wrap=SDL_WaitEventTimeout" "-Wl,--wrap=SDL_RenderCopy")
+	mmodern_part_a_test(NAME sdl_touch COMMAND mmodern_sdl_touch_tests)
+	mmodern_test_properties(sdl_touch PROPERTIES ENVIRONMENT
+		"SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software")
 	add_executable(mmodern_sdl_turn_tests tests/SdlTurnTests.cpp)
 	target_link_libraries(mmodern_sdl_turn_tests PRIVATE mmodern_platform_sdl SDL2::SDL2)
 	mmodern_part_a_test(NAME sdl_turn COMMAND mmodern_sdl_turn_tests)
 	mmodern_test_properties(sdl_turn PROPERTIES LABELS fast)
+	add_executable(mmodern_touch_layout_tests tests/XeenTouchLayoutTests.cpp)
+	target_link_libraries(mmodern_touch_layout_tests PRIVATE mmodern_platform_sdl SDL2::SDL2)
+	mmodern_part_a_test(NAME xeen_touch_layout COMMAND mmodern_touch_layout_tests)
+	mmodern_test_properties(xeen_touch_layout PROPERTIES LABELS fast)
 	add_executable(mmodern_sdl_window_placement_tests tests/SdlWindowPlacementTests.cpp)
 	add_executable(mmodern_sdl_crt_tests tests/SdlCrtFilterTests.cpp)
 	target_link_libraries(mmodern_sdl_crt_tests PRIVATE mmodern_platform_sdl SDL2::SDL2)
@@ -1852,7 +1869,7 @@ endif()
 	# development machine, 1.0-1.4 s beside three other tests on a 4-processor CI runner.
 	mmodern_test_properties(xeen_input_scheduling xeen_main_screen xeen_native_responsiveness
 		xeen_title_flow xeen_myra_original_sdl xeen_save_cli xeen_combat_cli xeen_save_state
-		sdl_input sdl_main_screen sdl_motion sdl_window_placement sdl_controller xeen_member_prompt_click xeen_setup_screen xeen_setup_screen_original PROPERTIES RUN_SERIAL TRUE)
+		sdl_input sdl_main_screen sdl_motion sdl_window_placement sdl_controller sdl_touch xeen_member_prompt_click xeen_setup_screen xeen_setup_screen_original PROPERTIES RUN_SERIAL TRUE)
 	# CTest starts the costliest tests first. CTestCostData.txt is not reliable
 	# for that: a run without -j (`ctest -R name`) divides the test's average by
 	# its run count, which left 100-second tests for the end of the suite. These

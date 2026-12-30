@@ -542,7 +542,7 @@ void filterKey() {
 void interfaceText() {
 	check(parseWindowPlacement("").interfaceMode == InterfaceMode::Original && parseWindowPlacement("").damageNumbers && parseWindowPlacement("").mouseHints,
 		"missing keys are Original with both options on");
-	for (const char *line : {"\ninterface=original\n", "\ndamage_numbers=on\n", "\nmouse_hints=on\n", "\nsmooth_turning=off\n"})
+	for (const char *line : {"\ninterface=original\n", "\ndamage_numbers=on\n", "\nmouse_hints=on\n", "\nsmooth_turning=off\n", "\ntouch=off\n"})
 		check(formatWindowPlacement({}).find(line) != std::string::npos, "the defaults are named");
 	check(parseWindowPlacement("interface = enhanced \r\ndamage_numbers=off\r\nmouse_hints=off\r\n") ==
 		[] { WindowPlacement p; p.interfaceMode = InterfaceMode::Enhanced; p.damageNumbers = p.mouseHints = false; return p; }(), "spaces and CRLF");
@@ -550,11 +550,13 @@ void interfaceText() {
 		"unknown values are the defaults");
 	check(!parseWindowPlacement("").smoothTurning && parseWindowPlacement(" smooth_turning = on \r\n").smoothTurning &&
 		!parseWindowPlacement("smooth_turning=on\nsmooth_turning=yes\n").smoothTurning, "smooth turning is off unless on");
-	for (unsigned bits = 0; bits < 16; ++bits) {
+	check(!parseWindowPlacement("").touch && parseWindowPlacement(" touch = on \r\n").touch && !parseWindowPlacement("touch=on\ntouch=yes\n").touch,
+		"touch is off unless on, except on a phone");
+	for (unsigned bits = 0; bits < 32; ++bits) {
 		WindowPlacement stored{true, 800, 600, PictureAspect::Square, true};
 		stored.filter = PictureFilter::CrtVga;
 		stored.interfaceMode = bits & 1 ? InterfaceMode::Enhanced : InterfaceMode::Original;
-		stored.damageNumbers = bits & 2; stored.mouseHints = bits & 4; stored.smoothTurning = bits & 8;
+		stored.damageNumbers = bits & 2; stored.mouseHints = bits & 4; stored.smoothTurning = bits & 8; stored.touch = bits & 16;
 		check(parseWindowPlacement(formatWindowPlacement(stored)) == stored, "interface round trip");
 	}
 	for (const int mod : std::initializer_list<int>{KMOD_LSHIFT, KMOD_RSHIFT, KMOD_SHIFT, KMOD_LSHIFT | KMOD_NUM | KMOD_CAPS})
@@ -769,6 +771,8 @@ void labelOrder() {
 // back, whatever the order of the readings.
 void backgroundClock() {
 	WindowRun run;
+	std::vector<bool> away;
+	SdlWindow::onBackground([&](bool left) { away.push_back(left); });
 	run.run("background", [](WindowRun &r) {
 		if (r.stage < 2) {
 			const auto before = SdlWindow::presentationNanoseconds();
@@ -783,6 +787,8 @@ void backgroundClock() {
 		} else
 			WindowRun::quit();
 	});
+	SdlWindow::onBackground({});
+	check(away == std::vector<bool>{true, false, true, false}, "leaving and returning not reported once each");
 }
 
 int main() {

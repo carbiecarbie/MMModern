@@ -4,6 +4,8 @@
 #include "platform/sdl/SdlCrtFilter.h"
 #include "platform/sdl/SdlAudioDevice.h"
 #include "platform/sdl/SdlController.h"
+#include "platform/sdl/SdlTouch.h"
+#include "platform/sdl/SdlTouchPanel.h"
 #include "platform/sdl/SdlTurn.h"
 #include "platform/sdl/SdlWindowPlacement.h"
 #include "platform/sdl/XeenMainScreenInput.h"
@@ -23,6 +25,7 @@
 #include <optional>
 #include <vector>
 #include <limits>
+#include <memory>
 #include <stdexcept>
 
 namespace mmodern {
@@ -64,6 +67,11 @@ struct PlacementMemory {
 PlacementMemory &placementMemory() {
 	static PlacementMemory memory;
 	return memory;
+}
+// What the touch panels are drawn from, once the game's files are known.
+std::shared_ptr<const TouchArt> &touchArt() {
+	static std::shared_ptr<const TouchArt> art;
+	return art;
 }
 void savePlacement() {
 	auto &memory = placementMemory();
@@ -326,9 +334,14 @@ std::uint64_t hostNanoseconds() {
 // loop and the sound inside its event pump. The presentation clock then goes on
 // from its last reading, so what was running resumes where it was. Main thread.
 struct HostClock {std::uint64_t last=0,away=0;} hostClock;
-int SDLCALL resumeHostClock(void *, SDL_Event *event) {
-    if(event->type==SDL_APP_WILLENTERFOREGROUND && hostClock.last)
+std::function<void(bool)> &backgroundHandler() {static std::function<void(bool)> handler;return handler;}
+int SDLCALL watchBackground(void *, SDL_Event *event) {
+    const bool returned=event->type==SDL_APP_WILLENTERFOREGROUND;
+    if(!returned && event->type!=SDL_APP_DIDENTERBACKGROUND)return 0;
+    if(returned && hostClock.last)
         try {hostClock.away=hostNanoseconds()-hostClock.last;} catch(...) {}
+    if(backgroundHandler())
+        try {backgroundHandler()(!returned);} catch(...) {}
     return 0;
 }
 
@@ -365,6 +378,14 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
 		}
 		~ControllerScope() {SdlController::instance().publish(saved);}
 	} controllerScope;
+	struct TouchScope { // The same, for the fingers.
+		SdlTouch::Snapshot saved;
+		TouchScope() {
+			auto &touch=SdlTouch::instance();
+			if(touch.enabled()) {saved=touch.snapshot();touch.publish(std::nullopt);}
+		}
+		~TouchScope() {if(SdlTouch::instance().enabled())SdlTouch::instance().restore(std::move(saved));}
+	} touchScope;
 	try {
 	if (!initialFrame.isValid()) {
 		std::cerr << "Invalid indexed framebuffer.\n";
@@ -402,8 +423,8 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
 		}
 	} resources;
 	struct ClockWatch {
-		ClockWatch() { SDL_AddEventWatch(resumeHostClock, nullptr); }
-		~ClockWatch() { SDL_DelEventWatch(resumeHostClock, nullptr); }
+		ClockWatch() { SDL_AddEventWatch(watchBackground, nullptr); }
+		~ClockWatch() { SDL_DelEventWatch(watchBackground, nullptr); }
 	} clockWatch;
 	SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
 	auto &placement = placementMemory();
@@ -412,6 +433,8 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
 	placement.loaded = true;
 	// M115: SDL's game controller subsystem only while the option is on.
 	SdlController::instance().configure(placement.placement.controller);
+	SdlTouch::instance().configure(placement.placement.touch);
+	const bool touching = SdlTouch::instance().enabled();
 	std::pair<int, int> windowed{initialFrame.width * 3,
         placement.placement.aspect == PictureAspect::FourThree ? initialFrame.width * 9 / 4 : initialFrame.height * 3};
 	SDL_Rect usable{};
@@ -434,7 +457,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
 		SDL_Window *window;
 		~PlacementRecord() { try { recordWindowedSize(window); savePlacement(); } catch (...) {} }
 	} placementRecord{window};
-	const bool corrected = placement.placement.aspect == PictureAspect::FourThree;
+	const bool corrected = touching || placement.placement.aspect == PictureAspect::FourThree;
 	SDL_SetWindowMinimumSize(window, initialFrame.width, corrected ? initialFrame.width * 3 / 4 : initialFrame.height);
 
     // Prefer SDL's desktop GL renderer for live F11 switching. Honour explicit
@@ -524,14 +547,27 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         if(!pointer.known){pointer.x=initialFrame.width/2.0;pointer.y=initialFrame.height/2.0;pointer.known=true;}
     };
     std::optional<std::uint64_t> pointerClock;
+    // Where the picture is in the output: one place for drawing and for the pointer.
+    const auto pictureAt = [&](int ow, int oh) {
+        if (!touching) return pictureRect(ow, oh, initialFrame.width, initialFrame.height,
+            corrected ? PictureAspect::FourThree : PictureAspect::Square);
+        int ww, wh; SDL_GetWindowSize(window, &ww, &wh);
+        double millimeter = 0;
+#ifdef __ANDROID__
+        float across = 0;
+        if (SDL_GetDisplayDPI(0, nullptr, &across, nullptr) == 0) millimeter = across / 25.4;
+#endif
+        return xeenTouchPlace(SdlTouch::instance().measure({SDL_GetWindowID(window), ww, wh,
+            initialFrame.width, initialFrame.height}, ow, oh, millimeter)).picture;
+    };
     const auto mappedMouse = [&](int x, int y) -> std::optional<std::pair<int, int>> {
         if (!corrected) return std::pair<int, int>{x, y};
         int ww, wh, ow, oh; SDL_GetWindowSize(window, &ww, &wh);
         if (SDL_GetRendererOutputSize(renderer, &ow, &oh) != 0) return std::nullopt;
-        return windowToFrame(x, y, ww, wh, ow, oh, initialFrame.width, initialFrame.height, PictureAspect::FourThree);
+        return windowToFrame(x, y, ww, wh, ow, oh, initialFrame.width, initialFrame.height, pictureAt(ow, oh));
     };
     const auto cursorPoint = [&]() -> std::optional<std::pair<int,int>> {
-        if (handler.inputContext && handler.inputContext({}).hideCursor) return {};
+        if (SdlTouch::instance().hidesPointer() || (handler.inputContext && handler.inputContext({}).hideCursor)) return {};
         if (stickPointer()) return keptPointer();
         if (!resources.cursor || SDL_GetMouseFocus() != window) return {};
         int x, y; SDL_GetMouseState(&x, &y);
@@ -730,6 +766,17 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         if (turning && !turn.draw(renderer, rect, scale, hostNow()) && SDL_RenderCopy(renderer, texture, nullptr, &rect) != 0)
             throw std::runtime_error("Cannot draw picture");
     };
+    // Beside the picture, what the fingers press.
+    SdlTouchPanel touchPanel;
+    bool touchPanelFailed = false;
+    const auto drawTouchPanel = [&] {
+        if (!touching || touchPanelFailed || !touchArt()) return;
+        try { touchPanel.draw(renderer, *touchArt(), SdlTouch::instance().view()); }
+        catch (const std::exception &error) {
+            touchPanelFailed = true;
+            std::cerr << "Touch buttons unavailable: " << error.what() << '\n';
+        }
+    };
     bool turnShown = false; // The last picture was on the way of a turn.
     const auto present = [&] {
         takeSoundLabel();
@@ -744,7 +791,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         int ow, oh;
         if (SDL_GetRendererOutputSize(renderer, &ow, &oh) != 0) throw std::runtime_error("Cannot query renderer output size");
         if (ow <= 0 || oh <= 0) { SDL_RenderPresent(renderer); return; }
-        const auto picture = pictureRect(ow, oh, sourceWidth, sourceHeight, placement.placement.aspect);
+        const auto picture = pictureAt(ow, oh);
         const auto mouse = cursorPoint();
         const auto filter = placement.placement.filter;
         const bool active = filter != PictureFilter::Off && crt.error().empty();
@@ -755,6 +802,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         SDL_Texture *flat = active && turning ? turn.flatten(renderer, texture, hostNow()) : nullptr;
         if (active && crt.draw(renderer, flat ? flat : texture, sourceWidth, sourceHeight, picture, oh, filter)) {
             drawOverlays(corrected ? picture : logical, mouse);
+            drawTouchPanel();
             SDL_RenderPresent(renderer);
             return;
         }
@@ -771,7 +819,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         }
         const int scale=picturePrescale(picture,sourceWidth,sourceHeight,rendererInfo.max_texture_width,rendererInfo.max_texture_height);
         if(scale<1)throw std::runtime_error("Renderer texture limit is smaller than the frame");
-        if(!resources.target || targetOutputWidth!=ow || targetOutputHeight!=oh) {
+        if(!resources.target || targetOutputWidth!=ow || targetOutputHeight!=oh || targetScale!=scale) {
             if(resources.target)SDL_DestroyTexture(resources.target);
             resources.target=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_TARGET,sourceWidth*scale,sourceHeight*scale);
             if(!resources.target)throw std::runtime_error(std::string("Cannot create picture target: ")+SDL_GetError());
@@ -787,6 +835,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderClear(renderer);
         const SDL_Rect dest{picture.x,picture.y,picture.width,picture.height};
         if(SDL_RenderCopy(renderer,resources.target,nullptr,&dest)!=0)throw std::runtime_error("Cannot draw picture");
+        drawTouchPanel();
         SDL_RenderPresent(renderer);
     };
     // Borderless desktop fullscreen keeps the display mode. The active
@@ -826,6 +875,11 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
 	bool running = success;
  bool cutsceneQuitPending=false;
     unsigned mouseButtons=0;
+    // A finger holds a button of its own: a mouse's left button does not let it go.
+    const auto buttonBit = [&](const SDL_MouseButtonEvent &button) -> Uint32 {
+        const bool finger=touching && (button.which==SDL_TOUCH_MOUSEID || button.which==SdlTouch::kCanceled);
+        return finger?Uint32(1)<<31:Uint32(SDL_BUTTON(button.button));
+    };
 	if (running && uploaded && accepts(uploadedFrame)) {
 		present();
 		if (handler.frameCurrent && !handler.frameCurrent()) throw std::runtime_error("Stale initial upload");
@@ -853,9 +907,11 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         std::uint64_t repeatAt=0;
     };
     std::array<HeldKey,SDL_NUM_SCANCODES> heldKeys{};
+    std::uint64_t mousePress=0; // Counts the presses of its buttons.
+    std::uint64_t touchPress=0; // The one a finger still holds, or zero.
     std::uint64_t pressIdentity=0,lastRepeat=0,heldContext=0;
     Uint16 heldModifiers=0;
-    struct StrictMouse {PlayerAction action;std::optional<std::uint64_t> input;IndexedFrame::Presentation frame;std::uint64_t context;bool enhanced=false;};
+    struct StrictMouse {PlayerAction action;std::optional<std::uint64_t> input;IndexedFrame::Presentation frame;std::uint64_t context;bool enhanced=false;std::uint64_t press=0;};
     std::optional<StrictMouse> strictMouse;
     std::optional<InputButton> mouseFeedback;
     bool actionUsed = false;
@@ -870,6 +926,13 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         return placement.placement.interfaceMode==InterfaceMode::Enhanced && context.dialog && !context.dialog->items.empty();
     };
     const auto publishContext = [&](const InputContext &context) {
+        if(touching) {
+            int ow,oh;if(SDL_GetRendererOutputSize(renderer,&ow,&oh)==0)pictureAt(ow,oh);
+            auto touched=xeenTouchContext(context,handler.keyboard);
+            touched.controls=controls;
+            touched.buttons&=touchArt() && !touchPanelFailed; // Never a button that is not drawn.
+            SdlTouch::instance().publish(std::move(touched));
+        }
         if(!SdlController::instance().enabled())return;
         auto published=xeenControllerContext(context,handler.keyboard);
         published.itemRows=enhancedItems(context) && !published.textEntry;
@@ -1062,7 +1125,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
     const auto itemDetailsInput = [&](const SDL_Event &event,const InputContext &context) {
         if(event.type==SDL_TEXTINPUT)return true;
         if(event.type==SDL_MOUSEBUTTONDOWN) {
-            mouseButtons|=SDL_BUTTON(event.button.button);
+            mouseButtons|=buttonBit(event.button);
             const auto point=mappedMouse(event.button.x,event.button.y);
             const auto *portrait=event.button.button==SDL_BUTTON_LEFT && point && context.dialog ?
                 context.dialog->portraitAt(point->first,point->second) : nullptr;
@@ -1246,6 +1309,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
 #endif
             if(resources.target) { SDL_DestroyTexture(resources.target); resources.target=nullptr; }
             turn.end();
+            touchPanel.release();
             if(event.type==SDL_RENDER_DEVICE_RESET) {
                 // Every texture goes before the renderer that may go with them.
                 crt.reset();
@@ -1368,7 +1432,10 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             return;
         }
         if(event.type==SDL_WINDOWEVENT && event.window.event==SDL_WINDOWEVENT_SIZE_CHANGED)recordWindowedSize(window);
-        if(event.type==SDL_MOUSEMOTION && controllerPointer)pointer.stick=false; // The mouse takes the pointer back.
+        if(event.type==SDL_MOUSEMOTION && !(touching && event.motion.which==SDL_TOUCH_MOUSEID)) {
+            if(controllerPointer)pointer.stick=false; // The mouse takes the pointer back.
+            SdlTouch::instance().pointerMoved();
+        }
         if(handler.finished && handler.finished())return;
         if(itemPress && event.type==SDL_MOUSEMOTION)moveItemPress(mappedMouse(event.motion.x,event.motion.y));
         if(listDrag && event.type==SDL_MOUSEMOTION)moveListDrag(mappedMouse(event.motion.x,event.motion.y));
@@ -1403,10 +1470,22 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             spaceDown = blockDown = revisitDown = inspectDown = false;
             mouseButtons=0;strictMouse.reset();listWheel.reset();cancelItemPress();restoreMouseFeedback();
             pendingActions.clear();
-            SdlController::instance().releaseAll();
+            if(!touching)SdlController::instance().releaseAll(); // Else as the event came (SdlTouch).
         } else if(event.type==SDL_MOUSEBUTTONUP) {
-            mouseButtons&=~SDL_BUTTON(event.button.button);
+            mouseButtons&=~buttonBit(event.button);
             if(!mouseButtons)restoreMouseFeedback();
+            if(event.button.which==SdlTouch::kCanceled) {
+                // The finger was taken away: what its own press left waiting goes too.
+                // A later press has already given a drag up.
+                if(!touchPress)return;
+                if(mousePress==touchPress)cancelItemPress();
+                if(strictMouse && strictMouse->press==touchPress)strictMouse.reset();
+                pendingActions.erase(std::remove_if(pendingActions.begin(),pendingActions.end(),
+                    [&](const auto &p){return p.mouse && p.press==touchPress;}),pendingActions.end());
+                touchPress=0;
+                return;
+            }
+            if(event.button.which==SDL_TOUCH_MOUSEID)touchPress=0;
             if(itemPress && event.button.button==SDL_BUTTON_LEFT) {
                 if(event.button.which==lostClickSource)cancelItemPress();
                 else releaseItemPress(mappedMouse(event.button.x,event.button.y));
@@ -1453,7 +1532,10 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
             const bool mouse = event.type == SDL_MOUSEBUTTONDOWN;
             const auto context = contextFor(batchFrame);
             synchronizeQueue(context);
-            if(mouse)mouseButtons|=SDL_BUTTON(event.button.button);
+            if(mouse) {
+                mouseButtons|=buttonBit(event.button);++mousePress;
+                if(event.button.which==SDL_TOUCH_MOUSEID)touchPress=mousePress;
+            }
             // The CD mouse callback stores coordinates only for either button.
             if(mouse && (itemPress || listDrag)) {cancelItemPress();return;} // A second button gives the drag up.
             // The second click of a double click on an item replaces the first,
@@ -1576,8 +1658,8 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
                         // Nothing to drag: the press is the click it would be.
                         const PlayerAction sent=second?PlayerAction{ItemGestureAction{ItemGestureAction::Kind::DoubleClick,row->item,{}}}:*action;
                         lastItemClick=second?std::nullopt:std::optional<ItemClick>{ItemClick{row->item,row->top,event.button.timestamp}};
-                        if(queueable)pendingActions.push_back({sent,context.contextId,false,{},0,0,SDL_BUTTON_LMASK});
-                        else strictMouse=StrictMouse{sent,batchInput,batchFrame,context.contextId};
+                        if(queueable)pendingActions.push_back({sent,context.contextId,false,{},0,mousePress,buttonBit(event.button)});
+                        else strictMouse=StrictMouse{sent,batchInput,batchFrame,context.contextId,false,mousePress};
                         return;
                     }
                     itemPress=ItemPress{*row,context.contextId,queueable,*action,batchInput,batchFrame,event.button.timestamp,
@@ -1609,7 +1691,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
                     if (pendingActions.size() < (control && (context.retainEventKeys || context.mainScreen==MainScreen::Exploration)?10u:5u)) {
                         if(control)pressControl(*control);
                         else if(button)feedback(*button,batchFrame,false);
-                        pendingActions.push_back({*action,context.contextId,false,{},0,0,Uint32(SDL_BUTTON(event.button.button)),{},enhanced});
+                        pendingActions.push_back({*action,context.contextId,false,{},0,mousePress,buttonBit(event.button),{},enhanced});
                     }
                     return;
                 }
@@ -1651,7 +1733,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
                 {
                     if(control)pressControl(*control);
                     else if(button)feedback(*button,batchFrame,false);
-                    strictMouse=StrictMouse{*action,batchInput,batchFrame,context.contextId,enhanced};
+                    strictMouse=StrictMouse{*action,batchInput,batchFrame,context.contextId,enhanced,mousePress};
                 }
                 return;
             }
@@ -1704,6 +1786,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         };
         const double vx=speed(ax),vy=speed(ay);
         if(vx==0 && vy==0){pointerClock.reset();return;}
+        SdlTouch::instance().pointerMoved();
         const auto now=navigationNow();
         if(!pointer.stick) {
             // The stick takes the pointer where the mouse left it, or where it
@@ -1738,18 +1821,17 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         // The release repeats its press, except while it drags (M124): then it
         // is where the pointer is, also once the mouse has taken it back.
         if(down || ((itemPress || listDrag) && change==ControllerClick::Release)) {
-            if(down && !pointer.stick && SDL_GetMouseFocus()!=window) {
+            if(down && (SdlTouch::instance().hidesPointer() || (!pointer.stick && SDL_GetMouseFocus()!=window))) {
                 // No pointer is drawn (the mouse is not over the window): this
                 // press shows the stick's pointer where it was kept, and
                 // clicks nothing; its release is dropped with it.
-                centerPointer();pointer.stick=true;return;
+                centerPointer();pointer.stick=true;SdlTouch::instance().pointerMoved();return;
             }
             if(pointer.stick) {
                 int ww,wh,ow,oh;SDL_GetWindowSize(window,&ww,&wh);
                 if(SDL_GetRendererOutputSize(renderer,&ow,&oh)!=0)return;
                 const auto kept=keptPointer();
-                const auto point=frameToWindow(kept.first,kept.second,ww,wh,ow,oh,initialFrame.width,initialFrame.height,
-                    corrected?PictureAspect::FourThree:PictureAspect::Square);
+                const auto point=frameToWindow(kept.first,kept.second,ww,wh,ow,oh,initialFrame.width,initialFrame.height,pictureAt(ow,oh));
                 if(!point)return;
                 at=*point;
             } else SDL_GetMouseState(&at.first,&at.second);
@@ -1769,8 +1851,7 @@ bool showLoop(const IndexedFrame &suppliedInitial, const std::string &title,
         if(mouseButtons || !point || !(itemDetails || (enhancedItems(context) && context.dialog->itemAt(point->first,point->second))))return;
         int ww,wh,ow,oh;SDL_GetWindowSize(window,&ww,&wh);
         if(SDL_GetRendererOutputSize(renderer,&ow,&oh)!=0)return;
-        const auto at=frameToWindow(point->first,point->second,ww,wh,ow,oh,initialFrame.width,initialFrame.height,
-            corrected?PictureAspect::FourThree:PictureAspect::Square);
+        const auto at=frameToWindow(point->first,point->second,ww,wh,ow,oh,initialFrame.width,initialFrame.height,pictureAt(ow,oh));
         if(!at)return;
         for(const bool down:{true,false}) {
             SDL_Event click{};
@@ -2035,6 +2116,8 @@ std::uint64_t SdlWindow::presentationNanoseconds() {
     return hostClock.last=hostNanoseconds()-hostClock.away;
 }
 
+void SdlWindow::onBackground(std::function<void(bool)> handler) {backgroundHandler()=std::move(handler);}
+
 std::optional<unsigned> SdlWindow::musicDevice() {
     return placementMemory().rememberMusic ? loadedPlacement().musicDevice : std::nullopt;
 }
@@ -2110,6 +2193,14 @@ void SdlWindow::useMouseHints(bool shown) {
 
 bool SdlWindow::mouseHintsSetting() {
     return loadedPlacement().mouseHints;
+}
+
+bool SdlWindow::touchSetting() {
+    return loadedPlacement().touch;
+}
+
+void SdlWindow::useTouchArt(std::shared_ptr<const TouchArt> art) {
+    touchArt() = std::move(art);
 }
 
 void SdlWindow::useSmoothTurning(bool enabled) {

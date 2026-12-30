@@ -2,7 +2,10 @@
 #define MMODERN_CORE_INPUT_CONTEXT_H
 #include <cstdint>
 #include "core/DialogInput.h"
+#include <array>
 #include <memory>
+#include <optional>
+#include <string>
 namespace mmodern {
 enum class MainScreen { None, Exploration, Combat };
 // Flow supplies authority; SDL retains only actions and this context incarnation.
@@ -25,6 +28,10 @@ struct InputContext {
     std::uint64_t mouseClear=0;
     // Ordinary actions have every authority fence; only the draw wait remains.
     bool actionDrawPending=false;
+    // The names of the combat rows on screen (empty: no monster there) and the
+    // marked one, for the touch plaques (M129).
+    std::array<std::string,3> foes;
+    std::optional<unsigned> target;
 };
 }
 #endif

@@ -5,6 +5,7 @@
 #include "app/XeenAudio.h"
 #include "app/XeenTitleFlow.h"
 #include "app/XeenCutsceneFlow.h"
+#include "app/XeenTouchArt.h"
 #include "formats/xeen/XeenCutsceneData.h"
 #include "formats/xeen/XeenAssetSource.h"
 #include "formats/xeen/XeenFontFormat.h"
@@ -76,7 +77,16 @@ XeenCutscene titleExit() {
  s.segments.push_back(std::move(idle));return s;
 }
 }
-int Application::run(const std::filesystem::path &gameDirectory) const {return runTitle(gameDirectory,{},true);}
+int Application::run(const std::filesystem::path &gameDirectory) const {
+ // M129, dev-background-play-time: only Android reports leaving and returning.
+ struct Background {
+  explicit Background(XeenProgramState &program) {
+   SdlWindow::onBackground([&program](bool left){if(left)program.leaveForeground();else program.enterForeground();});
+  }
+  ~Background(){SdlWindow::onBackground({});}
+ } background(_program);
+ return runTitle(gameDirectory,{},true);
+}
 int Application::runTitle(const std::filesystem::path &gameDirectory,std::optional<std::uint32_t> endingScore,bool startup,XeenSessionOutcome::Kind endingKind) const {
  try {
   const auto installation=XeenInstallationDetector(_uiData,_cfg,_translation).detect(gameDirectory);
@@ -85,6 +95,7 @@ int Application::runTitle(const std::filesystem::path &gameDirectory,std::option
   const auto directory=XeenSaveFile::createSlotDirectory(*installation,repository);
   const auto signature=XeenSaveFile::fingerprint(*installation);
   XeenAssetSource assets(*installation,320,200);
+  xeenLoadTouchArt(*installation);
   if(!_program.audio) {
    _program.audio=XeenAudio::installed(*installation,assets,SdlWindow::presentationNanoseconds(),true,xeenMusicRoms());
    _program.audio->onDeviceFailure(xeenSoundFallback);

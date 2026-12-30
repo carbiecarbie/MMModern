@@ -68,6 +68,7 @@ WindowPlacement parseWindowPlacement(std::string_view text) {
 		else if (key == "damage_numbers") placement.damageNumbers = value != "off";
 		else if (key == "mouse_hints") placement.mouseHints = value != "off";
 		else if (key == "smooth_turning") placement.smoothTurning = value == "on";
+		else if (key == "touch") placement.touch = value == "on" || (value != "off" && WindowPlacement{}.touch);
 	}
 	// A size is meaningful only as a pair.
 	if (width && height) { placement.width = *width; placement.height = *height; }
@@ -90,6 +91,8 @@ std::string formatWindowPlacement(const WindowPlacement &placement) {
 		<< "mouse_hints=" << (placement.mouseHints ? "on" : "off") << '\n'
 		<< "# Smooth turning: smooth_turning=off (default) or smooth_turning=on.\n"
 		<< "smooth_turning=" << (placement.smoothTurning ? "on" : "off") << '\n'
+		<< "# Touch controls beside the picture: touch=on (default on Android) or touch=off (default elsewhere).\n"
+		<< "touch=" << (placement.touch ? "on" : "off") << '\n'
 		<< "fullscreen=" << (placement.fullscreen ? 1 : 0) << '\n';
 	if (placement.musicDevice) text << "music_device=" << *placement.musicDevice << '\n';
 	if (placement.width > 0 && placement.height > 0)
@@ -184,8 +187,11 @@ int picturePrescale(PictureRect picture, int fw, int fh, int maxWidth, int maxHe
 
 std::optional<std::pair<int, int>> windowToFrame(int x, int y, int ww, int wh, int ow, int oh,
         int fw, int fh, PictureAspect aspect) {
+    return windowToFrame(x, y, ww, wh, ow, oh, fw, fh, pictureRect(ow, oh, fw, fh, aspect));
+}
+std::optional<std::pair<int, int>> windowToFrame(int x, int y, int ww, int wh, int ow, int oh,
+        int fw, int fh, PictureRect r) {
     if (x < 0 || y < 0 || x >= ww || y >= wh || ww <= 0 || wh <= 0) return std::nullopt;
-    const auto r = pictureRect(ow, oh, fw, fh, aspect);
     if (r.width <= 0 || r.height <= 0) return std::nullopt;
     const auto px = static_cast<long long>(x) * ow;
     const auto py = static_cast<long long>(y) * oh;
@@ -197,16 +203,19 @@ std::optional<std::pair<int, int>> windowToFrame(int x, int y, int ww, int wh, i
 
 std::optional<std::pair<int, int>> frameToWindow(int x, int y, int ww, int wh, int ow, int oh,
         int fw, int fh, PictureAspect aspect) {
+    return frameToWindow(x, y, ww, wh, ow, oh, fw, fh, pictureRect(ow, oh, fw, fh, aspect));
+}
+std::optional<std::pair<int, int>> frameToWindow(int x, int y, int ww, int wh, int ow, int oh,
+        int fw, int fh, PictureRect r) {
     if (ww <= 0 || wh <= 0 || ow <= 0 || oh <= 0 || fw <= 0 || fh <= 0 ||
         x < 0 || y < 0 || x >= fw || y >= fh) return std::nullopt;
-    const auto r = pictureRect(ow, oh, fw, fh, aspect);
     if (r.width <= 0 || r.height <= 0) return std::nullopt;
     const auto cx = (static_cast<long long>(2) * r.x * fw + (2LL * x + 1) * r.width) * ww / (2LL * fw * ow);
     const auto cy = (static_cast<long long>(2) * r.y * fh + (2LL * y + 1) * r.height) * wh / (2LL * fh * oh);
     // Rounding the centre to an integer window coordinate may cross an edge.
     for (int dy = 0; dy <= 1; ++dy) for (int dx = 0; dx <= 1; ++dx) {
         const int wx = int(cx + dx), wy = int(cy + dy);
-        if (windowToFrame(wx, wy, ww, wh, ow, oh, fw, fh, aspect) == std::pair<int, int>{x, y})
+        if (windowToFrame(wx, wy, ww, wh, ow, oh, fw, fh, r) == std::pair<int, int>{x, y})
             return std::pair<int, int>{wx, wy};
     }
     return std::nullopt;

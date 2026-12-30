@@ -50,6 +50,11 @@ void rules() {
  seconds=90;check(p.playTime(3)==0xfffffff9u && p.playTime(20)==10,"rollback without clamp");
  seconds=110;check(p.playTime(0xfffffffeu)==8,"uint32 overflow");
  p.resetPlayTime();check(p.playTime(77)==77,"reset process mark");
+ // M129: a phone's background time is left out, and only that.
+ seconds=115;p.leaveForeground();seconds=90000;p.leaveForeground();seconds=300000;p.enterForeground();
+ check(p.playTime(77)==82 && p.wallClock.now()==300000,"background time counted, or the civil clock moved");
+ p.enterForeground();seconds=300010;check(p.playTime(77)==92,"play time did not go on after the return");
+ p.leaveForeground();seconds=299000;p.enterForeground();check(p.playTime(77)==92,"a clock set back while away changed play time");
 }
 void bindings() {
  // Architecture guard: real local civil time has exactly one production binding.

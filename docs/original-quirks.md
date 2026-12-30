@@ -1088,6 +1088,30 @@ stays documented here and in the plan that implements it.
   gameplay pass. The composer keeps the view without the interface in either state, so
   the first turn after the switch already rotates; the picture is the same.
   **ScummVM:** the pin also changes the view in one step and has no such option.
+- <a id="dev-background-play-time"></a> **On Android, time in the background is not
+  play time** (maintainer, 2026-12-29). DOS counts every wall-clock second since its
+  [start mark](#dos-play-time-start-mark), and so do Windows and Linux, minimized or
+  idle. A phone keeps a game in the background for days, and that time would enter the
+  save and lower the Clouds score. When the application returns,
+  `XeenProgramState::enterForeground` moves the mark by the wall-clock seconds spent
+  away. The panel's civil clock, the save format and time spent idle in front are
+  unchanged. SDL sends these events only on phones, so no other platform changes.
+  [M129 plan](milestone-129-plan.md). **ScummVM:** the pin counts presentation frames.
+- <a id="dev-touch"></a> **Touch controls on a phone** (maintainer, 2026-12-29,
+  [M129](milestone-129-plan.md)). The original has no touch input, so there is no DOS
+  behavior to reproduce. `touch` in `window.ini` is on by default on Android and off
+  elsewhere; it is never game state. With it on, the picture keeps its 4:3 shape in the
+  center (`aspect=square` is ignored) and panels in the original's style fill the bars
+  beside it, drawn at run time from the player's own game files. Each touch button is a key
+  the original accepts on that screen, in the English program's keys, with the translation,
+  queue, repeat and stale-input fences of a keyboard press. A finger on the picture is the
+  left button there; just outside a small original button it presses the nearest one within
+  2.5 mm, and never when something at the touched place takes the click. A touch that the
+  system cancels, or that a changed screen, focus loss or the background interrupts,
+  releases what it held without acting. The pointer is hidden while the last input was a
+  finger. In combat the plaques show the names of the original's own rows and choose the
+  target as the keys 1 to 3 do. **ScummVM:** the pin's Android port turns a touch into mouse input or an
+  on-screen gamepad, and has no such panels.
 - <a id="dev-controller"></a> **Game controllers are an opt-in input**
   (maintainer, 2026-11-09). The original has no joystick or gamepad support,
   so there is no DOS behavior to reproduce. With the host setting

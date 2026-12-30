@@ -75,6 +75,7 @@ Made after playing a test page by hand on the phone:
    game pixels, the picture shrinks until they fit. The camera cutout stays outside the
    buttons in both landscape directions. Drawing, overlays, turning and both directions of
    the pointer mapping receive the same rectangle instead of computing it again.
+   `aspect=square` is ignored while touch is on.
 7. **Fingers on the picture** are clicks of the left button at that place. A tap just
    outside a small original button goes to the nearest one, within a margin measured on
    the glass; a tap inside a button never moves.
@@ -94,7 +95,8 @@ Made after playing a test page by hand on the phone:
    (Bash, Dismiss, Info, Quick Reference, portraits) stay there. A small More tag above the
    buttons turns the panel to the commands that only the keyboard has in Original: Wait in
    exploration, Map and automap in combat, Home and End in Quests. The
-   combat context gains the displayed names of the rows; it carries no other state.
+   combat context gains the displayed names of the rows and which one is marked; it
+   carries no other state.
 9. **The lens and other gestures.** A dialog opts in to the lens where a click on a row
    only marks it: the spell lists first, then each list checked one by one. Release sends
    one mark for the row, page and member it showed; if any of them changed, nothing. The
@@ -119,8 +121,8 @@ Made after playing a test page by hand on the phone:
     cannot be rebuilt, the renderer is. Leaving for the folder picker, an incoming call and
     the lock screen are the same path.
 13. **Accumulated play time** is a different clock: DOS counts wall-clock seconds, it is
-    saved, and the Clouds score uses it. See the open decision below. The save format does
-    not change either way.
+    saved, and the Clouds score uses it. See the decision below. The save format does
+    not change.
 14. **Saves** use the existing POSIX writer, in private storage, which Android deletes with
     the application. Export writes the whole `Saves` tree to a folder the player chooses.
     Import first stages the files and checks slot names, game data identity and, with the
@@ -130,11 +132,12 @@ Made after playing a test page by hand on the phone:
 15. **One code path for files.** Reading needs no change. The loader is the same on every
     platform.
 
-## Decision for the maintainer
+## Decision on play time
 
 Does time in the background count as play time? On the PC a minimized or idle game counts,
-as in DOS. A phone game may stay in the background for days. Recommended: leave that time
-out on Android, recorded as an approved deviation. Until decided, it counts, as in DOS.
+as in DOS. A phone game may stay in the background for days. **Decided (maintainer,
+2026-12-29):** on Android that time is left out, an
+[approved deviation](original-quirks.md#dev-background-play-time). It is part of Part B.
 
 ## Parts
 
@@ -152,8 +155,8 @@ passes the Windows suite and one independent review before it is pushed.
 
 - **On the PC, without a phone.** Layout and hit tests at 16:9, 18:9, 19.5:9, 20:9, 21:9 and
   4:3, with the cutout on either side; every new button at least 7 mm on a 6.1-inch screen
-  (original rows are smaller; the lens and the margin serve them); no overlap; the 90
-  monster names fit. Finger sequences: two fingers at once, a finger and a controller on the
+  (original rows are smaller; the lens and the margin serve them); no overlap; the 177
+  monster names of both sides fit. Finger sequences: two fingers at once, a finger and a controller on the
   same key, sliding off a button, cancellation, context changes under a held finger, two
   quick marks of one spell. Loop tests push SDL finger events into the real window with
   `touch=on`: a held walking button that opens an Event prompt, a canceled press on a

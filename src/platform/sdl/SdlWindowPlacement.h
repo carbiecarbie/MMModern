@@ -34,10 +34,16 @@ struct WindowPlacement {
 	// M127 opt-in smooth turning (approved deviation dev-smooth-turning).
 	bool smoothTurning = false;
 	std::optional<unsigned> musicDevice{};
+	// M129 touch controls (approved deviation dev-touch): on by default on a phone.
+#ifdef __ANDROID__
+	bool touch = true;
+#else
+	bool touch = false;
+#endif
 	bool operator==(const WindowPlacement &other) const {
 		return musicDevice == other.musicDevice && fullscreen == other.fullscreen && width == other.width && height == other.height && aspect == other.aspect &&
 			controller == other.controller && filter == other.filter && interfaceMode == other.interfaceMode &&
-			damageNumbers == other.damageNumbers && mouseHints == other.mouseHints && smoothTurning == other.smoothTurning;
+			damageNumbers == other.damageNumbers && mouseHints == other.mouseHints && smoothTurning == other.smoothTurning && touch == other.touch;
 	}
 	bool operator!=(const WindowPlacement &other) const { return !(*this == other); }
 };
@@ -63,9 +69,13 @@ struct PictureRect { int x, y, width, height; };
 PictureRect pictureRect(int outputWidth, int outputHeight, int frameWidth, int frameHeight, PictureAspect aspect);
 int picturePrescale(PictureRect picture, int frameWidth, int frameHeight, int maxWidth, int maxHeight);
 std::optional<std::pair<int, int>> windowToFrame(int x, int y, int windowWidth, int windowHeight,
+    int outputWidth, int outputHeight, int frameWidth, int frameHeight, PictureRect picture);
+std::optional<std::pair<int, int>> windowToFrame(int x, int y, int windowWidth, int windowHeight,
     int outputWidth, int outputHeight, int frameWidth, int frameHeight, PictureAspect aspect);
 
 // A window-coordinate sample inside the frame pixel, if one exists.
+std::optional<std::pair<int, int>> frameToWindow(int x, int y, int windowWidth, int windowHeight,
+    int outputWidth, int outputHeight, int frameWidth, int frameHeight, PictureRect picture);
 std::optional<std::pair<int, int>> frameToWindow(int x, int y, int windowWidth, int windowHeight,
     int outputWidth, int outputHeight, int frameWidth, int frameHeight, PictureAspect aspect);
 

@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <deque>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <utility>
@@ -25,6 +26,27 @@ struct ControllerKeyChange {
     bool down = false;
     bool operator==(const ControllerKeyChange &other) const { return key == other.key && down == other.down; }
 };
+
+// The keys held down by controllers and by fingers (M129), counted together: a
+// key two of them hold is made and broken once, and so is the Ctrl of a strafe.
+class HeldKeys {
+public:
+    void make(const ControllerKeyEvent &key, std::vector<ControllerKeyChange> &changes);
+    // Breaking the last key that carried Ctrl also releases Left Ctrl.
+    void release(const ControllerKeyEvent &key, std::vector<ControllerKeyChange> &changes);
+    bool empty() const { return scancodes_.empty(); }
+private:
+    std::map<int, unsigned> scancodes_;
+    unsigned ctrl_ = 0; // Made keys carrying Ctrl (English strafe).
+};
+// The process's count, under the one lock of the controllers and the fingers.
+struct SharedHeldKeys {
+    std::mutex mutex;
+    const std::shared_ptr<HeldKeys> keys = std::make_shared<HeldKeys>();
+    static SharedHeldKeys &instance();
+};
+SDL_Event keyChangeEvent(const ControllerKeyChange &change);
+void pushKeyChanges(const std::vector<ControllerKeyChange> &changes);
 
 enum class ControllerClick { Press, Release, Lost };
 
@@ -53,6 +75,8 @@ public:
     // The other stick axis must lead by this much to change direction.
     static constexpr int kDirectionMargin = 6554;
 
+    explicit ControllerTracker(std::shared_ptr<HeldKeys> keys = std::make_shared<HeldKeys>()) : keys_(std::move(keys)) {}
+
     std::vector<ControllerKeyChange> button(std::int32_t instance, int sdlButton, bool down,
         const std::optional<ControllerContext> &context);
     std::vector<ControllerKeyChange> axis(std::int32_t instance, int sdlAxis, int value,
@@ -60,7 +84,6 @@ public:
     // A removed controller releases whatever it held.
     std::vector<ControllerKeyChange> removed(std::int32_t instance);
     // Focus loss: every held key is released and every controller forgotten.
-    // Breaking the last key that carried Ctrl also releases Left Ctrl.
     std::vector<ControllerKeyChange> releaseAll();
     bool idle() const;
     // Part B. Text-entry presses since the last call, in order.
@@ -93,8 +116,7 @@ private:
     std::map<std::int32_t, Instance> instances_;
     std::array<unsigned, kControllerControls> holders_{};
     std::array<std::optional<ControllerKeyEvent>, kControllerControls> made_{};
-    std::map<int, unsigned> heldScancodes_;
-    unsigned heldCtrl_ = 0; // Made keys carrying Ctrl (English strafe).
+    std::shared_ptr<HeldKeys> keys_;
     unsigned clickHolders_ = 0;
     std::vector<ControllerTextPress> textPresses_;
     std::vector<ControllerClick> clicks_;
@@ -159,7 +181,6 @@ public:
 private:
     SdlController() = default;
     static int watch(void *self, SDL_Event *event);
-    void push(const std::vector<ControllerKeyChange> &changes);
     static void pushEvents(const std::vector<SDL_Event> &events);
     // Under the mutex: one text-entry press.
     void type(const ControllerTextPress &press);
@@ -186,8 +207,8 @@ private:
     void collectClicks();
     std::atomic<bool> enabled_{false};
     bool startFailed_ = false;
-    mutable std::mutex mutex_;
-    ControllerTracker tracker_;
+    std::mutex &mutex_ = SharedHeldKeys::instance().mutex;
+    ControllerTracker tracker_{SharedHeldKeys::instance().keys};
     std::optional<ControllerContext> context_;
     std::map<std::int32_t, _SDL_GameController *> open_; // Loop thread only.
 };

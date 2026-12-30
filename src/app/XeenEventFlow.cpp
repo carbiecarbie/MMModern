@@ -279,9 +279,18 @@ InputContext XeenEventFlow::inputContext(const IndexedFrame::Presentation &origi
         dialog=std::make_shared<const DialogInput>(std::move(retained));
     }
     const bool queueable=worldQueueable || npcQueueable || (dialog && dialog->queuePresses);
-    return {_queueContextId, queueable, ready, journey() && worldQueueable ?
+    InputContext result{_queueContextId, queueable, ready, journey() && worldQueueable ?
         (combat ? MainScreen::Combat : MainScreen::Exploration) : MainScreen::None,std::move(dialog),hideCursor,restReady,
         navigationReady,navigationDrawPending,_keyboardClear,!combat && (panel==0 || panel==6),visibleMembers,_mouseClear,actionDrawPending};
+    // M129: the rows of drawMainScreenNotice(), for the touch buttons.
+    if(result.mainScreen==MainScreen::Combat) {
+        const auto contacts=combat->contacts();
+        for(unsigned i=0;i<contacts.size();++i)if(contacts[i]) {
+            result.foes[i]=_world.sessionState().regionalActors(contacts[i]->mapId).at(contacts[i]->recordIndex).statistics->name();
+            if(contacts[i]==combat->selectedTarget())result.target=i;
+        }
+    }
+    return result;
 }
 std::uint64_t XeenEventFlow::presentationNow() {
     requireCurrentOwners();

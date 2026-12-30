@@ -24,8 +24,10 @@
 #include <SDL.h>
 #include <SDL_main.h>
 #include "platform/XeenAndroid.h"
+#include "platform/sdl/SdlTouch.h"
 #include <android/log.h>
 #include <cstdlib>
+#include <jni.h>
 #include <thread>
 #include <unistd.h>
 #endif
@@ -390,6 +392,14 @@ static int runWithArguments(std::vector<std::string> arguments) {
 }
 
 #ifdef __ANDROID__
+// GameActivity's, called on the phone's interface thread. Here because the library
+// exports only this file's symbols.
+extern "C" JNIEXPORT void JNICALL Java_org_mmodern_game_GameActivity_cancelTouch(JNIEnv *,jclass,jint finger) {
+ mmodern::SdlTouch::instance().cancel(finger);
+}
+extern "C" JNIEXPORT void JNICALL Java_org_mmodern_game_GameActivity_safeArea(JNIEnv *,jclass,jint left,jint top,jint right,jint bottom) {
+ mmodern::SdlTouch::instance().safeArea(left,top,right,bottom);
+}
 namespace {
 // Android discards standard output: copy it to the system log.
 void copyOutputToLog() {
